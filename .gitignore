@@ -1,0 +1,12 @@
+node_modules/
+web/dist/
+data/
+.venv/
+.env
+*.log
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Local reference material, not part of the project
+Open Source Higgsfield*.pdf

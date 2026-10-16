@@ -1,0 +1,284 @@
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/big-shoulders-display";
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #17131c;
+  --color-panel: #211927;
+  --color-raised: #2c2434;
+  --color-hover: #352c3f;
+  --color-line: #3a3044;
+  --color-fg: #f3f0f7;
+  --color-muted: #a79fb3;
+  --color-dim: #6f6679;
+  --color-accent: #f0ff41;
+  --color-accent-ink: #1c1a06;
+  --color-lav: #cfc6f2;
+  --color-danger: #ff8a80;
+  --color-ok: #8be3b0;
+
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Big Shoulders Display Variable", "Instrument Sans Variable", sans-serif;
+
+  --radius-tile: 10px;
+  --radius-panel: 16px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--color-ink);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "ss01", "tnum";
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+}
+
+/* ------------------------------------------------------------ viewfinder chrome */
+
+.viewfinder {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.viewfinder::after {
+  /* frame-line corners, like a camera monitor */
+  content: "";
+  position: absolute;
+  inset: 8%;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--vf-mark, rgba(243, 240, 247, 0.55)), var(--vf-mark, rgba(243, 240, 247, 0.55))) left top / 12% 1.5px,
+    linear-gradient(var(--vf-mark, rgba(243, 240, 247, 0.55)), var(--vf-mark, rgba(243, 240, 247, 0.55))) left top / 1.5px 18%,
+    linear-gradient(var(--vf-mark, rgba(243, 240, 247, 0.55)), var(--vf-mark, rgba(243, 240, 247, 0.55))) right top / 12% 1.5px,
+    linear-gradient(var(--vf-mark, rgba(243, 240, 247, 0.55)), var(--vf-mark, rgba(243, 240, 247, 0.55))) right top / 1.5px 18%,
+    linear-gradient(var(--vf-mark, rgba(243, 240, 247, 0.55)), var(--vf-mark, rgba(243, 240, 247, 0.55))) left bottom / 12% 1.5px,
+    linear-gradient(var(--vf-mark, rgba(243, 240, 247, 0.55)), var(--vf-mark, rgba(243, 240, 247, 0.55))) left bottom / 1.5px 18%,
+    linear-gradient(var(--vf-mark, rgba(243, 240, 247, 0.55)), var(--vf-mark, rgba(243, 240, 247, 0.55))) right bottom / 12% 1.5px,
+    linear-gradient(var(--vf-mark, rgba(243, 240, 247, 0.55)), var(--vf-mark, rgba(243, 240, 247, 0.55))) right bottom / 1.5px 18%;
+  background-repeat: no-repeat;
+  z-index: 5;
+}
+
+/* ------------------------------------------------------------ motion preview scene */
+
+.vf-cam,
+.vf-bg,
+.vf-subject,
+.vf-fg {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 55%;
+}
+.vf-cam {
+  inset: -18%;
+}
+.vf-bg {
+  background:
+    radial-gradient(circle at 72% 30%, #ffe6a7 0 6%, transparent 7%),
+    linear-gradient(180deg, #4b3a6b 0%, #b0628a 48%, #f2a477 70%, #f6c38b 100%);
+}
+.vf-bg::before,
+.vf-bg::after {
+  content: "";
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 22%;
+  height: 34%;
+  background: #3b2b4f;
+  clip-path: polygon(0 100%, 8% 40%, 18% 70%, 30% 20%, 42% 65%, 55% 30%, 68% 72%, 80% 35%, 92% 60%, 100% 45%, 100% 100%);
+}
+.vf-bg::after {
+  bottom: 12%;
+  height: 26%;
+  background: #2a1f39;
+  clip-path: polygon(0 100%, 0 60%, 14% 30%, 26% 62%, 40% 38%, 58% 70%, 72% 42%, 86% 66%, 100% 40%, 100% 100%);
+}
+.vf-subject::before {
+  /* a figure standing on the ridge */
+  content: "";
+  position: absolute;
+  left: 46%;
+  bottom: 24%;
+  width: 8%;
+  height: 26%;
+  background: #120d18;
+  border-radius: 40% 40% 12% 12% / 22% 22% 8% 8%;
+  box-shadow: 0 -0.2em 0 -0.05em #120d18;
+}
+.vf-subject::after {
+  content: "";
+  position: absolute;
+  left: 46.9%;
+  bottom: 49%;
+  width: 6.2%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #120d18;
+}
+.vf-fg {
+  background: linear-gradient(180deg, transparent 80%, #0f0b14 80%);
+}
+.vf-fg::before {
+  content: "";
+  position: absolute;
+  left: -5%;
+  right: -5%;
+  bottom: 18%;
+  height: 10%;
+  background: repeating-linear-gradient(100deg, #0f0b14 0 3px, transparent 3px 9px);
+  opacity: 0.9;
+}
+
+/* Previews only move when hovered or selected. */
+.motion-tile:is(:hover, :focus-visible, [data-active="true"]) .vf-cam {
+  animation: var(--cam, none) var(--dur, 2.6s) var(--ease, ease-in-out) infinite alternate;
+}
+.motion-tile:is(:hover, :focus-visible, [data-active="true"]) .vf-bg {
+  animation: var(--bg, none) var(--dur, 2.6s) var(--ease, ease-in-out) infinite alternate;
+}
+.motion-tile:is(:hover, :focus-visible, [data-active="true"]) .vf-subject {
+  animation: var(--subj, none) var(--dur, 2.6s) var(--ease, ease-in-out) infinite alternate;
+}
+.motion-tile:is(:hover, :focus-visible, [data-active="true"]) .vf-fg {
+  animation: var(--fgk, none) var(--dur, 2.6s) var(--ease, ease-in-out) infinite alternate;
+}
+
+.m-handheld { --cam: k-handheld; --dur: 0.9s; --ease: steps(6, end); }
+.m-dolly-in { --cam: k-zoom-in; }
+.m-dolly-out { --cam: k-zoom-out; }
+.m-crash-in { --cam: k-crash-in; --dur: 1.4s; --ease: cubic-bezier(0.8, 0, 0.2, 1); }
+.m-crash-out { --cam: k-crash-out; --dur: 1.4s; --ease: cubic-bezier(0.8, 0, 0.2, 1); }
+.m-dolly-zoom { --bg: k-vertigo; --dur: 2.2s; }
+.m-super-dolly { --cam: k-super-dolly; --dur: 3s; }
+.m-orbit-left { --bg: k-orbit-left; --subj: k-orbit-subject; }
+.m-orbit-right { --bg: k-orbit-right; --subj: k-orbit-subject; }
+.m-orbit-360 { --bg: k-orbit-360; --subj: k-orbit-subject; --dur: 3.2s; --ease: linear; }
+.m-bullet-time { --bg: k-bullet; --fgk: k-bullet-fg; --dur: 2.4s; }
+.m-crane-up { --cam: k-crane-up; }
+.m-crane-down { --cam: k-crane-down; }
+.m-tilt-up { --cam: k-tilt-up; }
+.m-tilt-down { --cam: k-tilt-down; }
+.m-pan-left { --cam: k-pan-left; }
+.m-pan-right { --cam: k-pan-right; }
+.m-truck-left { --bg: k-truck-bg-left; --subj: k-truck-subj-left; --fgk: k-truck-fg-left; }
+.m-truck-right { --bg: k-truck-bg-right; --subj: k-truck-subj-right; --fgk: k-truck-fg-right; }
+.m-whip-pan { --cam: k-whip; --dur: 1.6s; --ease: cubic-bezier(0.9, 0, 0.1, 1); }
+.m-fpv { --cam: k-fpv; --dur: 2s; }
+.m-aerial { --cam: k-aerial; --dur: 3s; }
+.m-snorricam { --bg: k-snorri; --fgk: k-snorri; --dur: 1.2s; }
+.m-through { --fgk: k-through; --cam: k-zoom-in; --dur: 2.4s; }
+.m-rack-focus { --bg: k-rack-bg; --fgk: k-rack-fg; --dur: 2s; }
+.m-roll { --cam: k-roll; --dur: 2.8s; }
+
+@keyframes k-handheld {
+  0% { transform: translate(0, 0) rotate(0); }
+  20% { transform: translate(1.5%, -1%) rotate(0.6deg); }
+  40% { transform: translate(-1%, 1.2%) rotate(-0.5deg); }
+  60% { transform: translate(1.2%, 0.8%) rotate(0.3deg); }
+  80% { transform: translate(-1.4%, -0.6%) rotate(-0.4deg); }
+  100% { transform: translate(0.6%, 1%) rotate(0.2deg); }
+}
+@keyframes k-zoom-in { from { transform: scale(1); } to { transform: scale(1.45); } }
+@keyframes k-zoom-out { from { transform: scale(1.45); } to { transform: scale(1); } }
+@keyframes k-crash-in { 0%, 25% { transform: scale(1); } 60%, 100% { transform: scale(2.2) translateY(6%); } }
+@keyframes k-crash-out { 0%, 25% { transform: scale(2.2) translateY(6%); } 60%, 100% { transform: scale(1); } }
+@keyframes k-vertigo { from { transform: scale(1); } to { transform: scale(1.7); } }
+@keyframes k-super-dolly { from { transform: scale(0.95); } to { transform: scale(2.6) translateY(5%); } }
+@keyframes k-orbit-left { from { transform: translateX(-22%); } to { transform: translateX(22%); } }
+@keyframes k-orbit-right { from { transform: translateX(22%); } to { transform: translateX(-22%); } }
+@keyframes k-orbit-360 { from { transform: translateX(-40%); } to { transform: translateX(40%); } }
+@keyframes k-orbit-subject { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.55); } 100% { transform: scaleX(1); } }
+@keyframes k-bullet { from { transform: rotate(-6deg) translateX(-14%) scale(1.15); } to { transform: rotate(6deg) translateX(14%) scale(1.15); } }
+@keyframes k-bullet-fg { from { transform: translateX(-30%); } to { transform: translateX(30%); } }
+@keyframes k-crane-up { from { transform: translateY(-10%) scale(1.05); } to { transform: translateY(12%) scale(1.25); } }
+@keyframes k-crane-down { from { transform: translateY(12%) scale(1.25); } to { transform: translateY(-10%) scale(1.05); } }
+@keyframes k-tilt-up { from { transform: perspective(400px) rotateX(-10deg) translateY(-8%); } to { transform: perspective(400px) rotateX(10deg) translateY(10%); } }
+@keyframes k-tilt-down { from { transform: perspective(400px) rotateX(10deg) translateY(10%); } to { transform: perspective(400px) rotateX(-10deg) translateY(-8%); } }
+@keyframes k-pan-left { from { transform: perspective(400px) rotateY(-8deg) translateX(-12%); } to { transform: perspective(400px) rotateY(8deg) translateX(12%); } }
+@keyframes k-pan-right { from { transform: perspective(400px) rotateY(8deg) translateX(12%); } to { transform: perspective(400px) rotateY(-8deg) translateX(-12%); } }
+@keyframes k-truck-bg-left { from { transform: translateX(-5%); } to { transform: translateX(5%); } }
+@keyframes k-truck-subj-left { from { transform: translateX(-16%); } to { transform: translateX(16%); } }
+@keyframes k-truck-fg-left { from { transform: translateX(-30%); } to { transform: translateX(30%); } }
+@keyframes k-truck-bg-right { from { transform: translateX(5%); } to { transform: translateX(-5%); } }
+@keyframes k-truck-subj-right { from { transform: translateX(16%); } to { transform: translateX(-16%); } }
+@keyframes k-truck-fg-right { from { transform: translateX(30%); } to { transform: translateX(-30%); } }
+@keyframes k-whip {
+  0%, 30% { transform: translateX(16%); filter: blur(0); }
+  50% { filter: blur(6px); }
+  70%, 100% { transform: translateX(-16%); filter: blur(0); }
+}
+@keyframes k-fpv {
+  0% { transform: scale(1.1) rotate(-7deg) translate(-6%, 4%); }
+  50% { transform: scale(1.5) rotate(5deg) translate(4%, -2%); }
+  100% { transform: scale(1.9) rotate(-3deg) translate(0, 6%); }
+}
+@keyframes k-aerial { from { transform: scale(2.2) translateY(14%); } to { transform: scale(1) translateY(-6%); } }
+@keyframes k-snorri {
+  0% { transform: rotate(-4deg) translateY(2%); }
+  50% { transform: rotate(3deg) translateY(-2%); }
+  100% { transform: rotate(-2deg) translateY(1%); }
+}
+@keyframes k-through {
+  0% { transform: scale(1); opacity: 1; background: linear-gradient(180deg, #0f0b14 0 100%); }
+  60% { transform: scale(3); opacity: 1; }
+  100% { transform: scale(4); opacity: 0; }
+}
+@keyframes k-rack-bg { from { filter: blur(0); } to { filter: blur(5px); } }
+@keyframes k-rack-fg { from { filter: blur(5px); } to { filter: blur(0); } }
+@keyframes k-roll { from { transform: rotate(-14deg) scale(1.2); } to { transform: rotate(14deg) scale(1.2); } }
+
+/* ------------------------------------------------------------ generation states */
+
+@keyframes developing {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.developing {
+  background-image: linear-gradient(100deg, transparent 30%, rgba(207, 198, 242, 0.08) 45%, rgba(240, 255, 65, 0.07) 50%, transparent 65%);
+  background-size: 200% 100%;
+  animation: developing 2.4s linear infinite;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.rise {
+  animation: rise 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

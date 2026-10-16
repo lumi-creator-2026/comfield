@@ -1,0 +1,348 @@
+{
+  "id": "qwen-image-edit-2511",
+  "name": "Qwen Image Edit 2511",
+  "kind": "image",
+  "mode": "edit",
+  "source_template": "image_qwen_image_edit_2511",
+  "description": "Edit an image with a text instruction, optionally using up to two extra reference images (Qwen-Image-Edit-2511, Lightning 4-step).",
+  "defaults": {
+    "steps": 4
+  },
+  "bindings": {
+    "prompt": [
+      {
+        "node": "151",
+        "input": "prompt"
+      }
+    ],
+    "seed": [
+      {
+        "node": "169",
+        "input": "seed"
+      }
+    ],
+    "steps": [
+      {
+        "node": "169",
+        "input": "steps"
+      }
+    ],
+    "image_1": [
+      {
+        "node": "41",
+        "input": "image"
+      }
+    ],
+    "image_2": [
+      {
+        "node": "83",
+        "input": "image"
+      }
+    ],
+    "image_3": [
+      {
+        "node": "84",
+        "input": "image"
+      }
+    ]
+  },
+  "optional": {
+    "image_2": {
+      "remove_nodes": [
+        "83"
+      ],
+      "remove_inputs": [
+        {
+          "node": "149",
+          "input": "image2"
+        },
+        {
+          "node": "151",
+          "input": "image2"
+        }
+      ]
+    },
+    "image_3": {
+      "remove_nodes": [
+        "84"
+      ],
+      "remove_inputs": [
+        {
+          "node": "149",
+          "input": "image3"
+        },
+        {
+          "node": "151",
+          "input": "image3"
+        }
+      ]
+    }
+  },
+  "outputs": [
+    {
+      "node": "9",
+      "type": "image"
+    }
+  ],
+  "constraints": {
+    "min_images": 1,
+    "max_images": 3
+  },
+  "required_models": [
+    {
+      "folder": "diffusion_models",
+      "file": "qwen_image_edit_2511_fp8mixed.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-Edit_ComfyUI/resolve/main/split_files/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors"
+    },
+    {
+      "folder": "text_encoders",
+      "file": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"
+    },
+    {
+      "folder": "vae",
+      "file": "qwen_image_vae.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors"
+    },
+    {
+      "folder": "loras",
+      "file": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+      "url": "https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/main/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
+    }
+  ],
+  "verified": {
+    "settings": "image_1 768x768 -> 1024x1024 output, 2 reference images, 4 steps (cold model load; warm ~17-19 s)",
+    "seconds": 40.9,
+    "ok": true
+  },
+  "notes": "Output size/aspect follows image_1 (FluxKontextImageScale snaps it to the nearest ~1 MP Kontext resolution); there are no width/height bindings. Refer to inputs in the prompt as 'image 1', 'image 2', 'image 3' (numbered in the order they are connected, so if only two images are given they are images 1 and 2 - fill image_2 before image_3). Lightning LoRA path baked in: 4 steps, cfg 1 (no negative prompt). For the non-LoRA quality path use the template's 40 steps / cfg 4 without node 153. Measured: ~1 MP output with 2 references ~17-19 s warm, ~41 s when the models must be (re)loaded. The stored LoadImage filenames are placeholders - the app must set image_1 (and remove/replace image_2/image_3 per `optional`).",
+  "graph": {
+    "9": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "comfield/qwen-image-edit-2511",
+        "images": [
+          "158",
+          0
+        ]
+      }
+    },
+    "41": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "example.png"
+      },
+      "_meta": {
+        "title": "Load Image 1"
+      }
+    },
+    "83": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "example.png"
+      },
+      "_meta": {
+        "title": "Load Image 2"
+      }
+    },
+    "84": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "example.png"
+      },
+      "_meta": {
+        "title": "Load Image 3"
+      }
+    },
+    "145": {
+      "class_type": "ModelSamplingAuraFlow",
+      "inputs": {
+        "shift": 3.1,
+        "model": [
+          "161",
+          0
+        ]
+      }
+    },
+    "146": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_vae.safetensors"
+      }
+    },
+    "147": {
+      "class_type": "FluxKontextMultiReferenceLatentMethod",
+      "inputs": {
+        "reference_latents_method": "index_timestep_zero",
+        "conditioning": [
+          "149",
+          0
+        ]
+      }
+    },
+    "148": {
+      "class_type": "FluxKontextMultiReferenceLatentMethod",
+      "inputs": {
+        "reference_latents_method": "index_timestep_zero",
+        "conditioning": [
+          "151",
+          0
+        ]
+      }
+    },
+    "149": {
+      "class_type": "TextEncodeQwenImageEditPlus",
+      "inputs": {
+        "prompt": "",
+        "clip": [
+          "162",
+          0
+        ],
+        "vae": [
+          "146",
+          0
+        ],
+        "image1": [
+          "160",
+          0
+        ],
+        "image2": [
+          "83",
+          0
+        ],
+        "image3": [
+          "84",
+          0
+        ]
+      }
+    },
+    "151": {
+      "class_type": "TextEncodeQwenImageEditPlus",
+      "inputs": {
+        "prompt": "Change the furniture leather difference in image 1 to the fur material in image 2.",
+        "clip": [
+          "162",
+          0
+        ],
+        "vae": [
+          "146",
+          0
+        ],
+        "image1": [
+          "160",
+          0
+        ],
+        "image2": [
+          "83",
+          0
+        ],
+        "image3": [
+          "84",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "TextEncodeQwenImageEditPlus (Positive)"
+      }
+    },
+    "152": {
+      "class_type": "CFGNorm",
+      "inputs": {
+        "strength": 1,
+        "pre_cfg": false,
+        "model": [
+          "145",
+          0
+        ]
+      }
+    },
+    "153": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+        "strength_model": 1,
+        "model": [
+          "152",
+          0
+        ]
+      }
+    },
+    "156": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "160",
+          0
+        ],
+        "vae": [
+          "146",
+          0
+        ]
+      }
+    },
+    "158": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "169",
+          0
+        ],
+        "vae": [
+          "146",
+          0
+        ]
+      }
+    },
+    "160": {
+      "class_type": "FluxKontextImageScale",
+      "inputs": {
+        "image": [
+          "41",
+          0
+        ]
+      }
+    },
+    "161": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "qwen_image_edit_2511_fp8mixed.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "162": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      }
+    },
+    "169": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 0,
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "153",
+          0
+        ],
+        "positive": [
+          "148",
+          0
+        ],
+        "negative": [
+          "147",
+          0
+        ],
+        "latent_image": [
+          "156",
+          0
+        ]
+      }
+    }
+  }
+}

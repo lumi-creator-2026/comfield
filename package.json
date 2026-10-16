@@ -1,0 +1,69 @@
+{
+  "name": "comfield",
+  "version": "0.1.0",
+  "description": "Open-source, Higgsfield-style creative studio for AI images and video, built on the Comfy Developer Platform (Comfy Router + Comfy SDK / Comfy API v2).",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "homepage": "https://github.com/synthetic-ape/comfield#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/synthetic-ape/comfield.git"
+  },
+  "bugs": {
+    "url": "https://github.com/synthetic-ape/comfield/issues"
+  },
+  "keywords": [
+    "comfyui",
+    "comfy",
+    "comfy-router",
+    "comfy-sdk",
+    "higgsfield",
+    "ai-video",
+    "ai-image",
+    "text-to-video",
+    "image-to-video",
+    "open-source"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "tsx watch --clear-screen=false server/src/index.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "vite build --config web/vite.config.ts",
+    "start": "node scripts/start.mjs",
+    "setup:local": "node scripts/setup-local.mjs",
+    "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "dependencies": {
+    "@comfyorg/sdk": "^0.5.0",
+    "@hono/node-server": "^2.1.5",
+    "hono": "^4.13.13",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@fontsource-variable/big-shoulders-display": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.58.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.4",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.5",
+    "zustand": "^5.0.15"
+  }
+}

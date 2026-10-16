@@ -1,0 +1,480 @@
+{
+  "id": "ltx2-t2v",
+  "name": "LTX-2 Text to Video",
+  "kind": "video",
+  "mode": "t2v",
+  "source_template": "video_ltx2_t2v_distilled",
+  "description": "Generate a short video with synchronized audio from a text prompt using Lightricks LTX-2 (19B).",
+  "defaults": {
+    "width": 1280,
+    "height": 704,
+    "length": 121,
+    "fps": 24
+  },
+  "bindings": {
+    "prompt": [
+      {
+        "node": "102",
+        "input": "text"
+      }
+    ],
+    "seed": [
+      {
+        "node": "123",
+        "input": "noise_seed"
+      },
+      {
+        "node": "118",
+        "input": "noise_seed"
+      }
+    ],
+    "width": [
+      {
+        "node": "131",
+        "input": "width"
+      }
+    ],
+    "height": [
+      {
+        "node": "131",
+        "input": "height"
+      }
+    ],
+    "length": [
+      {
+        "node": "116",
+        "input": "length"
+      },
+      {
+        "node": "115",
+        "input": "frames_number"
+      }
+    ],
+    "fps": [
+      {
+        "node": "103",
+        "input": "frame_rate"
+      },
+      {
+        "node": "115",
+        "input": "frame_rate"
+      },
+      {
+        "node": "114",
+        "input": "fps"
+      }
+    ]
+  },
+  "optional": {},
+  "outputs": [
+    {
+      "node": "104",
+      "type": "video"
+    }
+  ],
+  "constraints": {
+    "size_multiple": 64,
+    "min_side": 256,
+    "max_side": 1920,
+    "length_rule": "8n+1",
+    "min_length": 9,
+    "max_length": 257,
+    "fps": [
+      24,
+      25
+    ]
+  },
+  "required_models": [
+    {
+      "folder": "checkpoints",
+      "file": "ltx-2-19b-dev.safetensors",
+      "url": "https://huggingface.co/Lightricks/LTX-2/resolve/main/ltx-2-19b-dev.safetensors"
+    },
+    {
+      "folder": "loras",
+      "file": "ltx-2-19b-distilled-lora-384.safetensors",
+      "url": "https://huggingface.co/Lightricks/LTX-2/resolve/main/ltx-2-19b-distilled-lora-384.safetensors"
+    },
+    {
+      "folder": "latent_upscale_models",
+      "file": "ltx-2-spatial-upscaler-x2-1.0.safetensors",
+      "url": "https://huggingface.co/Lightricks/LTX-2/resolve/main/ltx-2-spatial-upscaler-x2-1.0.safetensors"
+    },
+    {
+      "folder": "text_encoders",
+      "file": "gemma_3_12B_it.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/ltx-2/resolve/main/split_files/text_encoders/gemma_3_12B_it.safetensors"
+    }
+  ],
+  "verified": {
+    "settings": "640x384, 49 frames (~2 s) @ 24 fps, 8+3 steps (cold model load)",
+    "seconds": 103.7,
+    "ok": true
+  },
+  "notes": "Two-stage LTX-2 pipeline (distilled recipe): stage 1 samples at half resolution (8 sigmas, cfg 1), the latent is upscaled x2 with the spatial upscaler and refined (3 sigmas). Because the installed checkpoint is the full ltx-2-19b-dev (bf16, 43 GB) rather than ltx-2-19b-distilled, the distilled LoRA (strength 1.0) is applied to the dev model for both stages - this is the officially supported 'dev + distilled LoRA = distilled' combination. Audio is generated jointly (LTXVAudioVAEDecode -> CreateVideo.audio), so the mp4 has a soundtrack; describe sounds/dialogue in the prompt. No negative prompt (cfg 1). width/height must be multiples of 64 (stage 1 runs at width/2 x height/2, which must be multiples of 32). length must be 8n+1 frames; fps feeds the conditioning, the audio latent and CreateVideo, so set all three together (bindings do). Seed is bound to both stages' RandomNoise. Memory/speed (RTX 4070 Ti SUPER 16 GB, 64 GB RAM): the bf16 19B transformer (37 GB) is streamed to the GPU by ComfyUI dynamic VRAM and gemma-3-12B (26 GB) is loaded for text encoding, so system RAM is nearly full during a run (~8 GB free observed) - keep other RAM-hungry apps closed. Measured: 1280x704, 121 frames (5 s) in ~126 s including model (re)load; 640x384, 49 frames in ~90-105 s (load-dominated). Larger than 1280x704 / 121 frames was not tested on 16 GB. ",
+  "graph": {
+    "100": {
+      "class_type": "CheckpointLoaderSimple",
+      "inputs": {
+        "ckpt_name": "ltx-2-19b-dev.safetensors"
+      }
+    },
+    "101": {
+      "class_type": "LTXVAudioVAELoader",
+      "inputs": {
+        "ckpt_name": "ltx-2-19b-dev.safetensors"
+      }
+    },
+    "102": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "A close-up of a cheerful girl puppet with curly auburn yarn hair and wide button eyes, holding a small red umbrella above her head. Rain falls gently around her. She looks upward and begins to sing with joy: \"It's raining, it's raining, I love it when it's raining.\" Soft rain sounds and a gentle melody.",
+        "clip": [
+          "111",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "enhanced prompt (positive)"
+      }
+    },
+    "103": {
+      "class_type": "LTXVConditioning",
+      "inputs": {
+        "frame_rate": 24,
+        "positive": [
+          "102",
+          0
+        ],
+        "negative": [
+          "102",
+          0
+        ]
+      }
+    },
+    "104": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "comfield/ltx2-t2v",
+        "format": "auto",
+        "format.codec": "auto",
+        "video": [
+          "114",
+          0
+        ]
+      }
+    },
+    "110": {
+      "class_type": "LatentUpscaleModelLoader",
+      "inputs": {
+        "model_name": "ltx-2-spatial-upscaler-x2-1.0.safetensors"
+      }
+    },
+    "111": {
+      "class_type": "LTXAVTextEncoderLoader",
+      "inputs": {
+        "text_encoder": "gemma_3_12B_it.safetensors",
+        "ckpt_name": "ltx-2-19b-dev.safetensors",
+        "device": "default"
+      }
+    },
+    "114": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "fps": 24,
+        "bit_depth": 8,
+        "images": [
+          "119",
+          0
+        ],
+        "audio": [
+          "120",
+          0
+        ]
+      }
+    },
+    "115": {
+      "class_type": "LTXVEmptyLatentAudio",
+      "inputs": {
+        "frames_number": 121,
+        "frame_rate": 24,
+        "batch_size": 1,
+        "audio_vae": [
+          "101",
+          0
+        ]
+      }
+    },
+    "116": {
+      "class_type": "EmptyLTXVLatentVideo",
+      "inputs": {
+        "width": [
+          "122",
+          0
+        ],
+        "height": [
+          "122",
+          1
+        ],
+        "length": 121,
+        "batch_size": 1
+      }
+    },
+    "117": {
+      "class_type": "ManualSigmas",
+      "inputs": {
+        "sigmas": "0.909375, 0.725, 0.421875, 0.0"
+      }
+    },
+    "118": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 0
+      }
+    },
+    "119": {
+      "class_type": "VAEDecodeTiled",
+      "inputs": {
+        "tile_size": 512,
+        "overlap": 64,
+        "temporal_size": 4096,
+        "temporal_overlap": 8,
+        "samples": [
+          "130",
+          0
+        ],
+        "vae": [
+          "100",
+          2
+        ]
+      }
+    },
+    "120": {
+      "class_type": "LTXVAudioVAEDecode",
+      "inputs": {
+        "samples": [
+          "130",
+          1
+        ],
+        "audio_vae": [
+          "101",
+          0
+        ]
+      }
+    },
+    "121": {
+      "class_type": "ImageScaleBy",
+      "inputs": {
+        "upscale_method": "nearest-exact",
+        "scale_by": 0.5,
+        "image": [
+          "131",
+          0
+        ]
+      }
+    },
+    "122": {
+      "class_type": "GetImageSize",
+      "inputs": {
+        "image": [
+          "121",
+          0
+        ]
+      }
+    },
+    "123": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 0
+      }
+    },
+    "124": {
+      "class_type": "CFGGuider",
+      "inputs": {
+        "cfg": 1,
+        "model": [
+          "300",
+          0
+        ],
+        "positive": [
+          "103",
+          0
+        ],
+        "negative": [
+          "103",
+          1
+        ]
+      }
+    },
+    "125": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "123",
+          0
+        ],
+        "guider": [
+          "127",
+          0
+        ],
+        "sampler": [
+          "126",
+          0
+        ],
+        "sigmas": [
+          "176",
+          0
+        ],
+        "latent_image": [
+          "132",
+          0
+        ]
+      }
+    },
+    "126": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler_ancestral"
+      }
+    },
+    "127": {
+      "class_type": "CFGGuider",
+      "inputs": {
+        "cfg": 1,
+        "model": [
+          "300",
+          0
+        ],
+        "positive": [
+          "103",
+          0
+        ],
+        "negative": [
+          "103",
+          1
+        ]
+      }
+    },
+    "128": {
+      "class_type": "LTXVConcatAVLatent",
+      "inputs": {
+        "video_latent": [
+          "135",
+          0
+        ],
+        "audio_latent": [
+          "133",
+          1
+        ]
+      }
+    },
+    "129": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler_ancestral"
+      }
+    },
+    "130": {
+      "class_type": "LTXVSeparateAVLatent",
+      "inputs": {
+        "av_latent": [
+          "134",
+          1
+        ]
+      }
+    },
+    "131": {
+      "class_type": "EmptyImage",
+      "inputs": {
+        "width": 1280,
+        "height": 704,
+        "batch_size": 1,
+        "color": 0
+      }
+    },
+    "132": {
+      "class_type": "LTXVConcatAVLatent",
+      "inputs": {
+        "video_latent": [
+          "116",
+          0
+        ],
+        "audio_latent": [
+          "115",
+          0
+        ]
+      }
+    },
+    "133": {
+      "class_type": "LTXVSeparateAVLatent",
+      "inputs": {
+        "av_latent": [
+          "125",
+          1
+        ]
+      }
+    },
+    "134": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "118",
+          0
+        ],
+        "guider": [
+          "124",
+          0
+        ],
+        "sampler": [
+          "129",
+          0
+        ],
+        "sigmas": [
+          "117",
+          0
+        ],
+        "latent_image": [
+          "128",
+          0
+        ]
+      }
+    },
+    "135": {
+      "class_type": "LTXVLatentUpsampler",
+      "inputs": {
+        "samples": [
+          "133",
+          0
+        ],
+        "upscale_model": [
+          "110",
+          0
+        ],
+        "vae": [
+          "100",
+          2
+        ]
+      }
+    },
+    "176": {
+      "class_type": "ManualSigmas",
+      "inputs": {
+        "sigmas": "1., 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"
+      }
+    },
+    "300": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "ltx-2-19b-distilled-lora-384.safetensors",
+        "strength_model": 1.0,
+        "model": [
+          "100",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Distilled LoRA (dev -> distilled)"
+      }
+    }
+  }
+}

@@ -1,0 +1,338 @@
+{
+  "id": "minimax-h3-flf2v",
+  "name": "MiniMax H3 First+Last Frame to Video",
+  "kind": "video",
+  "mode": "flf2v",
+  "source_template": "video_minimax_h3_i2v",
+  "description": "Generate a video with native audio that moves from a start image to an end image using MiniMax H3 (turbo 8-step).",
+  "defaults": {
+    "width": 864,
+    "height": 480,
+    "length": 124,
+    "fps": 24,
+    "steps": 8
+  },
+  "bindings": {
+    "prompt": [
+      {
+        "node": "104",
+        "input": "prompt"
+      }
+    ],
+    "seed": [
+      {
+        "node": "15",
+        "input": "noise_seed"
+      }
+    ],
+    "width": [
+      {
+        "node": "104",
+        "input": "width"
+      },
+      {
+        "node": "201",
+        "input": "width"
+      }
+    ],
+    "height": [
+      {
+        "node": "104",
+        "input": "height"
+      },
+      {
+        "node": "201",
+        "input": "height"
+      }
+    ],
+    "length": [
+      {
+        "node": "104",
+        "input": "length"
+      }
+    ],
+    "steps": [
+      {
+        "node": "9",
+        "input": "steps"
+      }
+    ],
+    "image_1": [
+      {
+        "node": "114",
+        "input": "image"
+      }
+    ],
+    "end_image": [
+      {
+        "node": "202",
+        "input": "image"
+      }
+    ]
+  },
+  "optional": {},
+  "outputs": [
+    {
+      "node": "92",
+      "type": "video"
+    }
+  ],
+  "constraints": {
+    "size_multiple": 32,
+    "min_side": 256,
+    "max_side": 1344,
+    "max_pixels": 1032192,
+    "length_rule": "17n+5",
+    "min_length": 5,
+    "max_length": 362,
+    "fps": [
+      24
+    ]
+  },
+  "required_models": [
+    {
+      "folder": "diffusion_models",
+      "file": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors"
+    },
+    {
+      "folder": "loras",
+      "file": "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
+      "url": "https://huggingface.co/lightx2v/Minimax-h3-Turbo/resolve/main/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors"
+    },
+    {
+      "folder": "text_encoders",
+      "file": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+    },
+    {
+      "folder": "vae",
+      "file": "minimax_h3_video_vae_fp16.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_fp16.safetensors"
+    },
+    {
+      "folder": "vae",
+      "file": "minimax_h3_audio_vae_fp32.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors"
+    }
+  ],
+  "verified": {
+    "settings": "640x352, 56 frames (~2.3 s) @ 24 fps, 8 steps (models warm)",
+    "seconds": 32.1,
+    "ok": true
+  },
+  "notes": "MiniMax H3 fl2va open weights (int8) with the lightx2v turbo 8-step LoRA baked in (8 steps, res_multistep, BasicGuider - no cfg/negative). Without the LoRA the template uses 20 steps. Measured (RTX 4070 Ti SUPER 16 GB, 124 frames = 5.2 s): 864x480 ~103 s incl. model load (~63 s of it sampling at ~8 s/step); native 1344x768 ~341 s (~36 s/step) - fits in 16 GB. Cheap 640x352x56 runs take ~30-41 s. The model is native 24 fps: fps is fixed (CreateVideo fps=24, no fps binding). length is a frame count on the 17k+5 grid (5, 22, 39, 56, 73, 90, 107, 124 = ~5.2 s, 141, ...; other values are snapped up by the node); trained range ~124-362. width/height must be multiples of 32; native canvas is 768 short edge, capped at 1344x768 px area. Audio comes from VAEDecodeAudio into CreateVideo.audio. Prompts should describe shots, motion and the audio (dialogue/SFX/music) in one block. Input images are auto-labelled <Picture 1> (start) and <Picture 2> (end) for the text encoder; the prompt can refer to them by those tags. The start image is cover-cropped to width x height by node 201 (the H3 node itself would stretch it), so pick width/height close to the image's aspect ratio. The end image is cover-cropped by MiniMaxH3ImageToVideo itself. ",
+  "graph": {
+    "6": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "9": {
+      "class_type": "BasicScheduler",
+      "inputs": {
+        "scheduler": "simple",
+        "steps": 8,
+        "denoise": 1,
+        "model": [
+          "121",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "14",
+          0
+        ],
+        "vae": [
+          "11",
+          0
+        ]
+      }
+    },
+    "11": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_video_vae_fp16.safetensors"
+      }
+    },
+    "13": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "type": "minimax",
+        "device": "default"
+      }
+    },
+    "14": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "15",
+          0
+        ],
+        "guider": [
+          "16",
+          0
+        ],
+        "sampler": [
+          "17",
+          0
+        ],
+        "sigmas": [
+          "9",
+          0
+        ],
+        "latent_image": [
+          "104",
+          1
+        ]
+      }
+    },
+    "15": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 0
+      }
+    },
+    "16": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "121",
+          0
+        ],
+        "conditioning": [
+          "104",
+          0
+        ]
+      }
+    },
+    "17": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "res_multistep"
+      }
+    },
+    "23": {
+      "class_type": "VAEDecodeAudio",
+      "inputs": {
+        "samples": [
+          "14",
+          0
+        ],
+        "vae": [
+          "24",
+          0
+        ]
+      }
+    },
+    "24": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+      }
+    },
+    "91": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "fps": 24,
+        "images": [
+          "10",
+          0
+        ],
+        "audio": [
+          "23",
+          0
+        ]
+      }
+    },
+    "92": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "comfield/minimax-h3-flf2v",
+        "format": "auto",
+        "format.codec": "auto",
+        "video": [
+          "91",
+          0
+        ]
+      }
+    },
+    "104": {
+      "class_type": "MiniMaxH3ImageToVideo",
+      "inputs": {
+        "prompt": "Time-lapse from <Picture 1> to <Picture 2>: the sun sets behind the lighthouse, the sky darkens to night, stars appear and the lighthouse beam begins to sweep across the sea. Audio: waves, wind, a calm ambient score.",
+        "width": 864,
+        "height": 480,
+        "length": 124,
+        "clip": [
+          "13",
+          0
+        ],
+        "vae": [
+          "11",
+          0
+        ],
+        "first_frame": [
+          "201",
+          0
+        ],
+        "last_frame": [
+          "202",
+          0
+        ]
+      }
+    },
+    "114": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "example.png"
+      },
+      "_meta": {
+        "title": "Start Image"
+      }
+    },
+    "121": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
+        "strength_model": 1,
+        "model": [
+          "6",
+          0
+        ]
+      }
+    },
+    "201": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "upscale_method": "lanczos",
+        "width": 864,
+        "height": 480,
+        "crop": "center",
+        "image": [
+          "114",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Cover-crop start image to canvas"
+      }
+    },
+    "202": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "example.png"
+      },
+      "_meta": {
+        "title": "End Image"
+      }
+    }
+  }
+}

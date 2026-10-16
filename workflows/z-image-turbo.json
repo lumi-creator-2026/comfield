@@ -1,0 +1,197 @@
+{
+  "id": "z-image-turbo",
+  "name": "Z-Image Turbo",
+  "kind": "image",
+  "mode": "t2i",
+  "source_template": "image_z_image_turbo",
+  "description": "Fast photorealistic text-to-image generation in 8 steps with Alibaba's 6B Z-Image Turbo.",
+  "defaults": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 8,
+    "batch": 1
+  },
+  "bindings": {
+    "prompt": [
+      {
+        "node": "27",
+        "input": "text"
+      }
+    ],
+    "seed": [
+      {
+        "node": "3",
+        "input": "seed"
+      }
+    ],
+    "steps": [
+      {
+        "node": "3",
+        "input": "steps"
+      }
+    ],
+    "width": [
+      {
+        "node": "13",
+        "input": "width"
+      }
+    ],
+    "height": [
+      {
+        "node": "13",
+        "input": "height"
+      }
+    ],
+    "batch": [
+      {
+        "node": "13",
+        "input": "batch_size"
+      }
+    ]
+  },
+  "optional": {},
+  "outputs": [
+    {
+      "node": "9",
+      "type": "image"
+    }
+  ],
+  "constraints": {
+    "size_multiple": 16,
+    "min_side": 512,
+    "max_side": 2048
+  },
+  "required_models": [
+    {
+      "folder": "diffusion_models",
+      "file": "z_image_turbo_bf16.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors"
+    },
+    {
+      "folder": "text_encoders",
+      "file": "qwen_3_4b.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"
+    },
+    {
+      "folder": "vae",
+      "file": "ae.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors"
+    }
+  ],
+  "verified": {
+    "settings": "768x768, 8 steps (model warm; first cold load ~18 s)",
+    "seconds": 5.4,
+    "ok": true
+  },
+  "notes": "No negative prompt (cfg=1, ConditioningZeroOut). Distilled for 8 steps; 4-10 steps usable. Works well from ~0.5 to ~2 MP; 1024x1024 or 1536x1024-class sizes recommended. Batch >1 is supported (one SaveImage writes all images). Measured on RTX 4070 Ti SUPER: 1024x1024 ~6.6 s warm, ~19 s when the model has to be (re)loaded (e.g. after another workflow ran).",
+  "graph": {
+    "3": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 0,
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "res_multistep",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "11",
+          0
+        ],
+        "positive": [
+          "27",
+          0
+        ],
+        "negative": [
+          "33",
+          0
+        ],
+        "latent_image": [
+          "13",
+          0
+        ]
+      }
+    },
+    "8": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "3",
+          0
+        ],
+        "vae": [
+          "29",
+          0
+        ]
+      }
+    },
+    "9": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "comfield/z-image-turbo",
+        "images": [
+          "8",
+          0
+        ]
+      }
+    },
+    "11": {
+      "class_type": "ModelSamplingAuraFlow",
+      "inputs": {
+        "shift": 3,
+        "model": [
+          "28",
+          0
+        ]
+      }
+    },
+    "13": {
+      "class_type": "EmptySD3LatentImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1
+      }
+    },
+    "27": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "Latina female with thick wavy hair, harbor boats and pastel houses behind. Breezy seaside light, warm tones, cinematic close-up. ",
+        "clip": [
+          "30",
+          0
+        ]
+      }
+    },
+    "28": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "z_image_turbo_bf16.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "29": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "ae.safetensors"
+      }
+    },
+    "30": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_4b.safetensors",
+        "type": "lumina2",
+        "device": "default"
+      }
+    },
+    "33": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "27",
+          0
+        ]
+      }
+    }
+  }
+}
