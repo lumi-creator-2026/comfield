@@ -4,7 +4,7 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { DATA_DIR, ROOT_DIR, getSettings, updateSettings } from "../config";
 
 const isWin = process.platform === "win32";
@@ -108,6 +108,43 @@ export async function missingModelFiles(required: { folder: string; file: string
 
 export function invalidateModelCache(): void {
   folderCache.clear();
+}
+
+// ------------------------------------------------------------ model folders on disk
+
+let pathsCache: { at: number; paths: Record<string, string[]> } | null = null;
+
+/** ComfyUI's model folders and their directories (`/internal/folder_paths`). */
+export async function folderPaths(): Promise<Record<string, string[]> | null> {
+  if (pathsCache && Date.now() - pathsCache.at < 60_000) return pathsCache.paths;
+  try {
+    const { comfyuiUrl } = getSettings();
+    const raw = await fetchJson<Record<string, unknown>>(`${comfyuiUrl}/internal/folder_paths`, 4000);
+    const paths: Record<string, string[]> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      // Entries are either [paths...] or [[paths...], extensions].
+      const list = Array.isArray(v) && Array.isArray(v[0]) ? (v[0] as string[]) : Array.isArray(v) ? (v as string[]) : [];
+      paths[k] = list.filter((p) => typeof p === "string");
+    }
+    pathsCache = { at: Date.now(), paths };
+    return paths;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where to save a new file for a model folder: the first directory named like the
+ * folder (Comfy Desktop lists its shared models folder first), and only when that
+ * directory is on this machine.
+ */
+export async function downloadDirFor(folder: string): Promise<string | null> {
+  const paths = await folderPaths();
+  const list = paths?.[folder];
+  if (!list?.length) return null;
+  const local = list.filter((p) => existsSync(p) || existsSync(dirname(p)));
+  const named = local.find((p) => basename(p).toLowerCase() === folder.toLowerCase());
+  return named ?? local[0] ?? null;
 }
 
 // ------------------------------------------------------------ proxy process

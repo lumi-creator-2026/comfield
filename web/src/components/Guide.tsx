@@ -6,6 +6,7 @@ import {
   Cloud,
   Coins,
   Cpu,
+  Download,
   ExternalLink,
   Film,
   ImagePlus,
@@ -20,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { MOTIONS, STYLES } from "@shared/presets";
 import type { ModelInfo } from "@shared/types";
 import { API_KEYS_URL, COMFY_DESKTOP_URL, ISSUES_URL, REPO_URL, ROUTER_DOCS_URL, SDK_DOCS_URL } from "../lib/links";
@@ -120,6 +122,7 @@ function useSections(): Section[] {
       Open settings
     </button>
   );
+  const navigate = useNavigate();
   const group = (engine: ModelInfo["engine"], kind: ModelInfo["kind"]) => models.filter((m) => m.engine === engine && m.kind === kind);
 
   return [
@@ -285,11 +288,11 @@ function useSections(): Section[] {
     },
     {
       id: "models",
-      title: "Models",
+      title: "Studio models",
       icon: Film,
       body: () => (
         <>
-          <P>Live list of every model in this copy of Comfield and whether it's ready on your setup.</P>
+          <P>Live list of every model the Image and Video studios can use, and whether it's ready on your setup. To download more open models, use the Models page.</P>
           <H>
             <span className="inline-flex items-center gap-2">
               <Cpu className="size-4 text-ok" /> Open weights, images
@@ -318,6 +321,47 @@ function useSections(): Section[] {
             Capabilities: <ImagePlus className="inline size-3.5" /> reference images, <Film className="inline size-3.5" /> start and end frames,{" "}
             <AudioLines className="inline size-3.5" /> sound.
           </P>
+        </>
+      ),
+    },
+    {
+      id: "downloads",
+      title: "Downloading models",
+      icon: Download,
+      body: () => (
+        <>
+          <P>
+            The Models page lists every open model in ComfyUI's template library, sorted by what it makes: Image, Video, Audio, 3D, Text, and Tools such as upscalers,
+            depth maps and background removal. The list comes from your own ComfyUI, so it grows when ComfyUI updates.
+          </P>
+          <H>What the labels mean</H>
+          <Ul>
+            <Li term="Ready in Comfield">the files are on disk and the studio can use the model now. Use in studio takes you there with it selected.</Li>
+            <Li term="Downloaded">every file for at least one of its workflows is on disk. Open in ComfyUI loads that workflow in ComfyUI.</Li>
+            <Li term="Works in Comfield">the studio can use this model once its files are downloaded.</Li>
+            <Li term="No label">not downloaded yet. A note like “1 of 4 files already on disk” means shared files, such as text encoders, are already there.</Li>
+          </Ul>
+          <H>Downloading</H>
+          <P>
+            Click a model to see its workflows and the exact files each one needs, with sizes. Download a set and Comfield saves the files straight into ComfyUI's models
+            folder (the shared folder, with Comfy Desktop). Two files download at a time. Progress shows on the page and as a badge on the Models tab, so you can keep
+            working in the studio.
+          </P>
+          <Ul>
+            <Li term="Cancel">stops the download and deletes the partial file.</Li>
+            <Li term="Retry">a failed download picks up where it stopped.</Li>
+            <Li term="Gated models">a few models ask you to accept a license on Hugging Face first. Accept it on the model's page, then add a Hugging Face token in Settings.</Li>
+          </Ul>
+          <Note>Video models are large, often 30 to 80 GB. The Models page shows the free space on the drive the files go to.</Note>
+          <button
+            onClick={() => {
+              openGuide(null);
+              navigate("/models");
+            }}
+            className="rounded-full bg-accent px-4 py-1.5 text-[13px] font-semibold text-accent-ink"
+          >
+            Open the Models page
+          </button>
         </>
       ),
     },
@@ -373,7 +417,8 @@ function useSections(): Section[] {
           <Ul>
             <Li term="Your GPU is grey">ComfyUI isn't running. Open <A href={COMFY_DESKTOP_URL}>Comfy Desktop</A> or start ComfyUI. Comfield looks for it on ports 8188 and 8000; set another address in Settings.</Li>
             <Li term="Your GPU is red">the Comfy API proxy couldn't start. Run <code className="text-fg">npm run setup:local</code> in the Comfield folder (needs Python 3.10 or newer), then click Check again in Settings.</Li>
-            <Li term="Missing model files">the model picker lists each missing file with a download link. Put it in the named folder inside ComfyUI's models folder, then reopen the picker.</Li>
+            <Li term="Missing model files">the model picker lists the missing files. Click Download in Models and Comfield fetches them into ComfyUI's models folder for you.</Li>
+            <Li term="A download fails">retry to resume it. If it says the model is gated, accept its license on Hugging Face and add a token in Settings.</Li>
             <Li term="Out of GPU memory">pick 480p or a shorter duration, and close other apps that use the GPU.</Li>
             <Li term="The first run is slow">models load into memory the first time; the next takes are much faster. Switching between model families reloads them.</Li>
             <Li term="Cloud key rejected or out of credits">check the key in Settings and your balance on platform.comfy.org.</Li>

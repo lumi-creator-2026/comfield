@@ -47,3 +47,17 @@ export function aspectLabel(width: number, height: number): string {
 export function takeLetter(index: number): string {
   return String.fromCharCode(65 + (index % 26));
 }
+
+export function bytes(n?: number | null): string {
+  if (!n) return "";
+  if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e11 ? 0 : 1)} GB`;
+  if (n >= 1e6) return `${Math.round(n / 1e6)} MB`;
+  return `${Math.max(1, Math.round(n / 1e3))} KB`;
+}
+
+export function eta(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "";
+  if (seconds < 60) return "under a minute left";
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min left`;
+  return `${(seconds / 3600).toFixed(1)} h left`;
+}

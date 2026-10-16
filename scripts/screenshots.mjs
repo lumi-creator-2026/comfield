@@ -1,6 +1,7 @@
 // Captures documentation screenshots of a running Comfield (npm start) with headless Chrome.
 // Usage: node scripts/screenshots.mjs [baseUrl]   (writes docs/screenshots/*.png)
-// Set CHROME_PATH if Chrome isn't in a standard location.
+// Set CHROME_PATH if Chrome isn't in a standard location. SHOTS=models,models-detail
+// takes only some shots; SHOTS_OUT=dir writes them somewhere else.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const out = join(root, "docs", "screenshots");
+const out = process.env.SHOTS_OUT || join(root, "docs", "screenshots");
 const base = process.argv[2] || "http://localhost:5177";
 const W = 1440;
 const H = 900;
@@ -23,7 +24,9 @@ const SHOTS = [
   { file: "guide-models.png", path: "/image?guide=models" },
   { file: "viewer.png", path: "/image", js: `document.querySelector('figure button[aria-label^="Open take"]')?.click()` },
   { file: "settings.png", path: "/image", js: `document.querySelector('button[title="Engine status"]')?.click()` },
-];
+  { file: "models.png", path: "/models" },
+  { file: "models-detail.png", path: "/models?model=z-image-turbo" },
+].filter((s) => !process.env.SHOTS || process.env.SHOTS.split(",").includes(s.file.replace(/\.png$/, "")));
 
 function findChrome() {
   const candidates = [
@@ -107,13 +110,19 @@ async function main() {
     await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 
     const take = async (shot) => {
+      const w = shot.width ?? W;
+      const h = shot.height ?? H;
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: shot.width ? 2 : 1, mobile: Boolean(shot.width) });
       log("navigate", shot.path);
       await send("Page.navigate", { url: base + shot.path }, 30000);
       log("navigated");
       // Wait for the studio to finish loading, fonts included.
       for (let i = 0; i < 60; i++) {
         await sleep(250);
-        const ready = await evaluate(send, `!document.body.innerText.includes('Loading the studio') && document.fonts.status === 'loaded'`).catch((e) => (log("eval", e.message), false));
+        const ready = await evaluate(
+          send,
+          `!/Loading the studio|Reading the model library/.test(document.body.innerText) && document.fonts.status === 'loaded'`,
+        ).catch((e) => (log("eval", e.message), false));
         if (ready) break;
       }
       await sleep(1200);

@@ -224,6 +224,8 @@ export function SettingsDialog() {
             </button>
           </section>
 
+          <HfTokenSection />
+
           <section className="rounded-xl bg-ink/50 p-4 text-[12.5px] text-muted">
             <p className="flex items-center gap-1.5 font-medium text-fg">
               <Check className="size-4 text-ok" /> Your work stays on your machine
@@ -233,5 +235,69 @@ export function SettingsDialog() {
         </div>
       </div>
     </div>
+  );
+}
+
+function HfTokenSection() {
+  const settings = useApp((s) => s.settings);
+  const setSettings = useApp((s) => s.setSettings);
+  const toast = useApp((s) => s.toast);
+  const [token, setToken] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const save = async (value: string | null) => {
+    setSaving(true);
+    try {
+      setSettings(await api.saveSettings({ hfToken: value }));
+      setToken("");
+      toast(value ? "Hugging Face token saved." : "Hugging Face token removed.", "ok");
+    } catch (err) {
+      toast((err as Error).message, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="space-y-3">
+      <div>
+        <h3 className="text-[15px] font-semibold">Model downloads</h3>
+        <p className="text-[13px] text-muted">
+          The Models page downloads files from Hugging Face. A few models are gated: accept the license on the model's Hugging Face page, then add a read token here. Most models don't need one.
+        </p>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (token.trim()) void save(token.trim());
+        }}
+        className="flex gap-2"
+      >
+        <input
+          type="password"
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+          placeholder={settings?.hasHfToken ? "Token saved" : "hf_…"}
+          autoComplete="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 rounded-lg border border-line bg-ink/60 px-3 py-2 text-[13px] placeholder:text-dim focus:border-dim focus:outline-none"
+          aria-label="Hugging Face token"
+        />
+        <button type="submit" disabled={!token.trim() || saving} className="rounded-lg bg-raised px-3 text-[13px] font-medium disabled:text-dim">
+          {saving ? <Loader2 className="size-4 animate-spin" /> : "Save token"}
+        </button>
+      </form>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-dim">
+        <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer" className="flex items-center gap-1 text-lav hover:underline">
+          Create a token on huggingface.co <ExternalLink className="size-3" />
+        </a>
+        <span>Stored only on this computer.</span>
+        {settings?.hasHfToken && (
+          <button type="button" onClick={() => save(null)} className="text-muted underline-offset-2 hover:text-fg hover:underline">
+            Remove token
+          </button>
+        )}
+      </p>
+    </section>
   );
 }

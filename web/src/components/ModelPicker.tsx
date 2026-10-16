@@ -1,6 +1,7 @@
 import clsx from "clsx";
-import { AudioLines, Check, ChevronDown, Cpu, Cloud, Film, Images, ImagePlus } from "lucide-react";
+import { AudioLines, Check, ChevronDown, Cpu, Cloud, Download, Film, Images, ImagePlus } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import type { MediaKind, ModelInfo } from "@shared/types";
 import { useApp } from "../lib/store";
 import { Badge, useClickOutside } from "./ui";
@@ -30,6 +31,7 @@ export function ModelPicker({ kind }: { kind: MediaKind }) {
   const selectedId = useApp((s) => s.composer[kind].modelId);
   const selectModel = useApp((s) => s.selectModel);
   const setSettingsOpen = useApp((s) => s.setSettingsOpen);
+  const navigate = useNavigate();
   const ref = useClickOutside(open, () => setOpen(false));
   const selected = models.find((m) => m.id === selectedId);
 
@@ -96,61 +98,66 @@ export function ModelPicker({ kind }: { kind: MediaKind }) {
                       )}
                     </div>
                   )}
-                  {g.items.map((m) => (
-                    <button
-                      key={m.id}
-                      onClick={() => {
-                        if (!m.available) return;
-                        selectModel(kind, m.id);
-                        setOpen(false);
-                      }}
-                      className={clsx(
-                        "group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left",
-                        m.available ? "hover:bg-raised" : "cursor-default opacity-55",
-                        m.id === selectedId && "bg-raised",
-                      )}
-                    >
-                      <span className="min-w-0 flex-1 space-y-1">
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold">{m.name}</span>
-                          <span className="text-[12px] text-dim">{m.vendor}</span>
-                          {m.badges
-                            .filter((b) => b !== "AUDIO" && b !== "EDIT")
-                            .slice(0, 2)
-                            .map((b) => (
-                              <Badge key={b}>{b}</Badge>
-                            ))}
-                        </span>
-                        <span className="block text-[12.5px] text-muted">{m.tagline}</span>
-                        {m.available || shared ? (
-                          <Capabilities m={m} />
-                        ) : (
-                          <span className="block text-[12px] text-muted">{m.unavailableReason}</span>
+                  {g.items.map((m) => {
+                    const Row = m.available ? "button" : "div";
+                    return (
+                      <Row
+                        key={m.id}
+                        onClick={() => {
+                          if (!m.available) return;
+                          selectModel(kind, m.id);
+                          setOpen(false);
+                        }}
+                        className={clsx(
+                          "group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left",
+                          m.available && "hover:bg-raised",
+                          m.id === selectedId && "bg-raised",
                         )}
-                        {m.missingModels && m.missingModels.length > 0 && (
-                          <span className="block space-y-0.5 pt-1 text-[11.5px] text-dim">
-                            {m.missingModels.map((f) => (
-                              <span key={f.file} className="block truncate">
-                                models/{f.folder}/{f.file}
-                                {f.url && (
-                                  <a
-                                    href={f.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="ml-1.5 text-lav hover:underline"
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    download
-                                  </a>
-                                )}
+                      >
+                        <span className="min-w-0 flex-1 space-y-1">
+                          <span className={clsx("block space-y-1", !m.available && "opacity-55")}>
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-semibold">{m.name}</span>
+                              <span className="text-[12px] text-dim">{m.vendor}</span>
+                              {m.badges
+                                .filter((b) => b !== "AUDIO" && b !== "EDIT")
+                                .slice(0, 2)
+                                .map((b) => (
+                                  <Badge key={b}>{b}</Badge>
+                                ))}
+                            </span>
+                            <span className="block text-[12.5px] text-muted">{m.tagline}</span>
+                            {m.available || shared ? (
+                              <Capabilities m={m} />
+                            ) : (
+                              <span className="block text-[12px] text-muted">{m.unavailableReason}</span>
+                            )}
+                            {m.missingModels && m.missingModels.length > 0 && (
+                              <span className="block space-y-0.5 pt-0.5 text-[11.5px] text-dim">
+                                {m.missingModels.map((f) => (
+                                  <span key={f.file} className="block truncate">
+                                    models/{f.folder}/{f.file}
+                                  </span>
+                                ))}
                               </span>
-                            ))}
+                            )}
                           </span>
-                        )}
-                      </span>
-                      {m.id === selectedId && <Check className="mt-1 size-4 text-accent" />}
-                    </button>
-                  ))}
+                          {m.missingModels && m.missingModels.length > 0 && (
+                            <button
+                              onClick={() => {
+                                setOpen(false);
+                                navigate(`/models?model=${encodeURIComponent(m.id)}`);
+                              }}
+                              className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-[12px] font-semibold text-fg hover:bg-hover"
+                            >
+                              <Download className="size-3" /> Download in Models
+                            </button>
+                          )}
+                        </span>
+                        {m.id === selectedId && <Check className="mt-1 size-4 text-accent" />}
+                      </Row>
+                    );
+                  })}
                 </div>
             );
           })}

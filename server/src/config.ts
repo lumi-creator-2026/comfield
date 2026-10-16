@@ -39,6 +39,7 @@ interface StoredSettings {
   proxyUrl: string;
   workflowTarget: "local" | "cloud";
   autoStartProxy: boolean;
+  hfToken?: string;
 }
 
 const SETTINGS_FILE = join(DATA_DIR, "settings.json");
@@ -81,7 +82,13 @@ export function publicSettings(): PublicSettings {
     proxyUrl: settings.proxyUrl,
     workflowTarget: settings.workflowTarget,
     autoStartProxy: settings.autoStartProxy,
+    hasHfToken: Boolean(getHfToken()),
   };
+}
+
+/** Optional Hugging Face token for gated model downloads. */
+export function getHfToken(): string | undefined {
+  return settings.hfToken || process.env.HF_TOKEN?.trim() || undefined;
 }
 
 export async function updateSettings(update: SettingsUpdate): Promise<void> {
@@ -95,6 +102,11 @@ export async function updateSettings(update: SettingsUpdate): Promise<void> {
   if (update.proxyUrl) next.proxyUrl = normalizeUrl(update.proxyUrl);
   if (update.workflowTarget) next.workflowTarget = update.workflowTarget;
   if (update.autoStartProxy !== undefined) next.autoStartProxy = update.autoStartProxy;
+  if (update.hfToken !== undefined) {
+    const token = update.hfToken?.trim();
+    if (token) next.hfToken = token;
+    else delete next.hfToken;
+  }
   settings = next;
   await writeJsonAtomic(SETTINGS_FILE, settings);
   for (const fn of listeners) fn();

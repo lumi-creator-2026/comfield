@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { useMemo } from "react";
 import { GearMenu } from "./GearMenu";
 import { NavLink } from "react-router-dom";
-import { useApp } from "../lib/store";
+import { isActiveDownload, useApp } from "../lib/store";
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -41,6 +41,8 @@ export function TopBar() {
     [generations],
   );
   const setSettingsOpen = useApp((s) => s.setSettingsOpen);
+  const downloads = useApp((s) => s.downloads);
+  const activeDownloads = useMemo(() => Object.values(downloads).filter(isActiveDownload).length, [downloads]);
 
   const cloud: "ok" | "off" | "bad" = !status ? "off" : !status.router.configured ? "off" : status.router.ok ? "ok" : "bad";
   const wf = status?.workflow;
@@ -52,18 +54,18 @@ export function TopBar() {
 
   const tab = ({ isActive }: { isActive: boolean }) =>
     clsx(
-      "relative rounded-full px-4 py-1.5 text-[15px] font-medium transition-colors",
+      "relative rounded-full px-2.5 py-1.5 text-[15px] font-medium transition-colors sm:px-4",
       isActive ? "bg-raised text-fg" : "text-muted hover:text-fg",
     );
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line/70 px-3 sm:px-5">
-      <NavLink to="/image" className="flex items-center gap-2 pr-2" aria-label="Comfield home">
+      <NavLink to="/image" className="flex shrink-0 items-center gap-2 pr-1 sm:pr-2" aria-label="Comfield home">
         <Logo className="size-8" />
-        <span className="font-display text-2xl font-bold tracking-wide">Comfield</span>
+        <span className="hidden font-display text-2xl font-bold tracking-wide md:inline">Comfield</span>
       </NavLink>
 
-      <nav className="flex items-center gap-1" aria-label="Studios">
+      <nav className="flex min-w-0 items-center gap-0.5 sm:gap-1" aria-label="Pages">
         <NavLink to="/image" className={tab}>
           Image
           {runningImages > 0 && <Badge n={runningImages} />}
@@ -74,6 +76,10 @@ export function TopBar() {
         </NavLink>
         <NavLink to="/library" className={tab}>
           Library
+        </NavLink>
+        <NavLink to="/models" className={tab} title={activeDownloads ? `${activeDownloads} downloading` : undefined}>
+          Models
+          {activeDownloads > 0 && <Badge n={activeDownloads} />}
         </NavLink>
       </nav>
 

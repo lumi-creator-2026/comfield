@@ -8,6 +8,7 @@ import { Toasts } from "./components/Toasts";
 import { TopBar } from "./components/TopBar";
 import { connectEvents, useApp } from "./lib/store";
 import { Library } from "./pages/Library";
+import { Models } from "./pages/Models";
 import { Studio } from "./pages/Studio";
 
 export default function App() {
@@ -55,7 +56,8 @@ export default function App() {
   // Tab title follows the page.
   const page = useLocation().pathname.split("/")[1] || "image";
   useEffect(() => {
-    document.title = `Comfield ${page === "video" ? "Video Studio" : page === "library" ? "Library" : "Image Studio"}`;
+    const titles: Record<string, string> = { video: "Video Studio", library: "Library", models: "Models" };
+    document.title = `Comfield ${titles[page] ?? "Image Studio"}`;
   }, [page]);
 
   // When an engine comes up or goes down, refresh which models are usable.
@@ -93,6 +95,7 @@ export default function App() {
             <Route path="/image" element={<Studio kind="image" />} />
             <Route path="/video" element={<Studio kind="video" />} />
             <Route path="/library" element={<Library />} />
+            <Route path="/models" element={<Models />} />
             <Route path="*" element={<Navigate to="/image" replace />} />
           </Routes>
         ) : (

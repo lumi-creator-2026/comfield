@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type {
+  CatalogResponse,
+  DownloadJob,
   GenerateRequest,
   Generation,
   MediaKind,
@@ -65,6 +67,11 @@ interface AppState {
   guide: string | null;
   onboardingDismissed: boolean;
   toasts: Toast[];
+  /** The model library (Models page), loaded on demand. */
+  catalog: CatalogResponse | null;
+  /** Bumped whenever the server says the library changed. */
+  catalogVersion: number;
+  downloads: Record<string, DownloadJob>;
 
   boot(): Promise<void>;
   refreshStatus(start?: boolean): Promise<void>;
@@ -83,6 +90,9 @@ interface AppState {
   dismissOnboarding(): void;
   toast(text: string, tone?: Toast["tone"], action?: Toast["action"]): void;
   dropToast(id: number): void;
+  loadCatalog(): Promise<void>;
+  setDownloads(jobs: DownloadJob[], replace?: boolean): void;
+  startDownloads(files: { folder: string; name: string }[]): Promise<boolean>;
 }
 
 let toastId = 0;
@@ -116,11 +126,15 @@ export const useApp = create<AppState>()(
       guide: null,
       onboardingDismissed: false,
       toasts: [],
+      catalog: null,
+      catalogVersion: 0,
+      downloads: {},
 
       async boot() {
         const [settings, models, gens] = await Promise.all([api.settings(), api.models(), api.generations({ limit: 200 })]);
         set({ settings, models, loaded: true });
         get().upsert(gens.items);
+        api.downloads().then((r) => get().setDownloads(r.jobs, true), () => undefined);
         for (const kind of ["image", "video"] as const) {
           const c = get().composer[kind];
           const usable = models.filter((m) => m.kind === kind);
@@ -163,6 +177,17 @@ export const useApp = create<AppState>()(
           void _gone;
           set({ generations: rest });
         } else if (e.type === "status") set({ status: e.status });
+        else if (e.type === "models-changed") void get().refreshModels().catch(() => undefined);
+        else if (e.type === "catalog-changed") set((s) => ({ catalogVersion: s.catalogVersion + 1 }));
+        else if (e.type === "download") {
+          const prev = get().downloads[e.job.id];
+          get().setDownloads([e.job]);
+          if (prev?.status !== e.job.status) {
+            if (e.job.status === "failed") get().toast(`${e.job.name}: ${e.job.error}`, "error");
+            const active = Object.values(get().downloads).some((j) => j.status === "queued" || j.status === "downloading");
+            if (e.job.status === "done" && prev && !active) get().toast("Downloads finished.", "ok");
+          }
+        }
       },
 
       upsert(gens) {
@@ -276,6 +301,26 @@ export const useApp = create<AppState>()(
       dropToast(id) {
         set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
       },
+      async loadCatalog() {
+        set({ catalog: await api.catalog() });
+      },
+      setDownloads(jobs, replace = false) {
+        set((s) => {
+          const next = replace ? {} : { ...s.downloads };
+          for (const j of jobs) next[j.id] = j;
+          return { downloads: next };
+        });
+      },
+      async startDownloads(files) {
+        try {
+          const { jobs } = await api.download(files);
+          get().setDownloads(jobs);
+          return true;
+        } catch (err) {
+          get().toast((err as Error).message, "error");
+          return false;
+        }
+      },
     }),
     {
       name: "comfield",
@@ -284,6 +329,8 @@ export const useApp = create<AppState>()(
     },
   ),
 );
+
+export const isActiveDownload = (j: DownloadJob) => j.status === "queued" || j.status === "downloading";
 
 export function useModel(kind: MediaKind): ModelInfo | undefined {
   return useApp((s) => s.models.find((m) => m.id === s.composer[kind].modelId));
@@ -303,11 +350,12 @@ export function connectEvents(): () => void {
         /* ignore malformed frames */
       }
     };
-    for (const type of ["generation", "generation-deleted", "status", "models-changed"]) source.addEventListener(type, handle);
+    for (const type of ["generation", "generation-deleted", "status", "models-changed", "catalog-changed", "download"]) source.addEventListener(type, handle);
     source.addEventListener("ready", () => {
       retry = 1000;
       // Catch up on anything that changed while disconnected.
       api.generations({ limit: 200 }).then((r) => useApp.getState().upsert(r.items), () => undefined);
+      api.downloads().then((r) => useApp.getState().setDownloads(r.jobs, true), () => undefined);
     });
     source.onerror = () => {
       source?.close();

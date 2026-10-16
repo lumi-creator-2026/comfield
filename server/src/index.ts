@@ -5,7 +5,9 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { GenerateRequest, ServerEvent, SettingsUpdate } from "../../shared/types";
 import { enhancePrompt, estimateCost } from "./assist";
-import { HOST, MEDIA_DIR, PORT, UPLOAD_DIR, WEB_DIST, onSettingsChange, publicSettings, updateSettings } from "./config";
+import { HOST, MEDIA_DIR, PORT, UPLOAD_DIR, WEB_DIST, getSettings, onSettingsChange, publicSettings, updateSettings } from "./config";
+import { fileSizes, findCatalogFile, getCatalog, refreshCatalog } from "./local/catalog";
+import { cancelDownload, clearFinished, listDownloads, startDownload } from "./local/downloads";
 import { configureRouter } from "./engines/router";
 import { toFriendlyError } from "./errors";
 import { subscribe } from "./events";
@@ -151,6 +153,63 @@ app.delete("/api/generations/:id", async (c) => {
   const gen = store.get(id);
   if (gen && (gen.status === "queued" || gen.status === "running")) await cancelGeneration(id);
   return c.json({ ok: store.remove(id) });
+});
+
+// ------------------------------------------------------------------ model library
+
+app.get("/api/catalog", async (c) => c.json(await getCatalog()));
+
+app.post("/api/catalog/refresh", async (c) => {
+  invalidateModelCache();
+  await refreshCatalog(true);
+  return c.json(await getCatalog());
+});
+
+app.post("/api/catalog/sizes", async (c) => {
+  const { urls } = (await c.req.json()) as { urls?: string[] };
+  return c.json({ sizes: await fileSizes(Array.isArray(urls) ? urls : []) });
+});
+
+/** Template thumbnails, proxied from ComfyUI so they work from any device. */
+app.get("/api/catalog/thumb/:file", async (c) => {
+  const file = c.req.param("file");
+  if (!/^[\w.-]+\.(webp|png|jpg|jpeg|gif|mp4|mp3)$/i.test(file)) return c.notFound();
+  const name = file.replace(/\.[^.]+$/, "");
+  const ext = file.split(".").pop();
+  try {
+    const res = await fetch(`${getSettings().comfyuiUrl}/templates/${name}-1.${ext}`, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok || !res.body) return c.notFound();
+    return new Response(res.body, {
+      headers: { "Content-Type": res.headers.get("content-type") ?? "image/webp", "Cache-Control": "public, max-age=86400" },
+    });
+  } catch {
+    return c.notFound();
+  }
+});
+
+app.get("/api/downloads", (c) => c.json({ jobs: listDownloads() }));
+
+app.post("/api/downloads", async (c) => {
+  const { files } = (await c.req.json()) as { files?: { folder: string; name: string }[] };
+  if (!Array.isArray(files) || !files.length) throw new RequestError("Choose files to download.");
+  const jobs = [];
+  for (const f of files.slice(0, 50)) {
+    const entry = findCatalogFile(f.folder, f.name);
+    if (!entry) throw new RequestError(`${f.name} isn't in the model library.`);
+    jobs.push(await startDownload(entry));
+  }
+  return c.json({ jobs });
+});
+
+app.post("/api/downloads/cancel", async (c) => {
+  const { id } = (await c.req.json()) as { id: string };
+  const job = cancelDownload(id);
+  return job ? c.json(job) : c.json({ error: "Not found" }, 404);
+});
+
+app.post("/api/downloads/clear", (c) => {
+  clearFinished();
+  return c.json({ jobs: listDownloads() });
 });
 
 // ------------------------------------------------------------------ live updates (SSE)

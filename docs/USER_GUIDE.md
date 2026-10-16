@@ -9,6 +9,7 @@ The same guide is built into the app: open **⚙ → How to use**.
 - [Shots and takes](#shots-and-takes)
 - [Viewer](#viewer)
 - [Library](#library)
+- [Models page](#models-page)
 - [Costs](#costs)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Troubleshooting](#troubleshooting)
@@ -26,8 +27,9 @@ Comfield turns a few words into images and video clips. It works like a film set
 | Element | Meaning |
 | --- | --- |
 | Image, Video, Library | Switch between the two studios and everything you've made. |
+| Models | Browse, download and check every open model ComfyUI can run. |
 | Cloud and Your GPU | Engine status: green is ready, grey is not set up, red needs attention. Click to open Settings. |
-| Yellow number on a tab | Takes still generating in that studio. |
+| Yellow number on a tab | Takes still generating in that studio, or model files still downloading on Models. |
 | ⚙ | Settings, this guide, keyboard shortcuts, GitHub and bug reports. |
 
 ![Gear menu](screenshots/gear-menu.png)
@@ -115,6 +117,36 @@ Generations keep running if you close the page, and Comfield picks them back up 
 
 Every finished image and video from both studios, newest first. Search by prompt or model, or filter to images, videos or favorites. Files live in `data/media/`: back it up to keep your work, or delete `data/` to start fresh.
 
+## Models page
+
+![Models page](screenshots/models.png)
+
+The **Models** tab lists every open model in ComfyUI's template library, read live from your own ComfyUI, so it grows when ComfyUI updates.
+
+- **Tabs** sort models by what they make: *Image*, *Video*, *Audio*, *3D*, *Text* (language models) and *Tools* (upscalers, depth, segmentation, background removal, frame interpolation). *All* shows every type in sections.
+- **Filters** narrow the list to *Ready in Comfield*, *Downloaded* or *Not downloaded*. The search box matches names, tags and descriptions.
+- The badge at the top right shows the free space on the drive where models are saved. **Check again** re-reads ComfyUI's folders after you add files by hand.
+
+| Label | Meaning |
+| --- | --- |
+| **Ready in Comfield** | The files are on disk and the studio can use the model now. **Use in studio** opens it with the model selected. |
+| **Downloaded** | Every file for at least one of its workflows is on disk. **Open in ComfyUI** loads that workflow in ComfyUI. |
+| **Works in Comfield** | The studio can use this model once its files are downloaded. |
+| No label | Not downloaded yet. "1 of 4 files already on disk" means shared files, such as text encoders, are already there. |
+
+### Downloading a model
+
+![Model details](screenshots/models-detail.png)
+
+1. Click a model, or its **Download…** button. The panel lists each of its workflows with the exact files, the ComfyUI folder each goes in, and their sizes. For models the studio can use, the first set is **Everything Comfield needs** for that model.
+2. Press **Download N missing files**. Files already on disk are skipped, so shared text encoders and VAEs only download once.
+3. Progress shows in the panel, in **Downloads** at the top of the page, and as a badge on the **Models** tab. You can go back to the studio while it runs.
+
+- **Cancel** stops a download and deletes the partial file.
+- **Retry** resumes a failed download where it stopped.
+- **Gated models**: a few models ask you to accept a license on Hugging Face first. Accept it on the model's page, then add a Hugging Face read token in **Settings → Model downloads**.
+- Files go into ComfyUI's own model folders (with Comfy Desktop, its shared models folder), so ComfyUI sees them too. Comfield checks free space before each download.
+
 ## Costs
 
 | | Cost |
@@ -142,7 +174,9 @@ Add credits and see usage at [platform.comfy.org](https://platform.comfy.org).
 | --- | --- |
 | Your GPU is grey | ComfyUI isn't running. Open [Comfy Desktop](https://www.comfy.org/download) or start ComfyUI. Comfield checks ports 8188 and 8000; set another address in Settings. |
 | Your GPU is red | The Comfy API proxy couldn't start. Run `npm run setup:local` (Python 3.10+), then **Check again** in Settings. |
-| Missing model files | The model picker lists each file with a download link and its folder inside ComfyUI's `models/`. |
+| Missing model files | The model picker lists the missing files. Click **Download in Models** to fetch them. |
+| A download failed | Press **Retry** to resume. If the model is gated, accept its license on Hugging Face and add a token in Settings. |
+| The Models page is empty | It reads the list from ComfyUI. Start Comfy Desktop, then click **Check again**. |
 | Out of GPU memory | Pick 480p or a shorter duration, close other GPU apps. |
 | First run is slow | Models load the first time; later takes are faster. Switching model families reloads them. |
 | Key rejected or out of credits | Check the key in Settings and your balance on platform.comfy.org. |

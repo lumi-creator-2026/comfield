@@ -161,6 +161,7 @@ export interface PublicSettings {
   proxyUrl: string;
   workflowTarget: "local" | "cloud";
   autoStartProxy: boolean;
+  hasHfToken: boolean;
 }
 
 export interface SettingsUpdate {
@@ -169,10 +170,84 @@ export interface SettingsUpdate {
   proxyUrl?: string;
   workflowTarget?: "local" | "cloud";
   autoStartProxy?: boolean;
+  hfToken?: string | null;
+}
+
+// ------------------------------------------------------------ model library
+
+export type CatalogKind = "image" | "video" | "audio" | "3d" | "llm";
+
+export type CatalogStatus = "ready" | "downloaded" | "partial" | "missing";
+
+export interface CatalogFile {
+  /** ComfyUI model folder, e.g. "diffusion_models". */
+  folder: string;
+  /** File name inside that folder (may contain a sub-folder). */
+  name: string;
+  url: string;
+  present: boolean;
+  /** Bytes, when known. */
+  size?: number;
+}
+
+export interface CatalogPack {
+  id: string;
+  title: string;
+  /** Total download size in bytes when known. */
+  size?: number;
+  files: CatalogFile[];
+  tutorialUrl?: string;
+  /** Exactly the files Comfield's own workflow needs. */
+  comfield?: boolean;
+}
+
+export interface CatalogModel {
+  id: string;
+  name: string;
+  kind: CatalogKind;
+  tool: boolean;
+  description: string;
+  tags: string[];
+  thumbnail?: string;
+  usage: number;
+  date?: string;
+  packs: CatalogPack[];
+  status: CatalogStatus;
+  /** Comfield models (studio workflows) built on this model, and whether each is ready. */
+  comfield: { modelId: string; name: string; kind: "image" | "video"; ready: boolean }[];
+}
+
+export interface CatalogResponse {
+  models: CatalogModel[];
+  source: "comfyui" | "cache" | "none";
+  building: boolean;
+  comfyuiVersion?: string;
+  canDownload: boolean;
+  downloadNote?: string;
+  disk?: { path: string; free: number; total: number };
+  error?: string;
+}
+
+export interface DownloadJob {
+  id: string;
+  folder: string;
+  name: string;
+  url: string;
+  status: "queued" | "downloading" | "done" | "failed" | "canceled";
+  bytes: number;
+  total: number | null;
+  /** Bytes per second, smoothed. */
+  speed: number;
+  error?: string;
+  hint?: string;
+  startedAt?: number;
+  finishedAt?: number;
 }
 
 export type ServerEvent =
   | { type: "generation"; generation: Generation }
   | { type: "generation-deleted"; id: string }
   | { type: "status"; status: StatusReport }
-  | { type: "models-changed" };
+  | { type: "models-changed" }
+  | { type: "catalog-changed" }
+  | { type: "download"; job: DownloadJob };

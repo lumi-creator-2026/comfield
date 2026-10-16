@@ -25,6 +25,7 @@ Built for the [Open Source Higgsfield](https://comfy.org/open-source-higgsfield)
 - [Quick start](#quick-start)
 - [Installation in detail](#installation-in-detail)
 - [Using Comfield](#using-comfield)
+- [Downloading models](#downloading-models)
 - [Models and capabilities](#models-and-capabilities)
 - [How it works](#how-it-works)
 - [Configuration](#configuration)
@@ -46,6 +47,7 @@ Built for the [Open Source Higgsfield](https://comfy.org/open-source-higgsfield)
 | **Prompt enhancer** | Turns a short idea into a detailed prompt (Claude, through Comfy Router). |
 | **Live pricing** | See what a cloud generation costs before you press Generate. |
 | **Library** | Everything is downloaded to your machine the moment it's ready, then searchable with favorites. |
+| **Models page** | Every open model in ComfyUI's template library (about 75 families) sorted into image, video, audio, 3D, text and tools. See at a glance what's downloaded and what's ready in Comfield, and download any model into ComfyUI with progress, cancel, resume and a free-space check. |
 | **Built-in guide** | The gear menu has a full "How to use" guide, keyboard shortcuts and links. |
 
 <table>
@@ -56,6 +58,10 @@ Built for the [Open Source Higgsfield](https://comfy.org/open-source-higgsfield)
 <tr>
 <td><img src="docs/screenshots/viewer.png" alt="Viewer with Animate" /><br /><sub>Viewer: animate, reuse, download</sub></td>
 <td><img src="docs/screenshots/library.png" alt="Library" /><br /><sub>Library of every take</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/models.png" alt="Models page" /><br /><sub>Models page: every open model, by type, with what's ready</sub></td>
+<td><img src="docs/screenshots/models-detail.png" alt="Model details with files and downloads" /><br /><sub>Model details: workflows, files, sizes, one-click download</sub></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/guide.png" alt="Built-in guide" /><br /><sub>Built-in "How to use" guide</sub></td>
@@ -125,7 +131,7 @@ The key stays on your machine (in `data/settings.json`) and is only sent from th
    npm run setup:local
    ```
    This creates a private Python environment in `.venv/` and installs [`comfy-api-proxy`](https://github.com/Comfy-Org/comfy-api-proxy), the official service that serves the Comfy API v2 in front of your ComfyUI. Comfield starts and stops it for you.
-3. **Download the model files** for the models you want into ComfyUI's `models/` folders. The model picker tells you exactly which files are missing, with download links. The full list:
+3. **Download the model files.** The easy way: open the **Models** page in Comfield, click the model, and press **Download**. Comfield fetches the exact files into ComfyUI's `models/` folders (the shared models folder, with Comfy Desktop) and shows progress. The model picker also links straight there when files are missing. To download by hand instead, here is the full list:
 
 | Model | Folder in `ComfyUI/models/` | File | Size |
 | --- | --- | --- | --- |
@@ -176,6 +182,21 @@ The full written guide is in **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)**.
 | <kbd>←</kbd> <kbd>→</kbd> | Previous or next take in the viewer |
 | <kbd>Esc</kbd> | Close the viewer, menus and dialogs |
 
+## Downloading models
+
+The **Models** tab lists every open model in the ComfyUI template library, read live from your own ComfyUI, so it grows whenever ComfyUI updates. Models are sorted by what they make: **Image, Video, Audio, 3D, Text** and **Tools** (upscalers, depth, segmentation, background removal, frame interpolation).
+
+| Label | Meaning |
+| --- | --- |
+| **Ready in Comfield** | The files are on disk and the Image or Video studio can use it now. **Use in studio** opens it there. |
+| **Downloaded** | Every file for at least one of its workflows is on disk. **Open in ComfyUI** loads that workflow in ComfyUI. |
+| **Works in Comfield** | The studio can use it once its files are downloaded. |
+| No label | Not downloaded yet. "1 of 4 files already on disk" means shared files, such as text encoders, are already there. |
+
+Click a model to see each of its workflows with the exact files, folders and sizes, then **Download** the set you want. Files go straight into the ComfyUI model folder they belong to. Two download at a time, the **Models** tab shows a badge while they run, **Cancel** deletes the partial file, and **Retry** resumes a failed download. Comfield checks free disk space before it starts.
+
+A few models are gated on Hugging Face. Accept the license on the model's page, then add a Hugging Face read token in **Settings → Model downloads** (or set `HF_TOKEN`).
+
 ## Models and capabilities
 
 ### Open weights (ComfyUI workflows, free)
@@ -208,7 +229,7 @@ The full written guide is in **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)**.
 | Wan 3.0 (up to 30 s) | Video | Yes | up to 4 | Both | Yes |
 | Grok Imagine Video 1.5 | Video | Yes | up to 3 | Start | |
 
-The in-app guide (**⚙ → How to use → Models**) shows the same table live, including whether each model is ready on your setup.
+The in-app guide (**⚙ → How to use → Studio models**) shows the same table live, including whether each model is ready on your setup. The **Models** page covers the rest of the open models ComfyUI can run.
 
 ## How it works
 
@@ -231,6 +252,7 @@ Comfield is a small Node server plus a React app. The server holds your API key,
 | **Comfy SDK + Comfy API v2** (`new Comfy()`, `workflows.fromJson`, `assets.fromFile`, `job.events()`) | Runs the open-weights workflows in [`workflows/`](workflows/): uploads frames, submits the graph, streams progress and previews, downloads outputs. |
 | **comfy-api-proxy** | Serves Comfy API v2 in front of local ComfyUI. The same SDK code runs on Comfy Cloud by changing the base URL. |
 | **Claude on Comfy Router** | The Enhance prompt button. |
+| **ComfyUI templates and model folders** (`/templates/index.json`, `/internal/folder_paths`, `/models/{folder}`) | The Models page: which open models exist, which files each workflow needs, which are already on disk, and where new downloads go. |
 
 More detail, including the HTTP API, data model and how to add models, is in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
@@ -249,6 +271,7 @@ Everything can be set in the app. Environment variables (or a `.env` file) overr
 | `COMFIELD_NO_OPEN` | | Set to `1` to stop `npm start` opening a browser |
 | `COMFIELD_AUTOSTART_PROXY` | `1` | Set to `0` to manage comfy-api-proxy yourself |
 | `COMFIELD_ENHANCE_MODEL` | `anthropic/claude-opus-5-5` | Router model used by Enhance |
+| `HF_TOKEN` | | Hugging Face read token, only needed to download gated models |
 
 ## Development
 
@@ -265,10 +288,12 @@ server/src/
   generate.ts            request validation, takes, dispatch, resume after restart
   engines/router.ts      Comfy Router runs: queue, follow, collect, download
   engines/workflow.ts    Comfy API v2 workflow runs on the local proxy or Comfy Cloud
-  local/comfyui.ts       ComfyUI discovery, model-file inventory, comfy-api-proxy process
+  local/comfyui.ts       ComfyUI discovery, model-file inventory, model folders, comfy-api-proxy process
+  local/catalog.ts       Models page: open models from ComfyUI's templates, grouped and checked against disk
+  local/downloads.ts     model downloads into ComfyUI's folders: queue, progress, resume, cancel
   models/                model catalog, request builders, result extraction
   assist.ts              prompt enhancer and cost estimates
-web/src/                 React UI: studios, feed, viewer, library, settings, guide
+web/src/                 React UI: studios, feed, viewer, library, models, settings, guide
 shared/                  types and creative presets used by both sides
 workflows/               API-format ComfyUI workflows with input bindings
 tests/                   schema and workflow tests (Vitest)
@@ -285,7 +310,9 @@ Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 | --- | --- |
 | "Your GPU" is grey | ComfyUI isn't running. Open Comfy Desktop, then click **Check again** in Settings. |
 | "Your GPU" is red | comfy-api-proxy couldn't start. Run `npm run setup:local` (needs Python 3.10+). |
-| A model says "Missing N model files" | Open the model picker: each missing file has a download link and its folder. |
+| A model says "Missing N model files" | Open the model picker and click **Download in Models**, or find the model on the **Models** page. |
+| A download says the model is gated | Accept its license on Hugging Face, then add a Hugging Face token in **Settings → Model downloads**. |
+| The Models page is empty | It reads the list from ComfyUI. Start Comfy Desktop, then click **Check again**. |
 | Out of GPU memory | Choose 480p or a shorter duration and close other GPU apps. |
 | First local run is slow | Models load into memory the first time; later takes are much faster. Switching model families reloads them. |
 | "The Comfy API key was rejected" | Check the key in Settings; create a new one on platform.comfy.org. |
@@ -299,6 +326,8 @@ The terminal running Comfield prints server logs. Include them when you [report 
 **Do I need a GPU?** No. Cloud models only need an API key. Open-weights models need an NVIDIA GPU with ComfyUI, or Comfy Cloud.
 
 **Is it free?** Comfield is free and open source. Open-weights models are free to run on your hardware. Cloud models cost Comfy credits per generation, and the app shows the estimate first.
+
+**Where do downloaded models go?** Into ComfyUI's own model folders. With Comfy Desktop that's its shared models folder, so Desktop, ComfyUI and Comfield all see them. The Models page shows the free space on that drive.
 
 **Where are my files?** In `data/media/` inside the Comfield folder, downloaded as soon as each take finishes. Settings, history and uploads are in `data/` too. Nothing leaves your machine except the requests you send to Comfy.
 

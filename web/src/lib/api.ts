@@ -1,4 +1,6 @@
 import type {
+  CatalogResponse,
+  DownloadJob,
   GenerateRequest,
   Generation,
   ModelInfo,
@@ -74,4 +76,11 @@ export const api = {
   },
   uploadFromGeneration: (generationId: string, index = 0) =>
     call<Upload>("/api/uploads/from-generation", json("POST", { generationId, index })),
+  catalog: () => call<CatalogResponse>("/api/catalog"),
+  refreshCatalog: () => call<CatalogResponse>("/api/catalog/refresh", { method: "POST" }),
+  sizes: (urls: string[]) => call<{ sizes: Record<string, number | null> }>("/api/catalog/sizes", json("POST", { urls })),
+  downloads: () => call<{ jobs: DownloadJob[] }>("/api/downloads"),
+  download: (files: { folder: string; name: string }[]) => call<{ jobs: DownloadJob[] }>("/api/downloads", json("POST", { files })),
+  cancelDownload: (id: string) => call<DownloadJob>("/api/downloads/cancel", json("POST", { id })),
+  clearDownloads: () => call<{ jobs: DownloadJob[] }>("/api/downloads/clear", { method: "POST" }),
 };

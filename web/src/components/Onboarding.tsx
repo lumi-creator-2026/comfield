@@ -61,7 +61,7 @@ export function Onboarding() {
               </li>
               <li className="flex gap-2 text-fg">
                 <span className="font-display text-lg leading-5 font-bold">3</span>
-                Download the model files a workflow needs (the model picker lists them).
+                Download the models you want from the Models page.
               </li>
             </ol>
             <button
