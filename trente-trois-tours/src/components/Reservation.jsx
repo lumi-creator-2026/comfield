@@ -14,8 +14,8 @@ function nextOpenDay() {
 }
 const frDate = (iso) => new Date(iso + 'T12:00').toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
 
-export default function Reservation() {
-  const [f, setF] = useState({ date: nextOpenDay(), time: '19h30', guests: 2, name: '', phone: '', lamb: false, note: '' })
+export default function Reservation({ table = null, defaultGuests = 2 }) {
+  const [f, setF] = useState({ date: nextOpenDay(), time: '19h30', guests: defaultGuests, name: '', phone: '', lamb: false, note: '' })
   const [err, setErr] = useState('')
   const [sent, setSent] = useState(null)
   const [copied, setCopied] = useState(false)
@@ -33,6 +33,7 @@ export default function Reservation() {
       'Bonjour, je souhaite réserver une table :',
       `• ${frDate(f.date)} à ${f.time}`,
       `• ${f.guests} personne${f.guests > 1 ? 's' : ''}`,
+      table ? `• ${table}` : null,
       f.lamb ? '• Avec l’assiette de côtes d’agneau (sur réservation)' : null,
       f.note.trim() ? `• ${f.note.trim()}` : null,
       `Nom : ${f.name.trim()} — Tél. : ${f.phone.trim()}`,
@@ -76,6 +77,7 @@ export default function Reservation() {
 
   return (
     <form className="res-form" onSubmit={submit} noValidate>
+      {table && <p className="res-table wide">{table}</p>}
       <label className="fld">
         <span>Date</span>
         <input type="date" min={localISO(new Date())} value={f.date} onChange={set('date')} />

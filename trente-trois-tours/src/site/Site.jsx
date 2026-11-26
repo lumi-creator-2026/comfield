@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Badge } from './components/Logo'
-import Reveal from './components/Reveal'
-import Reservation from './components/Reservation'
-import { MENU } from './data/menu'
-import { INFO, MAPS_QUERY } from './data/info'
+import { Badge } from '../components/Logo'
+import Reveal from '../components/Reveal'
+import Reservation from '../components/Reservation'
+import { MENU } from '../data/menu'
+import { INFO, MAPS_QUERY } from '../data/info'
 
 const NAV = [
   ['#maison', 'La maison'],
@@ -40,6 +40,7 @@ function Header() {
         {NAV.map(([h, l]) => (
           <a key={h} href={h} onClick={() => setOpen(false)}>{l}</a>
         ))}
+        <a href="/" className="nav-xp">Visite immersive</a>
         <a className="btn btn-orange sm" href="#reserver" onClick={() => setOpen(false)}>Réserver</a>
       </nav>
       <button className="hdr-burger" aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -66,7 +67,7 @@ function Hero() {
         </p>
         <div className="hero-cta">
           <a className="btn btn-orange" href="#reserver">Réserver une table</a>
-          <a className="btn btn-line" href="#carte">Voir la carte</a>
+          <a className="btn btn-line" href="/">Entrer dans le restaurant</a>
         </div>
         <address className="hero-addr">
           {INFO.street} — {INFO.city}
@@ -353,7 +354,7 @@ function Footer() {
   )
 }
 
-export default function App() {
+export default function Site() {
   return (
     <>
       <a className="skip" href="#carte">Aller à la carte</a>

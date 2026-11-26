@@ -18,7 +18,22 @@ npm run preview
 
 React 19 + Vite. Aucune dépendance lourde : la page pèse ~75 Ko de JavaScript compressé.
 
-## Sections
+## Deux entrées
+
+- **`/` — la visite immersive.** On arrive devant la façade de nuit, on pousse la porte, on se promène
+  dans la salle, au bar, dans la véranda et en terrasse, on choisit sa table, on s'assoit, on lit la carte
+  et on réserve. Tout est fait avec **les vraies photos** du restaurant, mises en relief par un petit moteur
+  WebGL (`src/experience/Stage.js`) à partir de cartes de profondeur calculées par IA (Depth Anything V2,
+  fichiers `public/depth/*.png`).
+  Commandes : glisser pour regarder, molette / ↑ / pincer pour avancer, clic sur un repère, Échap pour revenir,
+  bouton **Explorer** pour la visite automatique.
+- **`/restaurant` — le site classique** (une page). Utilisé automatiquement si l'appareil ne gère pas WebGL.
+
+Les tables et leur position sur les photos se règlent dans `src/experience/scenes.js`
+(`BOOKED_TONIGHT` = tables affichées « réservées », pour la démonstration).
+Après avoir remplacé une photo d'une scène, il faut régénérer sa carte de profondeur (même nom, en `.png`).
+
+## Sections du site classique
 
 Accueil · La maison · La carte (survol d'un plat = photo) · Planche antipasto · Les lieux (salle, véranda, terrasse)
 · Galerie · Horaires (le jour courant est mis en évidence) · Réservation · Accès (Google Maps) · Pied de page.
