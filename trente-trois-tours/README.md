@@ -1,69 +1,39 @@
-# Trente Trois Tours — site immersif 3D
+# Trente Trois Tours by Stefano — site officiel
 
-Site du restaurant **Trente Trois Tours** (brasserie · restaurant · bar, La Louvière).
-On arrive dans la rue, devant la façade de nuit, on pousse la porte, on se promène dans la salle,
-on choisit une table, on s'assoit, on consulte la carte et on réserve.
+Site vitrine du restaurant **Trente Trois Tours by Stefano**, Place Communale 12, 7100 La Louvière.
+Grillades au feu de bois, pâtes maison, bar.
+
+Direction artistique reprise de l'identité de la maison (affiches « Menu » et « Nos horaires ») :
+papier ancien, vert olive, terracotta, typographies condensées et Art déco, badge vinyle.
+Toutes les photos sont celles du restaurant.
 
 ## Lancer
 
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm run build     # production → dist/
-npm run preview   # sert dist/ (http://localhost:4173)
+npm run build     # production → dist/ (site statique, à héberger n'importe où)
+npm run preview
 ```
 
-Stack : React 19, Three.js, React Three Fiber, Drei, postprocessing, GSAP, Vite, React Router.
+React 19 + Vite. Aucune dépendance lourde : la page pèse ~75 Ko de JavaScript compressé.
 
-## Parcours
+## Sections
 
-`FAÇADE → ENTRER → SALLE → EXPLORATION → TABLE → VUE ASSISE → CARTE → RÉSERVATION`
+Accueil · La maison · La carte (survol d'un plat = photo) · Planche antipasto · Les lieux (salle, véranda, terrasse)
+· Galerie · Horaires (le jour courant est mis en évidence) · Réservation · Accès (Google Maps) · Pied de page.
 
-| Contrôle | Ordinateur | Mobile |
-| --- | --- | --- |
-| Se déplacer | ZQSD / WASD / ↑↓ (Maj = plus vite), molette | joystick en bas à gauche |
-| Regarder | glisser la souris, ← → | glisser un doigt |
-| Interagir | clic sur une table, ou Entrée / E quand l'invite apparaît | toucher l'invite |
-| Revenir | Échap | boutons « Se lever », « ← Salle » |
-| Visite automatique | bouton **Explorer** | idem |
+## Mettre à jour
 
-## Routes
-
-- `/experience` : l'expérience 3D (par défaut). Sans WebGL, une version photo prend le relais automatiquement (`?photos` pour la forcer).
-- `/restaurant`, `/menu`, `/reservation`, `/contact` : pages classiques, sans téléchargement de Three.js.
-
-Paramètres de test : `?debug` expose `window.__ttt` (état de l'expérience), `?q=low` / `?q=high` force la qualité, `?nofx` désactive le post-traitement.
-
-## À compléter avant la mise en ligne
-
-| Fichier | Quoi |
+| Fichier | Contenu |
 | --- | --- |
-| `src/data/info.js` | adresse, téléphone, e-mail, horaires, réseaux sociaux (valeurs provisoires) |
-| `src/data/menu.js` | plats et **prix** (indicatifs), allergènes ; photos des desserts et cocktails (une étiquette « vinyle » s'affiche en attendant) |
-| `src/data/tables.js` | plan de salle, capacités, tables déjà prises (`BOOKED_TONIGHT`, démonstration) |
-| `src/ui/Reservation.jsx` | les réservations sont stockées dans le navigateur (localStorage) : à brancher sur votre outil de réservation (Zenchef, TheFork, e-mail…) dans `addReservation` (`src/lib/store.js`) |
+| `src/data/menu.js` | la carte et les prix (repris de l'affiche « Menu ») |
+| `src/data/info.js` | adresse, horaires, Instagram, **téléphone** (vide : à renseigner pour afficher le bouton « Appeler ») |
+| `public/images/` | photos (remplacer un fichier en gardant le même nom suffit) |
 
-## Organisation
+## Réservation
 
-```
-src/
-  experience/   scène 3D : façade (Street), salle + bar + véranda (Interior), mobilier (Furniture),
-                caméra et déplacements (CameraRig), textures procédurales, matériaux, effets
-  ui/           HUD minimal, carte, réservation, joystick, navigation
-  pages/        pages 2D + version photo de secours
-  data/         carte, tables, coordonnées
-public/images   photos du restaurant et des plats (optimisées)
-public/fonts    Archivo Black, Manrope, Cormorant Garamond (OFL, auto-hébergées)
-```
-
-## Performance
-
-- Textures générées en canvas (aucun modèle ni texture lourde à télécharger), géométries instanciées pour les bouteilles et verres.
-- Nombre de lumières dynamiques limité, halos et lueurs simulés par des plans additifs.
-- Qualité adaptative : mobile et machines modestes passent en mode allégé (sans AO, sans profondeur de champ, sans reflets temps réel, moins de lumières). `PerformanceMonitor` bascule aussi en mode allégé si le framerate chute.
-- Three.js est chargé uniquement sur `/experience` (code splitting).
-
-## Déploiement
-
-Application monopage : toutes les routes doivent servir `index.html`.
-`public/_redirects` (Netlify) et `vercel.json` (Vercel) sont fournis.
+Il n'y a pas encore d'outil de réservation en ligne : le formulaire vérifie la demande
+(jours d'ouverture, créneaux de cuisine 18h–21h30), la met en forme, la copie et ouvre la conversation
+Instagram @trentetroistours. Pour brancher un vrai service (Zenchef, TheFork, e-mail…), modifier
+`src/components/Reservation.jsx`.
