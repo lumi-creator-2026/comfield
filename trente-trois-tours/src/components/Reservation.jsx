@@ -64,7 +64,7 @@ export default function Reservation({ table = null, defaultGuests = 2 }) {
         <div className="res-actions">
           <button className="btn btn-green" onClick={sendInstagram}>Envoyer sur Instagram</button>
           {INFO.phone && (
-            <a className="btn btn-line" href={`tel:${INFO.phone.replace(/[^+\d]/g, '')}`}>Appeler</a>
+            <a className="btn btn-line" href={INFO.phoneHref}>Appeler le {INFO.phone}</a>
           )}
         </div>
         <p className="res-hint">

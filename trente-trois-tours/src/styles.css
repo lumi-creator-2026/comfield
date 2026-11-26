@@ -340,3 +340,12 @@ address { font-style: normal; }
   .reveal { opacity: 1; transform: none; }
   html { scroll-behavior: auto; }
 }
+
+/* boissons (site classique) */
+.drinks-head { margin-top: 90px; }
+.drinks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; }
+.drinks-grid .carte-sec h3 { font-size: clamp(22px, 2.4vw, 28px); }
+.drinks-grid .item { padding: 7px 10px; }
+.drinks-grid .item-name, .drinks-grid .item-price { font-size: 15px; }
+.hero-addr a { text-decoration: none; }
+@media (max-width: 640px) { .drinks-grid { grid-template-columns: 1fr; } }

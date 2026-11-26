@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Stage } from './Stage'
 import { SCENES, SPACES, TABLES, BOOKED_TONIGHT, pad, capacity } from './scenes'
 import { MENU } from '../data/menu'
+import { DRINKS } from '../data/drinks'
 import { INFO } from '../data/info'
 import { Badge } from '../components/Logo'
 import Reservation from '../components/Reservation'
@@ -439,7 +440,7 @@ export default function Experience() {
         <button className="xp-enter" onClick={enter} disabled={phase !== 'rue'}>
           <span>Entrer</span>
         </button>
-        <p className="xp-hours">Mardi — samedi · 14h — 00h · cuisine 18h — 22h</p>
+        <p className="xp-hours">Mardi — samedi · 14h — 00h · cuisine 18h — 22h · <a href={INFO.phoneHref}>{INFO.phone}</a></p>
       </div>
 
       {inside && (
@@ -509,20 +510,14 @@ export default function Experience() {
         </div>
       )}
 
-      {/* au bar */}
-      {phase === 'bar' && !panel && (
-        <aside className="card bar-card paper">
-          <p className="card-kicker">Le comptoir</p>
-          <h2>Au bar</h2>
-          <p>Un spritz au comptoir, une bière fraîche, un verre de vin en attendant la braise. Le bar est ouvert du mardi au samedi, de 14h à minuit.</p>
-          <p className="muted">La carte des boissons vous attend au comptoir.</p>
-          <button className="btn btn-green full" onClick={() => setPanel('menu')}>Voir la carte des plats</button>
-          <button className="btn btn-orange full" onClick={() => setPanel('reserve')}>Réserver</button>
-          <button className="link" onClick={leaveBar}>← Retour en salle</button>
-        </aside>
+      {/* au comptoir : la carte des boissons */}
+      {phase === 'bar' && (!panel || panel === 'menu') && (
+        <MenuCard key="bar" atBar initialBook="boissons" onClose={leaveBar} onReserve={() => setPanel('reserve')} />
       )}
 
-      {panel === 'menu' && <MenuCard onClose={() => setPanel(null)} seated={phase === 'seated' ? table : null} onReserve={() => setPanel('reserve')} />}
+      {panel === 'menu' && phase !== 'bar' && (
+        <MenuCard onClose={() => setPanel(null)} seated={phase === 'seated' ? table : null} onReserve={() => setPanel('reserve')} />
+      )}
 
       {panel === 'reserve' && (
         <div className="xp-modal" onClick={(e) => e.target === e.currentTarget && setPanel(null)}>
@@ -549,6 +544,7 @@ export default function Experience() {
             <li><a href="/restaurant#horaires">Horaires</a></li>
             <li><button onClick={() => setPanel('reserve')}>Réserver</button></li>
             <li><a href="/restaurant#acces">Accès</a></li>
+            <li><a href={INFO.phoneHref}>{INFO.phone}</a></li>
           </ol>
           <p>{INFO.street} · {INFO.city} — <a href={INFO.instagram} target="_blank" rel="noreferrer">{INFO.instagramHandle}</a></p>
         </div>
@@ -565,26 +561,40 @@ export default function Experience() {
   )
 }
 
-// La carte, présentée comme l'affiche de la maison
-function MenuCard({ onClose, seated, onReserve }) {
-  const [tab, setTab] = useState(MENU[1].id)
+const SHORT = { 'Grillades au feu de bois': 'Grillades', 'Bières au fût': 'Au fût', 'Bières spéciales': 'Spéciales', 'Alcools — 7,00 €': 'Alcools', 'Autres alcools': 'Autres' }
+
+// La carte, présentée comme les affiches de la maison (plats + boissons)
+function MenuCard({ onClose, seated, onReserve, atBar = false, initialBook = 'plats' }) {
+  const [book, setBook] = useState(initialBook)
+  const sections = book === 'plats' ? MENU : DRINKS
+  const [tab, setTab] = useState(sections[book === 'plats' ? 1 : 0].id)
   const [dish, setDish] = useState(null)
-  const sec = MENU.find((m) => m.id === tab)
+  const sec = sections.find((m) => m.id === tab) || sections[0]
+  const switchBook = (b) => {
+    setBook(b)
+    setDish(null)
+    setTab((b === 'plats' ? MENU : DRINKS)[b === 'plats' ? 1 : 0].id)
+  }
   return (
     <>
-      <aside className="card menu-card paper" aria-label="La carte">
-        <button className="close" onClick={onClose} aria-label="Fermer la carte">✕</button>
-        <h2 className="menu-title">Menu</h2>
+      <aside className={`card menu-card paper ${atBar ? 'right' : ''}`} aria-label={book === 'plats' ? 'La carte' : 'Les boissons'}>
+        <button className="close" onClick={onClose} aria-label={atBar ? 'Quitter le comptoir' : 'Fermer la carte'}>✕</button>
+        <div className="book" role="tablist" aria-label="Carte">
+          <button className={book === 'plats' ? 'on' : ''} onClick={() => switchBook('plats')}>Plats</button>
+          <button className={book === 'boissons' ? 'on' : ''} onClick={() => switchBook('boissons')}>Boissons</button>
+        </div>
+        <h2 className="menu-title" key={book}>{book === 'plats' ? 'Menu' : 'Boissons'}</h2>
         {seated && <p className="card-kicker center">Table {pad(seated.id)}</p>}
+        {atBar && <p className="card-kicker center">Au comptoir · 14h — 00h</p>}
         <div className="tabs" role="tablist">
-          {MENU.map((m) => (
+          {sections.map((m) => (
             <button key={m.id} role="tab" aria-selected={tab === m.id} className={tab === m.id ? 'on' : ''} onClick={() => (setTab(m.id), setDish(null))}>
-              {m.title.replace(' au feu de bois', '')}
+              {SHORT[m.title] || m.title}
             </button>
           ))}
         </div>
         <h3>{sec.title}</h3>
-        <ul>
+        <ul key={sec.id}>
           {sec.items.map((it, i) =>
             it.note ? (
               <li key={i} className="note">{it.note}</li>
@@ -607,8 +617,12 @@ function MenuCard({ onClose, seated, onReserve }) {
           )}
         </ul>
         {sec.footnote && <p className="note">{sec.footnote}</p>}
-        {seated && (
-          <button className="btn btn-orange full" onClick={onReserve}>Réserver cette table</button>
+        {seated && <button className="btn btn-orange full" onClick={onReserve}>Réserver cette table</button>}
+        {atBar && (
+          <>
+            <button className="btn btn-orange full" onClick={onReserve}>Réserver une table</button>
+            <button className="link" onClick={onClose}>← Retour en salle</button>
+          </>
         )}
       </aside>
       {dish && (

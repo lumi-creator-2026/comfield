@@ -43,7 +43,8 @@ Accueil · La maison · La carte (survol d'un plat = photo) · Planche antipasto
 | Fichier | Contenu |
 | --- | --- |
 | `src/data/menu.js` | la carte et les prix (repris de l'affiche « Menu ») |
-| `src/data/info.js` | adresse, horaires, Instagram, **téléphone** (vide : à renseigner pour afficher le bouton « Appeler ») |
+| `src/data/drinks.js` | les boissons et leurs prix (affiche « Boissons » du comptoir) |
+| `src/data/info.js` | adresse, horaires, Instagram, téléphone |
 | `public/images/` | photos (remplacer un fichier en gardant le même nom suffit) |
 
 ## Réservation

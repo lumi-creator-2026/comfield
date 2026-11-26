@@ -3,6 +3,7 @@ import { Badge } from '../components/Logo'
 import Reveal from '../components/Reveal'
 import Reservation from '../components/Reservation'
 import { MENU } from '../data/menu'
+import { DRINKS } from '../data/drinks'
 import { INFO, MAPS_QUERY } from '../data/info'
 
 const NAV = [
@@ -70,7 +71,7 @@ function Hero() {
           <a className="btn btn-line" href="/">Entrer dans le restaurant</a>
         </div>
         <address className="hero-addr">
-          {INFO.street} — {INFO.city}
+          {INFO.street} — {INFO.city} · <a href={INFO.phoneHref}>{INFO.phone}</a>
         </address>
       </div>
       <div className="hero-visual">
@@ -179,6 +180,26 @@ function Carte() {
               {sec.footnote && <p className="note">{sec.footnote}</p>}
             </Reveal>
           ))}
+          <Reveal className="carte-head drinks-head">
+            <h2 className="deco xl">Boissons</h2>
+            <p className="carte-sub">Au comptoir de 14h à minuit</p>
+          </Reveal>
+          <div className="drinks-grid">
+            {DRINKS.map((sec, si) => (
+              <Reveal key={sec.id} className="carte-sec" delay={(si % 2) * 60}>
+                <h3>{sec.title}</h3>
+                <ul>
+                  {sec.items.map((it) => (
+                    <li key={it.name} className="item">
+                      <span className="item-name">{it.name}</span>
+                      <span className="dots" aria-hidden />
+                      <span className="item-price">{it.price}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Reveal>
+            ))}
+          </div>
           <p className="carte-legal">Prix TVA comprise. Une allergie ? Dites-le-nous à la commande.</p>
         </div>
         <aside className="carte-visual" aria-live="polite">
@@ -301,7 +322,7 @@ function Reserver() {
       <Reveal className="res-card paper">
         <p className="eyebrow">Réservation</p>
         <h2 className="deco">Votre table chez Stefano</h2>
-        <p className="res-intro">Du mardi au samedi, service en cuisine de 18h à 22h.</p>
+        <p className="res-intro">Du mardi au samedi, service en cuisine de 18h à 22h. Par téléphone : <a href={INFO.phoneHref}>{INFO.phone}</a>.</p>
         <Reservation />
       </Reveal>
     </section>
@@ -324,6 +345,7 @@ function Acces() {
         </address>
         <div className="acces-links">
           <a className="btn btn-green" href={`https://www.google.com/maps/dir/?api=1&destination=${q}`} target="_blank" rel="noreferrer">Itinéraire</a>
+          <a className="btn btn-orange" href={INFO.phoneHref}>{INFO.phone}</a>
           <a className="btn btn-line" href={INFO.instagram} target="_blank" rel="noreferrer">{INFO.instagramHandle}</a>
         </div>
       </Reveal>
@@ -341,6 +363,7 @@ function Footer() {
       <div className="ftr-col">
         <strong>Trente Trois Tours by Stefano</strong>
         <span>{INFO.street}, {INFO.city}</span>
+        <a href={INFO.phoneHref}>{INFO.phone}</a>
       </div>
       <div className="ftr-col">
         <span>Mardi — samedi · 14h — 00h</span>
