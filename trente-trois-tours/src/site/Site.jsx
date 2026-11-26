@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Badge } from '../components/Logo'
+import { asset } from '../lib/asset'
 import Reveal from '../components/Reveal'
 import Reservation from '../components/Reservation'
 import { MENU } from '../data/menu'
@@ -14,7 +15,7 @@ const NAV = [
   ['#acces', 'Accès'],
 ]
 
-const img = (f) => `${import.meta.env.BASE_URL}images/${f}`
+const img = (f) => asset(`images/${f}`)
 
 function Header() {
   const [scrolled, setScrolled] = useState(false)

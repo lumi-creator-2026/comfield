@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prototype": "PROTO=1 vite build && node scripts/build-prototype.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -5,6 +5,7 @@ import { MENU } from '../data/menu'
 import { DRINKS } from '../data/drinks'
 import { INFO } from '../data/info'
 import { Badge } from '../components/Logo'
+import { asset } from '../lib/asset'
 import Reservation from '../components/Reservation'
 import './experience.css'
 
@@ -12,7 +13,7 @@ const PRELOAD = ['rue', 'salle', 'veranda', 'terrasse', 'assis1', 'assis2']
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const isTouch = () => window.matchMedia('(pointer: coarse)').matches
 
-export default function Experience() {
+export default function Experience({ onFail }) {
   const canvasRef = useRef(null)
   const stageRef = useRef(null)
   const res = useRef({})
@@ -37,10 +38,28 @@ export default function Experience() {
 
   // ——— initialisation du moteur + préchargement ———
   useEffect(() => {
-    const stage = new Stage(canvasRef.current, { lowPower: isTouch() })
+    // Si la 3D ne peut pas démarrer sur cet appareil, on bascule sur le site classique
+    let failed = false
+    const fail = (e) => {
+      if (failed) return
+      failed = true
+      console.warn('Visite immersive indisponible :', e)
+      onFail?.()
+    }
+    let stage
+    try {
+      stage = new Stage(canvasRef.current, { lowPower: isTouch() })
+    } catch (e) {
+      fail(e)
+      return
+    }
     stageRef.current = stage
+    const canvas = canvasRef.current
+    const lost = (e) => fail(e)
+    canvas.addEventListener('webglcontextlost', lost)
     let done = 0
     const t0 = performance.now()
+    const guard = setTimeout(() => done < PRELOAD.length && fail('chargement trop long'), 45000)
     Promise.all(
       PRELOAD.map((id) =>
         stage.load(SCENES[id]).then((r) => {
@@ -51,12 +70,19 @@ export default function Experience() {
           }
         })
       )
-    ).then(() => {
-      const wait = Math.max(0, 2200 - (performance.now() - t0))
-      setTimeout(() => setReady(true), wait)
-    })
+    )
+      .then(() => {
+        clearTimeout(guard)
+        const wait = Math.max(0, 2200 - (performance.now() - t0))
+        setTimeout(() => setReady(true), wait)
+      })
+      .catch(fail)
     stage.onFrame = (t) => frame(t)
-    return () => stage.destroy()
+    return () => {
+      clearTimeout(guard)
+      canvas.removeEventListener('webglcontextlost', lost)
+      stage.destroy()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -601,7 +627,7 @@ function MenuCard({ onClose, seated, onReserve, atBar = false, initialBook = 'pl
             ) : (
               <li key={i}>
                 <button className={`mi ${it.img ? 'has' : ''} ${dish?.name === it.name ? 'on' : ''}`} onClick={() => it.img && setDish(it)} disabled={!it.img}>
-                  {it.img && <img src={`${import.meta.env.BASE_URL}images/${it.img}`} alt="" />}
+                  {it.img && <img src={asset(`images/${it.img}`)} alt="" />}
                   <span className="n">
                     {it.name}
                     {it.sub && <em> ({it.sub})</em>}
@@ -627,7 +653,7 @@ function MenuCard({ onClose, seated, onReserve, atBar = false, initialBook = 'pl
       </aside>
       {dish && (
         <figure className="dish-card" key={dish.name} onClick={() => setDish(null)}>
-          <img src={`${import.meta.env.BASE_URL}images/${dish.img}`} alt={dish.name} />
+          <img src={asset(`images/${dish.img}`)} alt={dish.name} />
           <figcaption>
             <span>{dish.name}</span>
             <b>{dish.price}{dish.unit || ''}</b>

@@ -42,7 +42,7 @@ function App() {
   if (view === 'xp')
     return (
       <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#2a3a24' }} />}>
-        <Experience />
+        <Experience onFail={() => setView('site')} />
       </Suspense>
     )
   return <Site />
