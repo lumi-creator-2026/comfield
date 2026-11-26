@@ -1,6 +1,7 @@
 // Scènes = vraies photos du restaurant + carte de profondeur (public/depth).
 // Les positions (u, v) sont en fraction de la photo : 0,0 = coin haut gauche.
-const S = (id, file, extra) => ({ id, img: `/images/${file}.jpg`, depth: `/depth/${file}.png`, ...extra })
+const B = import.meta.env.BASE_URL
+const S = (id, file, extra) => ({ id, img: `${B}images/${file}.jpg`, depth: `${B}depth/${file}.png`, ...extra })
 
 export const SCENES = {
   rue: S('rue', 'facade-nuit', {

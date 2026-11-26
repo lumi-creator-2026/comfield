@@ -1,9 +1,9 @@
-@font-face { font-family: 'Anton'; src: url('/fonts/anton.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Federo'; src: url('/fonts/federo.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Poppins'; src: url('/fonts/poppins-300.woff2') format('woff2'); font-weight: 300; font-display: swap; }
-@font-face { font-family: 'Poppins'; src: url('/fonts/poppins-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Poppins'; src: url('/fonts/poppins-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
-@font-face { font-family: 'Poppins'; src: url('/fonts/poppins-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Anton'; src: url('./assets/fonts/anton.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Federo'; src: url('./assets/fonts/federo.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Poppins'; src: url('./assets/fonts/poppins-300.woff2') format('woff2'); font-weight: 300; font-display: swap; }
+@font-face { font-family: 'Poppins'; src: url('./assets/fonts/poppins-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Poppins'; src: url('./assets/fonts/poppins-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Poppins'; src: url('./assets/fonts/poppins-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
 
 /* Palette relevée sur les affiches de la maison */
 :root {
@@ -30,7 +30,7 @@
 html { scroll-behavior: smooth; scroll-padding-top: 84px; overflow-x: clip; }
 body {
   margin: 0;
-  background: var(--paper) url('/images/papier.jpg') repeat;
+  background: var(--paper) url('./assets/papier.jpg') repeat;
   background-size: 1024px auto;
   color: var(--ink);
   font: 400 16px/1.7 var(--body);
@@ -46,7 +46,7 @@ address { font-style: normal; }
 .skip:focus { left: 8px; }
 :focus-visible { outline: 2px solid var(--orange-hot); outline-offset: 3px; }
 
-.paper { background: var(--paper) url('/images/papier.jpg') repeat; background-size: 1024px auto; }
+.paper { background: var(--paper) url('./assets/papier.jpg') repeat; background-size: 1024px auto; }
 
 /* ——— Typo ——— */
 .eyebrow { font: 600 12px/1 var(--body); letter-spacing: 0.28em; text-transform: uppercase; color: var(--orange); margin: 0 0 16px; }
@@ -349,3 +349,7 @@ address { font-style: normal; }
 .drinks-grid .item-name, .drinks-grid .item-price { font-size: 15px; }
 .hero-addr a { text-decoration: none; }
 @media (max-width: 640px) { .drinks-grid { grid-template-columns: 1fr; } }
+
+.map-card { position: relative; display: block; height: 100%; min-height: 420px; overflow: hidden; text-decoration: none; }
+.map-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.map-card span { position: absolute; left: 24px; bottom: 24px; background: var(--green); color: var(--paper-3); padding: 14px 22px; border-radius: 999px; font: 600 13px var(--body); letter-spacing: .12em; text-transform: uppercase; }

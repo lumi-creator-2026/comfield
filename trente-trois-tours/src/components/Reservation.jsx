@@ -43,14 +43,16 @@ export default function Reservation({ table = null, defaultGuests = 2 }) {
     setSent(msg)
   }
 
-  async function sendInstagram() {
+  // Copie du message au moment du clic (le lien ouvre ensuite la conversation Instagram)
+  function copyMessage() {
     try {
-      await navigator.clipboard.writeText(sent)
-      setCopied(true)
+      navigator.clipboard
+        .writeText(sent)
+        .then(() => setCopied(true))
+        .catch(() => setCopied(false))
     } catch {
       setCopied(false)
     }
-    window.open('https://ig.me/m/trentetroistours', '_blank', 'noopener')
   }
 
   if (sent)
@@ -60,9 +62,9 @@ export default function Reservation({ table = null, defaultGuests = 2 }) {
           <span>33</span>
         </div>
         <h3>Votre demande est prête.</h3>
-        <pre className="res-msg">{sent}</pre>
+        <pre className="res-msg" id="res-msg">{sent}</pre>
         <div className="res-actions">
-          <button className="btn btn-green" onClick={sendInstagram}>Envoyer sur Instagram</button>
+          <a className="btn btn-green" href="https://ig.me/m/trentetroistours" target="_blank" rel="noreferrer" onClick={copyMessage}>Envoyer sur Instagram</a>
           {INFO.phone && (
             <a className="btn btn-line" href={INFO.phoneHref}>Appeler le {INFO.phone}</a>
           )}

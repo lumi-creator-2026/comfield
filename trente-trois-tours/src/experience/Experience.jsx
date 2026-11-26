@@ -420,7 +420,7 @@ export default function Experience() {
 
       {/* ——— interface ——— */}
       <header className="xp-top">
-        <a className="xp-brand" href="/" aria-label="Trente Trois Tours by Stefano">
+        <a className="xp-brand" href="#visite" aria-label="Trente Trois Tours by Stefano">
           <Badge size={46} />
           <span>
             Trente Trois Tours
@@ -539,11 +539,11 @@ export default function Experience() {
           <button className="close light" onClick={() => setPanel(null)} aria-label="Fermer">✕</button>
           <Badge size={110} spin />
           <ol>
-            <li><a href="/restaurant">Le restaurant</a></li>
-            <li><a href="/restaurant#carte">La carte</a></li>
-            <li><a href="/restaurant#horaires">Horaires</a></li>
+            <li><a href="#restaurant">Le restaurant</a></li>
+            <li><a href="#carte">La carte</a></li>
+            <li><a href="#horaires">Horaires</a></li>
             <li><button onClick={() => setPanel('reserve')}>Réserver</button></li>
-            <li><a href="/restaurant#acces">Accès</a></li>
+            <li><a href="#acces">Accès</a></li>
             <li><a href={INFO.phoneHref}>{INFO.phone}</a></li>
           </ol>
           <p>{INFO.street} · {INFO.city} — <a href={INFO.instagram} target="_blank" rel="noreferrer">{INFO.instagramHandle}</a></p>
@@ -601,7 +601,7 @@ function MenuCard({ onClose, seated, onReserve, atBar = false, initialBook = 'pl
             ) : (
               <li key={i}>
                 <button className={`mi ${it.img ? 'has' : ''} ${dish?.name === it.name ? 'on' : ''}`} onClick={() => it.img && setDish(it)} disabled={!it.img}>
-                  {it.img && <img src={`/images/${it.img}`} alt="" />}
+                  {it.img && <img src={`${import.meta.env.BASE_URL}images/${it.img}`} alt="" />}
                   <span className="n">
                     {it.name}
                     {it.sub && <em> ({it.sub})</em>}
@@ -627,7 +627,7 @@ function MenuCard({ onClose, seated, onReserve, atBar = false, initialBook = 'pl
       </aside>
       {dish && (
         <figure className="dish-card" key={dish.name} onClick={() => setDish(null)}>
-          <img src={`/images/${dish.img}`} alt={dish.name} />
+          <img src={`${import.meta.env.BASE_URL}images/${dish.img}`} alt={dish.name} />
           <figcaption>
             <span>{dish.name}</span>
             <b>{dish.price}{dish.unit || ''}</b>

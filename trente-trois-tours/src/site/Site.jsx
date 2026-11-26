@@ -14,7 +14,7 @@ const NAV = [
   ['#acces', 'Accès'],
 ]
 
-const img = (f) => `/images/${f}`
+const img = (f) => `${import.meta.env.BASE_URL}images/${f}`
 
 function Header() {
   const [scrolled, setScrolled] = useState(false)
@@ -41,7 +41,7 @@ function Header() {
         {NAV.map(([h, l]) => (
           <a key={h} href={h} onClick={() => setOpen(false)}>{l}</a>
         ))}
-        <a href="/" className="nav-xp">Visite immersive</a>
+        <a href="#visite" className="nav-xp">Visite immersive</a>
         <a className="btn btn-orange sm" href="#reserver" onClick={() => setOpen(false)}>Réserver</a>
       </nav>
       <button className="hdr-burger" aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -68,7 +68,7 @@ function Hero() {
         </p>
         <div className="hero-cta">
           <a className="btn btn-orange" href="#reserver">Réserver une table</a>
-          <a className="btn btn-line" href="/">Entrer dans le restaurant</a>
+          <a className="btn btn-line" href="#visite">Entrer dans le restaurant</a>
         </div>
         <address className="hero-addr">
           {INFO.street} — {INFO.city} · <a href={INFO.phoneHref}>{INFO.phone}</a>
@@ -329,6 +329,15 @@ function Reserver() {
   )
 }
 
+// Dans une page intégrée (aperçu), les cartes Google ne peuvent pas s'afficher : on met un lien.
+const embedded = (() => {
+  try {
+    return window.self !== window.top
+  } catch {
+    return true
+  }
+})()
+
 function Acces() {
   const q = encodeURIComponent(MAPS_QUERY)
   return (
@@ -350,7 +359,14 @@ function Acces() {
         </div>
       </Reveal>
       <div className="acces-map">
-        <iframe title="Plan d’accès — Place Communale 12, La Louvière" src={`https://www.google.com/maps?q=${q}&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+        {embedded ? (
+          <a className="map-card" href={`https://www.google.com/maps/search/?api=1&query=${q}`} target="_blank" rel="noreferrer">
+            <img src={img('facade-jour.jpg')} alt="" loading="lazy" />
+            <span>Voir sur Google Maps →</span>
+          </a>
+        ) : (
+          <iframe title="Plan d’accès — Place Communale 12, La Louvière" src={`https://www.google.com/maps?q=${q}&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+        )}
       </div>
     </section>
   )
