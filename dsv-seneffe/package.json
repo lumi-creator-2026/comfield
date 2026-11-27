@@ -3,13 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Immersive WebGL experience — DSV Logistics, Seneffe (concept).",
+  "description": "Immersive WebGL experience \u2014 DSV Logistics, Seneffe (concept).",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "gen:map": "node scripts/generate-europe-dots.mjs"
+    "gen:map": "node scripts/generate-europe-dots.mjs",
+    "build:prototype": "vite build --config vite.prototype.config.ts && mv prototype/index.html prototype/DSV-Seneffe-prototype.html && rm -f prototype/favicon.svg"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.6",
@@ -34,6 +35,7 @@
     "topojson-client": "^3.1.0",
     "typescript": "^5.9.2",
     "vite": "^7.1.5",
+    "vite-plugin-singlefile": "^2.3.0",
     "world-atlas": "^2.0.2"
   }
 }
