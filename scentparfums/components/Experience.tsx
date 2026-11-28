@@ -28,6 +28,15 @@ gsap.registerPlugin(ScrollTrigger);
 
 const Scene = dynamic(() => import('./three/Scene'), { ssr: false });
 
+/** L'historique peut être verrouillé (page intégrée dans un cadre) : la fiche reste utilisable. */
+function safePush(url: URL) {
+  try {
+    window.history.pushState(null, '', url);
+  } catch {
+    /* sans historique : pas de lien direct, rien d'autre ne change */
+  }
+}
+
 function detectWebGL() {
   try {
     const c = document.createElement('canvas');
@@ -142,11 +151,11 @@ export default function Experience({ initialSlug }: { initialSlug?: string }) {
     const current = url.searchParams.get('parfum');
     if (activeSlug && current !== activeSlug) {
       url.searchParams.set('parfum', activeSlug);
-      window.history.pushState(null, '', url);
+      safePush(url);
       document.title = `${productsBySlug[activeSlug].nom} — ${productsBySlug[activeSlug].maison} · Scentparfums`;
     } else if (!activeSlug && current) {
       url.searchParams.delete('parfum');
-      window.history.pushState(null, '', url);
+      safePush(url);
     }
     if (!activeSlug) document.title = 'Scentparfums — Parfums de luxe & niche';
   }, [activeSlug, loaded]);

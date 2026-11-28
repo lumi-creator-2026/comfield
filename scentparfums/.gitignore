@@ -5,3 +5,6 @@ out/
 next-env.d.ts
 # le .gitignore racine ignore "data/" : on ré-inclut le catalogue
 !data/
+out/
+prototype/
+.api-parked/

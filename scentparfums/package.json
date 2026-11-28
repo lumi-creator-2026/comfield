@@ -2,12 +2,13 @@
   "name": "scentparfums",
   "version": "1.0.0",
   "private": true,
-  "description": "Scentparfums — parfumerie de luxe 3D immersive (Next.js + React Three Fiber).",
+  "description": "Scentparfums \u2014 parfumerie de luxe 3D immersive (Next.js + React Three Fiber).",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prototype": "node scripts/build-prototype.mjs"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",
