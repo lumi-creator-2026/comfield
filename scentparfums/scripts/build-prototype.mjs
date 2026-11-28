@@ -1,69 +1,68 @@
 /**
- * Construit un prototype statique autonome dans ./prototype :
- *  - export Next.js sans serveur (les routes /api sont mises de côté le temps du build ;
- *    le paiement et la newsletter affichent alors leur message d'indisponibilité)
- *  - tous les chemins rendus relatifs, pour être servis depuis n'importe quel dossier
- *  - index.html découpé en fragment (sans <html>/<head>/<body>) : prototype/page.html
+ * Prototype autonome dans ./prototype (npm run prototype) :
+ *  - page.html : un seul fichier, sans <html>/<head>/<body>, avec tout le JavaScript et le CSS
+ *    intégrés (aucun routeur Next.js, aucune réhydratation : robuste dans un cadre sécurisé)
+ *  - images/ : photos des parfums, chargées en chemins relatifs
+ * Polices : Google Fonts. Le paiement et la newsletter (routes serveur) y sont indisponibles.
  */
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { build } from 'esbuild';
 
 const root = path.resolve(import.meta.dirname, '..');
-const api = path.join(root, 'app/api');
-const parked = path.join(root, '.api-parked');
-const out = path.join(root, 'out');
 const dest = path.join(root, 'prototype');
-
-fs.renameSync(api, parked);
-try {
-  execSync('npx next build', { cwd: root, stdio: 'inherit', env: { ...process.env, PROTOTYPE: '1', NEXT_TELEMETRY_DISABLED: '1' } });
-} finally {
-  fs.renameSync(parked, api);
-}
-
+const tmp = path.join(root, '.prototype-tmp');
 fs.rmSync(dest, { recursive: true, force: true });
+fs.rmSync(tmp, { recursive: true, force: true });
 fs.mkdirSync(dest);
-const copy = (rel) => fs.cpSync(path.join(out, rel), path.join(dest, rel), { recursive: true });
-// « _next » est un nom réservé chez certains hébergeurs : on le publie sous « next »
-fs.cpSync(path.join(out, '_next'), path.join(dest, 'next'), { recursive: true });
-copy('images');
-copy('favicon.svg');
-copy('index.html');
+fs.mkdirSync(tmp);
 
-const relink = (s) =>
-  s
-    .replace(/(["'(=\\])\/_next\//g, '$1./next/')
-    .replace(/(["'(\\])\/images\//g, '$1./images/')
-    .replace(/(["'(\\])\/favicon\.svg/g, '$1./favicon.svg');
+// 1. CSS Tailwind
+execSync(`npx tailwindcss -i app/globals.css -o ${path.join(tmp, 'app.css')} --minify`, { cwd: root, stdio: 'inherit' });
+const css = fs.readFileSync(path.join(tmp, 'app.css'), 'utf8');
 
-const walk = (dir) =>
-  fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]));
+// 2. JavaScript (un seul bundle, ASCII uniquement)
+const proto = path.join(root, 'scripts/proto');
+const res = await build({
+  entryPoints: [path.join(proto, 'main.tsx')],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2020',
+  charset: 'ascii',
+  jsx: 'automatic',
+  write: false,
+  legalComments: 'none',
+  tsconfig: path.join(root, 'tsconfig.json'),
+  define: { 'process.env.NODE_ENV': '"production"', 'process.env.NEXT_PUBLIC_SITE_URL': '""' },
+  alias: {
+    'next/dynamic': path.join(proto, 'dynamic.tsx'),
+    'next/image': path.join(proto, 'image.tsx'),
+    'next/link': path.join(proto, 'link.tsx'),
+  },
+  logLevel: 'warning',
+});
+const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
-for (const f of walk(dest)) {
-  if (f.endsWith('.css')) {
-    // les polices sont référencées depuis _next/static/css/ → ../media/
-    const s = fs.readFileSync(f, 'utf8').replace(/url\(\/_next\/static\/media\//g, 'url(../media/');
-    fs.writeFileSync(f, s);
-  } else if (f.endsWith('.js') || f.endsWith('.html')) {
-    // U+FFFD littéral (polyfills) → séquence d'échappement équivalente, refusée tel quel par certains hébergeurs
-    fs.writeFileSync(f, relink(fs.readFileSync(f, 'utf8')).replace(/\uFFFD/g, '\\ufffd'));
-  }
-}
-
-// Fragment de page : contenu de <head> + <body>, et classes de <html> rétablies par script.
-const html = fs.readFileSync(path.join(dest, 'index.html'), 'utf8');
-const htmlAttrs = html.match(/<html([^>]*)>/)[1];
-const cls = (htmlAttrs.match(/class="([^"]*)"/) || [])[1] || '';
-const head = html.match(/<head>([\s\S]*?)<\/head>/)[1]
-  .replace(/<title>[\s\S]*?<\/title>/, '')
-  .replace(/<meta charSet="utf-8"\/>/, '')
-  .replace(/<meta name="viewport"[^>]*\/>/, '');
-const bodyMatch = html.match(/<body([^>]*)>([\s\S]*)<\/body>/);
-const bodyCls = (bodyMatch[1].match(/class="([^"]*)"/) || [])[1] || '';
-const fragment = `<title>Scentparfums</title>
-<script>document.documentElement.lang="fr";document.documentElement.className=${JSON.stringify(cls)};document.body&&(document.body.className=${JSON.stringify(bodyCls)});</script>
-${head}
-${bodyMatch[2]}`;
-fs.writeFileSync(path.join(dest, 'page.html'), fragment);
-console.log('Prototype prêt :', dest);
+// 3. Page
+const fonts =
+  'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@200;300;400;500;600;700&display=swap';
+const page = `<title>Scentparfums</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="${fonts}">
+<style>
+:root{--font-serif:'Cormorant Garamond';--font-sans:'Manrope';background:#F6F1E9;color-scheme:light}
+body{background:#F6F1E9;color:#1A1612;font-family:'Manrope',system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+${css}
+</style>
+<div id="scent-root"></div>
+<script>document.documentElement.lang="fr";</script>
+<script>${js}</script>
+`;
+fs.writeFileSync(path.join(dest, 'page.html'), page);
+fs.cpSync(path.join(root, 'public/images'), path.join(dest, 'images'), { recursive: true });
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`Prototype prêt : ${dest} (${(page.length / 1e6).toFixed(2)} Mo)`);

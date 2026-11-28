@@ -8,3 +8,4 @@ next-env.d.ts
 out/
 prototype/
 .api-parked/
+.prototype-tmp/

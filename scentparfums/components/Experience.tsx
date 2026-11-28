@@ -89,7 +89,11 @@ export default function Experience({ initialSlug }: { initialSlug?: string }) {
 
   /* ── défilement doux (Lenis) relié à ScrollTrigger ── */
   useEffect(() => {
-    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    try {
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    } catch {
+      /* cadre restreint */
+    }
     window.scrollTo(0, 0);
     if (useExperience.getState().reducedMotion) return;
     const lenis = new Lenis({ duration: 1.25, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
