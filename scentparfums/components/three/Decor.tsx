@@ -23,6 +23,7 @@ import { runtime } from '@/lib/runtime';
 import type { Quality } from '@/lib/store';
 import { createGold, createMarble } from './materials';
 import { lightShaft } from './textures';
+import { notRefracted } from './Glass';
 
 export const FLOOR_Y = -3.4;
 
@@ -174,7 +175,12 @@ export function LightShafts() {
     [6.5, 3.6, -27, 2.6],
   ];
   return (
-    <group ref={group}>
+    <group
+      ref={(g) => {
+        group.current = g!;
+        notRefracted(g);
+      }}
+    >
       {shafts.map(([x, y, z, w], i) => (
         <mesh key={i} position={[x, y, z]} rotation={[0, 0.25, -0.42]} material={mat} renderOrder={5}>
           <planeGeometry args={[w, 12]} />

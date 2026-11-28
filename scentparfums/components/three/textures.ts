@@ -26,7 +26,7 @@ function canvasTexture(key: string, w: number, h: number, draw: (ctx: CanvasRend
   draw(ctx, w, h);
   const tex = new THREE.CanvasTexture(canvas);
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 16; // three.js plafonne au maximum du GPU
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   cache.set(key, tex);

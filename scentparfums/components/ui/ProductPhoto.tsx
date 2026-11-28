@@ -26,6 +26,7 @@ export function ProductPhoto({
         fill
         sizes={sizes}
         priority={priority}
+        quality={90}
         className={cn('object-contain', variant === 'flacon' && 'drop-shadow-[0_18px_22px_rgba(40,26,10,0.28)]')}
       />
     </div>

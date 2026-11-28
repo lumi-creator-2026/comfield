@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { runtime } from '@/lib/runtime';
 import { useExperience } from '@/lib/store';
+import { notRefracted } from './Glass';
 
 const IVORY = new THREE.Color('#ece3d4');
 const AMBER = new THREE.Color('#e2c9a2');
@@ -152,5 +153,15 @@ export function GoldDust({ count = 520, reducedMotion }: { count?: number; reduc
     const f = runtime.focusPoint;
     mat.uniforms.uOffset.value.set(f.x, f.y, f.z);
   });
-  return <points ref={ref} geometry={geo} material={mat} frustumCulled={false} />;
+  return (
+    <points
+      ref={(p) => {
+        ref.current = p as THREE.Points;
+        notRefracted(p);
+      }}
+      geometry={geo}
+      material={mat}
+      frustumCulled={false}
+    />
+  );
 }

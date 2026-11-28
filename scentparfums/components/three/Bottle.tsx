@@ -26,6 +26,8 @@ interface Props {
   quality: Quality;
   reducedMotion: boolean;
   caustics?: boolean;
+  /** Les caustiques ne sont recalculées que tant que le flacon est à l'écran (hero). */
+  causticsLive?: boolean;
 }
 
 /**
@@ -33,7 +35,7 @@ interface Props {
  * inertie physique puis retour par ressort amorti, élévation et lumière au
  * survol, liquide qui oscille selon la vitesse, lévitation au repos.
  */
-export function Bottle({ product, quality, reducedMotion, caustics = false }: Props) {
+export function Bottle({ product, quality, reducedMotion, caustics = false, causticsLive = true }: Props) {
   const root = useRef<THREE.Group>(null!);
   const floatG = useRef<THREE.Group>(null!);
   const tiltG = useRef<THREE.Group>(null!);
@@ -238,7 +240,7 @@ export function Bottle({ product, quality, reducedMotion, caustics = false }: Pr
           <group ref={spinG} position={[0, -dims.h * 0.42, 0]}>
             {caustics ? (
               <Caustics
-                frames={Infinity}
+                frames={causticsLive ? Infinity : 0}
                 causticsOnly={false}
                 backside={false}
                 color={product.couleurJus}

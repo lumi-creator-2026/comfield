@@ -41,8 +41,8 @@ function detectWebGL() {
 function initialQuality(mobile: boolean): Quality {
   const cores = navigator.hardwareConcurrency ?? 4;
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-  if (cores <= 4 || memory <= 3) return 'low';
-  return mobile ? 'medium' : 'high';
+  if (cores <= 4 || memory <= 3) return mobile ? 'low' : 'medium';
+  return mobile ? 'medium' : 'ultra';
 }
 
 export default function Experience({ initialSlug }: { initialSlug?: string }) {
@@ -65,6 +65,8 @@ export default function Experience({ initialSlug }: { initialSlug?: string }) {
       reducedMotion: rm.matches,
       quality: q,
       maxQuality: q === 'low' ? 'medium' : q,
+      // pleine définition de l'écran (Retina compris), plafonnée à 2
+      dprCap: Math.min(2, window.devicePixelRatio || 1),
     });
     const onRm = () => useExperience.getState().setEnv({ reducedMotion: rm.matches });
     rm.addEventListener('change', onRm);

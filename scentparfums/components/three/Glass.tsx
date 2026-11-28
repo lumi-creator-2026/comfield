@@ -35,10 +35,12 @@ export function onSurface(o: THREE.Object3D | null) {
   o?.traverse((c) => c.layers.set(SURFACE_LAYER));
 }
 
-export function GlassBuffer({ children, scale = 0.7 }: { children: ReactNode; scale?: number }) {
+export function GlassBuffer({ children }: { children: ReactNode }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
-  const fbo = useFBO(Math.max(2, Math.round(size.width * dpr * scale)), Math.max(2, Math.round(size.height * dpr * scale)), {
+  // réfraction nette : pleine définition jusqu'à 1,5× (au-delà, l'œil ne distingue plus dans un verre)
+  const density = Math.min(dpr, 1.5);
+  const fbo = useFBO(Math.max(2, Math.round(size.width * density)), Math.max(2, Math.round(size.height * density)), {
     type: THREE.HalfFloatType,
     samples: 0,
   });
@@ -73,6 +75,11 @@ type MeshProps = Omit<ThreeElements['mesh'], 'material'> & {
   frosted?: boolean;
   tint?: string;
 };
+
+/** Objets décoratifs non réfractés (poussière, rais de lumière) : allège la passe de verre. */
+export function notRefracted(o: THREE.Object3D | null) {
+  o?.traverse((c) => c.layers.set(SURFACE_LAYER));
+}
 
 export function GlassMesh({ fallback, refract, flatShading, frosted, tint, ...props }: MeshProps) {
   const ctx = useContext(Ctx);

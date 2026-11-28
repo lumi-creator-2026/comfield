@@ -93,14 +93,17 @@ côté client n’a pas besoin de changer.
 - **Flaques de lumière colorée** projetées par chaque flacon sur le marbre, **velours** à
   micro-relief de fibres (Sospiro), **occlusion ambiante** (N8AO) et tone mapping **Khronos PBR
   Neutral**, conçu pour restituer fidèlement les couleurs des produits.
-- Qualité moyenne (mobile) : coque de reflets + jus transmissif ; qualité basse : matériaux légers.
-  Le niveau s'ajuste seul selon les images par seconde.
+- Paliers automatiques selon les images par seconde, la **netteté en priorité** :
+  `ultra` (tout) → `high` (sans profondeur de champ, occlusion ni caustiques) → `medium`
+  (reflets + jus transmissif) → `low` (matériaux légers). La densité de pixels reste celle de
+  l'écran (Retina, plafonnée à 2) et n'est abaissée qu'en tout dernier recours.
+- Shaders précompilés pendant le loader : pas de saccade à l'arrivée d'une section.
 
 ## Accessibilité & performance
 
 - `prefers-reduced-motion` : défilement natif, rotations automatiques coupées, transitions courtes.
 - Clavier : ← → tournent le flacon, ↑ ↓ l’inclinent sur la fiche, `Entrée` ouvre la fiche,
   `+`/`-` zooment, `Échap` ferme.
-- Qualité adaptative (`PerformanceMonitor`, `AdaptiveDpr`) : DPR max 2 (bureau) / 1,5 (mobile),
-  profondeur de champ et caustiques réservées aux appareils puissants.
+- Qualité adaptative (`PerformanceMonitor`) : DPR de l'écran jusqu'à 2 sur bureau comme sur mobile,
+  profondeur de champ, occlusion et caustiques réservées aux appareils puissants.
 - Sans WebGL : galerie de photos réelles, panier et fiche produit restent fonctionnels.

@@ -106,11 +106,27 @@ export const cartTotal = (lines: CartLine[]) =>
 
 /* ─────────────────────────── Expérience (non persisté) ─────────────────────────── */
 
-export type Quality = 'high' | 'medium' | 'low';
+/**
+ * Paliers de rendu, du plus riche au plus léger. On retire d'abord les effets
+ * (profondeur de champ, occlusion, caustiques), puis la réfraction, et la
+ * résolution en tout dernier : la netteté passe avant les effets.
+ *  - ultra  : verre réfractant + AO + profondeur de champ + caustiques
+ *  - high   : verre réfractant, bloom
+ *  - medium : reflets + jus transmissif, bloom
+ *  - low    : matériaux légers, sans post-production
+ */
+export type Quality = 'ultra' | 'high' | 'medium' | 'low';
+
+/** Les matériaux des flacons ne distinguent pas ultra et high (aucune recompilation). */
+export const materialTier = (q: Quality): Exclude<Quality, 'ultra'> => (q === 'ultra' ? 'high' : q);
 
 interface ExperienceState {
   loaded: boolean;
+  loadedAt: number;
   sceneReady: boolean;
+  heroActive: boolean;
+  /** Plafond de densité de pixels du Canvas (abaissé seulement en dernier recours). */
+  dprCap: number;
   paused: boolean;
   webgl: boolean | null;
   quality: Quality;
@@ -125,9 +141,11 @@ interface ExperienceState {
   fly: { slug: string; x: number; y: number; id: number } | null;
   cartPulse: number;
   setLoaded: (v: boolean) => void;
+  setHeroActive: (v: boolean) => void;
+  setDprCap: (v: number) => void;
   setSceneReady: (v: boolean) => void;
   setPaused: (v: boolean) => void;
-  setEnv: (v: Partial<Pick<ExperienceState, 'webgl' | 'quality' | 'maxQuality' | 'isMobile' | 'reducedMotion'>>) => void;
+  setEnv: (v: Partial<Pick<ExperienceState, 'webgl' | 'quality' | 'maxQuality' | 'isMobile' | 'reducedMotion' | 'dprCap'>>) => void;
   setQuality: (q: Quality) => void;
   openProduct: (slug: string) => void;
   closeProduct: () => void;
@@ -141,11 +159,14 @@ interface ExperienceState {
 
 export const useExperience = create<ExperienceState>()((set) => ({
   loaded: false,
+  loadedAt: 0,
   sceneReady: false,
+  heroActive: true,
+  dprCap: 2,
   paused: false,
   webgl: null,
-  quality: 'high',
-  maxQuality: 'high',
+  quality: 'ultra',
+  maxQuality: 'ultra',
   isMobile: false,
   reducedMotion: false,
   activeSlug: null,
@@ -155,7 +176,9 @@ export const useExperience = create<ExperienceState>()((set) => ({
   cursorLabel: null,
   fly: null,
   cartPulse: 0,
-  setLoaded: (loaded) => set({ loaded }),
+  setLoaded: (loaded) => set({ loaded, loadedAt: loaded ? performance.now() : 0 }),
+  setHeroActive: (heroActive) => set((s) => (s.heroActive === heroActive ? s : { heroActive })),
+  setDprCap: (dprCap) => set({ dprCap }),
   setSceneReady: (sceneReady) => set({ sceneReady }),
   setPaused: (paused) => set((s) => (s.paused === paused ? s : { paused })),
   setEnv: (v) => set(v),

@@ -34,10 +34,11 @@ export function Effects({ quality }: { quality: Quality }) {
 
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
-      {quality === 'high' && <N8AO halfRes quality="performance" aoRadius={0.7} distanceFalloff={1.2} intensity={2.2} color="#3a2a18" />}
+      {quality === 'ultra' && <N8AO halfRes quality="performance" aoRadius={0.7} distanceFalloff={1.2} intensity={2.2} color="#3a2a18" />}
       <Bloom intensity={0.4} luminanceThreshold={0.9} luminanceSmoothing={0.15} mipmapBlur radius={0.7} />
-      {quality === 'high' && (
-        <DepthOfField ref={dof} target={[0, 0.7, 0]} worldFocusRange={2.2} focalLength={0.05} bokehScale={2.4} />
+      {quality === 'ultra' && (
+        // profondeur de champ très douce : le flacon mis au point reste parfaitement net
+        <DepthOfField ref={dof} target={[0, 0.7, 0]} worldFocusRange={3.4} focalLength={0.05} bokehScale={1.3} />
       )}
       {/* Khronos PBR Neutral : couleurs « produit » fidèles (l'ambre reste ambre) */}
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />

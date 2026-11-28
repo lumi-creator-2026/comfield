@@ -133,6 +133,7 @@ export function CameraRig() {
 
     /* ── variables d'ambiance pour le reste de la scène ── */
     runtime.heroAmount = 1 - clamp01(s.curtain.enter * 1.5);
+    ui.setHeroActive(runtime.heroAmount > 0.5 && !ui.activeSlug);
     runtime.amber = clamp01(s['oman-100'].enter) * (1 - clamp01(s.maisons.enter));
     runtime.gather = clamp01(s.coffret.inner / 0.75);
 
