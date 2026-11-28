@@ -21,7 +21,10 @@ import {
 } from '@/lib/layout';
 import { runtime } from '@/lib/runtime';
 import type { Quality } from '@/lib/store';
-import { createGold, createMarble } from './materials';
+import { createGold, createMarble, createMarbleLite } from './materials';
+
+/** Marbre procédural (bureau) ou précalculé (mobile / appareils modestes). */
+const lite = (q: Quality) => q === 'low' || q === 'medium';
 import { lightShaft } from './textures';
 import { notRefracted } from './Glass';
 
@@ -44,7 +47,7 @@ function Column({ marble, position, height = -FLOOR_Y }: { marble: THREE.Materia
 
 /** Colonnes des deux rangées et du carrousel (ce dernier tourne avec les flacons). */
 export function Pedestals({ quality }: { quality: Quality }) {
-  const marble = useMemo(() => createMarble({ octaves: quality === 'high' ? 5 : quality === 'medium' ? 4 : 3 }), [quality]);
+  const marble = useMemo(() => (lite(quality) ? createMarbleLite({ repeat: [1, 1] }) : createMarble({ octaves: 5 })), [quality]);
   useEffect(() => () => marble.dispose(), [marble]);
   const ringGroup = useRef<THREE.Group>(null!);
   useFrame(() => {
@@ -97,7 +100,7 @@ function CoffretSteps({ marble }: { marble: THREE.Material }) {
 
 function Floor({ quality }: { quality: Quality }) {
   const mat = useMemo(
-    () => createMarble({ scale: 0.6, seed: 3, polish: 1, octaves: quality === 'high' ? 4 : 3, tone: '#efe8dc' }),
+    () => (lite(quality) ? createMarbleLite({ repeat: [16, 16], tone: '#f6f1ea' }) : createMarble({ scale: 0.6, seed: 3, polish: 1, octaves: 4, tone: '#efe8dc' })),
     [quality],
   );
   useEffect(() => () => mat.dispose(), [mat]);
@@ -112,7 +115,7 @@ function Floor({ quality }: { quality: Quality }) {
 
 /** Grands piliers de la galerie, visibles dans les plans larges. */
 export function Colonnade({ quality }: { quality: Quality }) {
-  const marble = useMemo(() => createMarble({ seed: 7, scale: 0.7, octaves: quality === 'high' ? 4 : 3 }), [quality]);
+  const marble = useMemo(() => (lite(quality) ? createMarbleLite({ repeat: [1, 3] }) : createMarble({ seed: 7, scale: 0.7, octaves: 4 })), [quality]);
   const gold = useMemo(() => createGold({ roughness: 0.3 }), []);
   useEffect(
     () => () => {

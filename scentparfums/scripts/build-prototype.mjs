@@ -22,7 +22,20 @@ fs.mkdirSync(tmp);
 execSync(`npx tailwindcss -i app/globals.css -o ${path.join(tmp, 'app.css')} --minify`, { cwd: root, stdio: 'inherit' });
 const css = fs.readFileSync(path.join(tmp, 'app.css'), 'utf8');
 
-// 2. JavaScript (un seul bundle, ASCII uniquement)
+// 2. Photos intégrées en data URI : l'hébergeur du prototype ne sert pas toujours les fichiers voisins
+const photos = {};
+for (const dir of ['images', 'images/parfums']) {
+  for (const f of fs.readdirSync(path.join(root, 'public', dir))) {
+    if (!f.endsWith('.webp')) continue;
+    photos[`/${dir}/${f}`] = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'public', dir, f)).toString('base64')}`;
+  }
+}
+fs.writeFileSync(
+  path.join(root, 'scripts/proto/photos.generated.ts'),
+  `// Fichier généré par scripts/build-prototype.mjs — ne pas modifier.\nexport const PHOTOS: Record<string, string> = ${JSON.stringify(photos)};\n`,
+);
+
+// 3. JavaScript (un seul bundle, ASCII uniquement)
 const proto = path.join(root, 'scripts/proto');
 const res = await build({
   entryPoints: [path.join(proto, 'main.tsx')],
@@ -46,7 +59,7 @@ const res = await build({
 });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
-// 3. Page
+// 4. Page
 const fonts =
   'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@200;300;400;500;600;700&display=swap';
 const page = `<title>Scentparfums</title>
@@ -63,6 +76,5 @@ ${css}
 <script>${js}</script>
 `;
 fs.writeFileSync(path.join(dest, 'page.html'), page);
-fs.cpSync(path.join(root, 'public/images'), path.join(dest, 'images'), { recursive: true });
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`Prototype prêt : ${dest} (${(page.length / 1e6).toFixed(2)} Mo)`);

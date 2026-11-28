@@ -97,7 +97,7 @@ export function Showcase({ id, eyebrow, title, intro, items, mode, tone = 'ivory
         <div className="relative flex items-end justify-between gap-6">
           <article
             key={product.slug}
-            className="glass-card pointer-events-auto w-full max-w-[24rem] animate-rise p-5 md:p-6"
+            className="glass-card pointer-events-auto w-full max-w-[24rem] animate-rise p-4 md:p-6"
             aria-live="polite"
           >
             <div className="flex items-baseline justify-between font-sans text-[11px] uppercase tracking-[0.3em] text-encre/55">
@@ -106,18 +106,17 @@ export function Showcase({ id, eyebrow, title, intro, items, mode, tone = 'ivory
                 {String(focusIndex + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}
               </span>
             </div>
-            <div className="mt-3 flex items-center gap-4">
-              <ProductPhoto product={product} className="h-[88px] w-14 shrink-0" sizes="56px" />
-              <div className="min-w-0">
-                <h3 className="font-serif text-[28px] uppercase leading-none tracking-parfum text-encre md:text-[32px]">{product.nom}</h3>
-                <p className="mt-2 font-serif text-lg italic leading-snug text-encre/75">{product.accroche}</p>
-              </div>
+            <h3 className="mt-2 font-serif text-[26px] uppercase leading-none tracking-parfum text-encre md:text-[32px]">{product.nom}</h3>
+            <p className="mt-1.5 font-serif text-[17px] italic leading-snug text-encre/75 md:text-lg">{product.accroche}</p>
+            {/* photo réelle du flacon, sous son nom */}
+            <div className="mt-2.5 flex justify-center rounded-2xl bg-gradient-to-b from-white/70 to-marbre/60 py-1.5 md:mt-3 md:py-2">
+              <ProductPhoto product={product} className="h-[76px] w-full md:h-28" sizes="120px" priority />
             </div>
-            <div className="mt-4 flex items-center justify-between border-t border-encre/10 pt-4">
+            <div className="mt-3 flex items-center justify-between border-t border-encre/10 pt-3 md:mt-4 md:pt-4">
               <span className="font-sans text-sm text-encre/60">{product.contenance} ml</span>
               <span className="font-serif text-2xl text-encre">{formatPrix(product.prix)}</span>
             </div>
-            <div className="mt-4 flex gap-3">
+            <div className="mt-3 flex gap-3 md:mt-4">
               <button
                 type="button"
                 className="btn-gold flex-1"
@@ -136,7 +135,7 @@ export function Showcase({ id, eyebrow, title, intro, items, mode, tone = 'ivory
                 Ajouter
               </button>
             </div>
-            <p className="mt-4 flex items-center gap-2 font-sans text-[12px] text-encre/55">
+            <p className="mt-4 hidden items-center gap-2 font-sans text-[12px] text-encre/55 md:flex">
               <IconRotate className="h-4 w-4 text-or" /> Touchez le flacon pour le faire tourner
             </p>
           </article>
@@ -180,7 +179,7 @@ export function Showcase({ id, eyebrow, title, intro, items, mode, tone = 'ivory
         </div>
 
         {/* points de progression (mobile) */}
-        <div className="pointer-events-auto absolute inset-x-0 top-[46%] flex justify-between px-2 md:hidden">
+        <div className="pointer-events-auto absolute inset-x-0 top-[34%] flex justify-between px-2 md:hidden">
           <button type="button" className="btn-round h-10 w-10 bg-ivoire/40" aria-label="Parfum précédent" onClick={() => step(-1)}>
             <IconArrow dir="left" className="h-4 w-4" />
           </button>

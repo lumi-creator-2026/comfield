@@ -207,6 +207,37 @@
   background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(40, 28, 12, 0.22) 100%);
 }
 
+/*
+ * Écrans tactiles : un flou d'arrière-plan posé sur la 3D oblige le téléphone
+ * à recalculer le flou à chaque image. On le remplace par des surfaces nacrées
+ * plus opaques : même rendu, sans coût.
+ */
+@media (pointer: coarse) {
+  [class*='backdrop-blur'],
+  .glass-card,
+  .btn-ghost,
+  .btn-round {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .glass-card {
+    background: linear-gradient(180deg, rgba(250, 247, 241, 0.94), rgba(241, 234, 222, 0.92));
+  }
+  .btn-ghost,
+  .btn-round {
+    background-color: rgba(246, 241, 233, 0.85);
+  }
+  header [class*='backdrop-blur'] {
+    background-color: rgba(246, 241, 233, 0.92);
+  }
+  [role='dialog'][class*='backdrop-blur'] {
+    background-color: rgba(246, 241, 233, 0.96);
+  }
+  .grain {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

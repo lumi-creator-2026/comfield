@@ -50,8 +50,11 @@ function detectWebGL() {
 function initialQuality(mobile: boolean): Quality {
   const cores = navigator.hardwareConcurrency ?? 4;
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-  if (cores <= 4 || memory <= 3) return mobile ? 'low' : 'medium';
-  return mobile ? 'medium' : 'ultra';
+  // Mobile : une seule passe de rendu (pas de transmission ni de post-production),
+  // antialiasing matériel, marbre précalculé : fluide sur iPhone et Android.
+  if (mobile) return 'low';
+  if (cores <= 4 || memory <= 3) return 'medium';
+  return 'ultra';
 }
 
 export default function Experience({ initialSlug }: { initialSlug?: string }) {
@@ -73,7 +76,7 @@ export default function Experience({ initialSlug }: { initialSlug?: string }) {
       isMobile: mobile,
       reducedMotion: rm.matches,
       quality: q,
-      maxQuality: q === 'low' ? 'medium' : q,
+      maxQuality: mobile ? 'low' : q === 'low' ? 'medium' : q,
       // pleine définition de l'écran (Retina compris), plafonnée à 2
       dprCap: Math.min(2, window.devicePixelRatio || 1),
     });
@@ -173,7 +176,7 @@ export default function Experience({ initialSlug }: { initialSlug?: string }) {
       {webgl && fontsReady && <Scene />}
       {webgl === false && (
         <div className="fixed inset-0 -z-0" aria-hidden>
-          <Image src="/images/collection.png" alt="" fill priority sizes="100vw" className="object-cover opacity-30" />
+          <Image src="/images/collection.webp" alt="" fill priority sizes="100vw" className="object-cover opacity-30" />
           <div className="absolute inset-0 bg-gradient-to-b from-ivoire/40 via-ivoire/70 to-ivoire" />
         </div>
       )}

@@ -35,12 +35,13 @@ export function onSurface(o: THREE.Object3D | null) {
   o?.traverse((c) => c.layers.set(SURFACE_LAYER));
 }
 
-export function GlassBuffer({ children }: { children: ReactNode }) {
+export function GlassBuffer({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   // réfraction nette : pleine définition jusqu'à 1,5× (au-delà, l'œil ne distingue plus dans un verre)
   const density = Math.min(dpr, 1.5);
-  const fbo = useFBO(Math.max(2, Math.round(size.width * density)), Math.max(2, Math.round(size.height * density)), {
+  // désactivé (mobile) : texture minuscule, aucune passe supplémentaire
+  const fbo = useFBO(enabled ? Math.max(2, Math.round(size.width * density)) : 1, enabled ? Math.max(2, Math.round(size.height * density)) : 1, {
     type: THREE.HalfFloatType,
     samples: 0,
   });

@@ -62,12 +62,12 @@ function World() {
       <CameraRig />
       <Atmosphere />
       <Pedestals quality={mq} />
-      {quality !== 'low' && <Colonnade quality={mq} />}
+      <Colonnade quality={mq} />
       <LightShafts />
       <GoldenPalms />
       <Orchids />
       <GoldDust reducedMotion={reducedMotion} count={isMobile ? 260 : 520} />
-      <GlassBuffer>
+      <GlassBuffer enabled={mq === 'high'}>
         {products.map((p) => (
           <Bottle
             key={p.slug}
@@ -89,8 +89,11 @@ function World() {
  * la caméra s'y déplace au fil du scroll.
  */
 export default function Scene() {
+  const isMobile = useExperience((s) => s.isMobile);
   const paused = useExperience((s) => s.paused);
   const activeSlug = useExperience((s) => s.activeSlug);
+  // sur mobile, le panier couvre tout l'écran : inutile de rendre la scène derrière
+  const cartCovers = useExperience((s) => s.cartOpen && s.isMobile);
 
   const dprCap = useExperience((s) => s.dprCap);
   const step = (dir: 1 | -1) => {
@@ -108,8 +111,9 @@ export default function Scene() {
       className="!fixed inset-0"
       style={{ touchAction: activeSlug ? 'none' : 'pan-y', position: 'fixed' }}
       dpr={[1, dprCap]}
-      frameloop={paused ? 'never' : 'always'}
-      gl={{ antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }}
+      frameloop={paused || cartCovers ? 'never' : 'always'}
+      // sans post-production (mobile), l'antialiasing matériel est quasi gratuit sur les GPU mobiles
+      gl={{ antialias: isMobile, alpha: false, stencil: false, powerPreference: 'high-performance' }}
       camera={{ fov: 32, near: 0.1, far: 120, position: [0, 1, 5] }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.NeutralToneMapping;
@@ -127,7 +131,7 @@ export default function Scene() {
           // dernier recours : seulement si même le palier léger ne tient pas
           const s = useExperience.getState();
           s.setQuality('low');
-          s.setDprCap(Math.min(s.dprCap, 1.35));
+          s.setDprCap(Math.min(s.dprCap, s.isMobile ? 1.5 : 1.35));
         }}
       />
       <Suspense fallback={null}>

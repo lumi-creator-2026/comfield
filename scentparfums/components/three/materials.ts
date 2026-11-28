@@ -395,3 +395,104 @@ export function createMarble(opts: { scale?: number; seed?: number; tone?: strin
   m.customProgramCacheKey = () => `scent-marble-${octaves}`;
   return m;
 }
+
+/* ─────────────────────── Marbre précalculé (mobile) ─────────────────────── */
+
+let marbleCanvas: HTMLCanvasElement | null = null;
+
+/** Bruit de valeur périodique (raccord parfait quand la texture se répète). */
+function periodicNoise(x: number, y: number, period: number, seed: number) {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const fx = x - xi;
+  const fy = y - yi;
+  const h = (i: number, j: number) => {
+    const a = (((i % period) + period) % period) * 374761393 + (((j % period) + period) % period) * 668265263 + seed * 2147483647;
+    let t = (a ^ (a >>> 13)) * 1274126177;
+    t ^= t >>> 16;
+    return (t & 0xffff) / 0xffff;
+  };
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const a = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * sx;
+  const b = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * sx;
+  return a + (b - a) * sy;
+}
+function periodicFbm(u: number, v: number, base: number, octaves: number, seed: number) {
+  let f = 0;
+  let amp = 0.5;
+  let p = base;
+  for (let o = 0; o < octaves; o++) {
+    f += amp * periodicNoise(u * p, v * p, p, seed + o);
+    p *= 2;
+    amp *= 0.5;
+  }
+  return f;
+}
+
+/**
+ * Le même Calacatta veiné d'or, mais peint une fois dans une texture
+ * raccordable : quelques microsecondes par pixel au lieu de dizaines de bruits.
+ */
+function bakeMarble() {
+  if (marbleCanvas || typeof document === 'undefined') return marbleCanvas;
+  const N = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(N, N);
+  const TAU = Math.PI * 2;
+  for (let y = 0; y < N; y++) {
+    const v = y / N;
+    for (let x = 0; x < N; x++) {
+      const u = x / N;
+      const warp = periodicFbm(u, v, 4, 4, 1);
+      const v1 = Math.abs(Math.sin(TAU * (2 * u + v) + warp * 6));
+      const grey = 1 - Math.min(1, v1 / 0.08);
+      const soft = 1 - Math.min(1, v1 / 0.45);
+      const v2 = Math.abs(Math.sin(TAU * (u - 2 * v) + periodicFbm(u, v, 8, 3, 7) * 7));
+      const goldMask = periodicFbm(u, v, 2, 2, 11);
+      const gold = (1 - Math.min(1, v2 / 0.03)) * Math.max(0, Math.min(1, (goldMask - 0.45) * 4));
+      const cloud = periodicFbm(u, v, 8, 3, 3);
+      let r = 244 - cloud * 14;
+      let g = 239 - cloud * 16;
+      let b = 230 - cloud * 18;
+      const gk = grey * 0.5 + soft * 0.07;
+      r += (158 - r) * gk;
+      g += (153 - g) * gk;
+      b += (148 - b) * gk;
+      r += (219 - r) * gold;
+      g += (168 - g) * gold;
+      b += (77 - b) * gold;
+      const i = (y * N + x) * 4;
+      img.data[i] = r;
+      img.data[i + 1] = g;
+      img.data[i + 2] = b;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  marbleCanvas = c;
+  return c;
+}
+
+export function createMarbleLite(opts: { repeat?: [number, number]; tone?: string } = {}) {
+  const canvas = bakeMarble();
+  const map = canvas ? new THREE.CanvasTexture(canvas) : null;
+  if (map) {
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(...(opts.repeat ?? [1, 1]));
+    map.anisotropy = 8;
+  }
+  const m = new THREE.MeshStandardMaterial({
+    map,
+    color: opts.tone ?? '#ffffff',
+    roughness: 0.3,
+    metalness: 0,
+    envMapIntensity: 0.9,
+  });
+  m.userData.baseEnv = 0.9;
+  m.addEventListener('dispose', () => map?.dispose());
+  return m;
+}

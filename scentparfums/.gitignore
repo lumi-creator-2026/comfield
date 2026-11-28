@@ -9,3 +9,4 @@ out/
 prototype/
 .api-parked/
 .prototype-tmp/
+scripts/proto/photos.generated.ts
