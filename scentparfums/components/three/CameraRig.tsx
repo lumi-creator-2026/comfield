@@ -151,7 +151,9 @@ export function CameraRig() {
 
     /* ── plongée vers la fiche produit ── */
     const active = ui.activeSlug ? runtime.bottles.get(ui.activeSlug) : null;
-    state.current.product = THREE.MathUtils.damp(state.current.product, active ? 1 : 0, 2.4, dt);
+    // Captures automatisées (rendu logiciel très lent) : window.__SCENT_SNAP__ = true fige les transitions.
+    const snap = typeof window !== 'undefined' && (window as unknown as { __SCENT_SNAP__?: boolean }).__SCENT_SNAP__ === true;
+    state.current.product = snap ? (active ? 1 : 0) : THREE.MathUtils.damp(state.current.product, active ? 1 : 0, 2.4, dt);
     runtime.zoom = THREE.MathUtils.damp(runtime.zoom, runtime.zoomTarget, 6, dt);
     if (active) {
       const dims = bottleDims(productsBySlug[active.slug].typeFlacon);
@@ -210,7 +212,7 @@ export function CameraRig() {
       state.current.init = true;
     }
     const look = camera.userData.look as THREE.Vector3;
-    const lambda = ui.reducedMotion ? 10 : 3.2;
+    const lambda = snap ? 1e4 : ui.reducedMotion ? 10 : 3.2;
     camera.position.x = THREE.MathUtils.damp(camera.position.x, cur.pos.x, lambda, dt);
     camera.position.y = THREE.MathUtils.damp(camera.position.y, cur.pos.y, lambda, dt);
     camera.position.z = THREE.MathUtils.damp(camera.position.z, cur.pos.z, lambda, dt);

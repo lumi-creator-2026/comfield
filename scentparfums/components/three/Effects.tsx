@@ -1,7 +1,7 @@
 'use client';
 
 import { useFrame, useThree } from '@react-three/fiber';
-import { Bloom, DepthOfField, EffectComposer, SMAA, ToneMapping } from '@react-three/postprocessing';
+import { Bloom, DepthOfField, EffectComposer, N8AO, SMAA, ToneMapping } from '@react-three/postprocessing';
 import { ToneMappingMode, type DepthOfFieldEffect } from 'postprocessing';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -11,17 +11,17 @@ import type { Quality } from '@/lib/store';
 /**
  * Post-production cinéma : bloom léger sur les reflets dorés, profondeur de
  * champ subtile (le flacon au centre net, les autres légèrement flous), SMAA
- * et tone mapping ACES. Allégée automatiquement selon la qualité.
+ * occlusion ambiante (N8AO) et tone mapping Khronos PBR Neutral. Allégée automatiquement selon la qualité.
  */
 export function Effects({ quality }: { quality: Quality }) {
   const gl = useThree((s) => s.gl);
   const dof = useRef<DepthOfFieldEffect>(null);
 
   useEffect(() => {
-    // Le tone mapping est appliqué en fin de chaîne par l'effet ACES.
-    gl.toneMapping = quality === 'low' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    // Le tone mapping (Khronos Neutral) est appliqué en fin de chaîne.
+    gl.toneMapping = quality === 'low' ? THREE.NeutralToneMapping : THREE.NoToneMapping;
     return () => {
-      gl.toneMapping = THREE.ACESFilmicToneMapping;
+      gl.toneMapping = THREE.NeutralToneMapping;
     };
   }, [gl, quality]);
 
@@ -34,11 +34,13 @@ export function Effects({ quality }: { quality: Quality }) {
 
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
+      {quality === 'high' && <N8AO halfRes quality="performance" aoRadius={0.7} distanceFalloff={1.2} intensity={2.2} color="#3a2a18" />}
       <Bloom intensity={0.4} luminanceThreshold={0.9} luminanceSmoothing={0.15} mipmapBlur radius={0.7} />
       {quality === 'high' && (
         <DepthOfField ref={dof} target={[0, 0.7, 0]} worldFocusRange={2.2} focalLength={0.05} bokehScale={2.4} />
       )}
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      {/* Khronos PBR Neutral : couleurs « produit » fidèles (l'ambre reste ambre) */}
+      <ToneMapping mode={ToneMappingMode.NEUTRAL} />
       <SMAA />
     </EffectComposer>
   );

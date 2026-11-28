@@ -296,6 +296,41 @@ export function softShadow() {
   );
 }
 
+/** Flaque de lumière colorée projetée par le jus (caustique douce). */
+export function lightPool() {
+  return canvasTexture(
+    'light-pool',
+    256,
+    256,
+    (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,255,255,0.9)');
+      g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      // filaments de caustique
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 14; i++) {
+        ctx.strokeStyle = `rgba(255,255,255,${0.08 + Math.random() * 0.12})`;
+        ctx.lineWidth = 1 + Math.random() * 2.5;
+        ctx.beginPath();
+        const y = h * (0.3 + Math.random() * 0.4);
+        ctx.moveTo(w * 0.25, y);
+        ctx.bezierCurveTo(w * 0.4, y - 20 + Math.random() * 40, w * 0.6, y - 20 + Math.random() * 40, w * 0.75, y + Math.random() * 10);
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'destination-in';
+      const m = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      m.addColorStop(0, 'rgba(0,0,0,1)');
+      m.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = m;
+      ctx.fillRect(0, 0, w, h);
+    },
+    false,
+  );
+}
+
 /** Rai de lumière (dégradé vertical doux) pour les faux volumes lumineux. */
 export function lightShaft() {
   return canvasTexture('light-shaft', 64, 512, (ctx, w, h) => {

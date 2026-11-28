@@ -11,6 +11,7 @@ import { Bottle } from './Bottle';
 import { CameraRig } from './CameraRig';
 import { Colonnade, GoldenPalms, LightShafts, Orchids, Pedestals } from './Decor';
 import { Effects } from './Effects';
+import { GlassBuffer } from './Glass';
 
 const ORDER: Quality[] = ['low', 'medium', 'high'];
 
@@ -48,15 +49,17 @@ function World() {
       <GoldenPalms />
       <Orchids />
       <GoldDust reducedMotion={reducedMotion} count={isMobile ? 260 : 520} />
-      {products.map((p) => (
-        <Bottle
-          key={p.slug}
-          product={p}
-          quality={quality}
-          reducedMotion={reducedMotion}
-          caustics={p.slug === 'dafwa' && quality === 'high' && !isMobile}
-        />
-      ))}
+      <GlassBuffer scale={0.75}>
+        {products.map((p) => (
+          <Bottle
+            key={p.slug}
+            product={p}
+            quality={quality}
+            reducedMotion={reducedMotion}
+            caustics={p.slug === 'dafwa' && quality === 'high' && !isMobile}
+          />
+        ))}
+      </GlassBuffer>
       <Effects quality={quality} />
     </>
   );
@@ -88,8 +91,8 @@ export default function Scene() {
       gl={{ antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }}
       camera={{ fov: 32, near: 0.1, far: 120, position: [0, 1, 5] }}
       onCreated={({ gl }) => {
-        gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.02;
+        gl.toneMapping = THREE.NeutralToneMapping;
+        gl.toneMappingExposure = 1.05;
         gl.outputColorSpace = THREE.SRGBColorSpace;
       }}
       aria-hidden

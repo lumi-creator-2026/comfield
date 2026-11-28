@@ -83,6 +83,19 @@ côté client n’a pas besoin de changer.
   développement) : seule celle de Xerjoff Naxos est confirmée.
 - Textes de réassurance (délais, livraison offerte, moyens de paiement) et mentions légales.
 
+## Rendu réaliste
+
+- **Verre réfractant partagé** (qualité haute) : la scène est rendue une fois par image sans
+  les coques de verre, puis tous les flacons réfractent cette texture (`MeshTransmissionMaterial`) :
+  épaisseur, aberration chromatique, liquide visible à travers le verre.
+- **Jus transmissif** : couleur obtenue par la loi de Beer-Lambert, plus dense sur les bords et en
+  haut, lumineux au cœur, surface animée (vague, ménisque).
+- **Flaques de lumière colorée** projetées par chaque flacon sur le marbre, **velours** à
+  micro-relief de fibres (Sospiro), **occlusion ambiante** (N8AO) et tone mapping **Khronos PBR
+  Neutral**, conçu pour restituer fidèlement les couleurs des produits.
+- Qualité moyenne (mobile) : coque de reflets + jus transmissif ; qualité basse : matériaux légers.
+  Le niveau s'ajuste seul selon les images par seconde.
+
 ## Accessibilité & performance
 
 - `prefers-reduced-motion` : défilement natif, rotations automatiques coupées, transitions courtes.

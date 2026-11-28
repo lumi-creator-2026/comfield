@@ -11,7 +11,7 @@ import { useExperience, type Quality } from '@/lib/store';
 import { BottleModel } from './BottleModel';
 import { bottleDims } from './bottles/geometry';
 import type { LiquidUniforms } from './materials';
-import { softShadow } from './textures';
+import { lightPool, softShadow } from './textures';
 
 const TAU = Math.PI * 2;
 const MAX_TILT = THREE.MathUtils.degToRad(25);
@@ -39,6 +39,7 @@ export function Bottle({ product, quality, reducedMotion, caustics = false }: Pr
   const tiltG = useRef<THREE.Group>(null!);
   const spinG = useRef<THREE.Group>(null!);
   const shadow = useRef<THREE.Mesh>(null!);
+  const pool = useRef<THREE.Mesh>(null);
   const liquid = useRef<LiquidUniforms | null>(null);
   const materials = useRef<THREE.Material[] | null>(null);
   const extra = useRef({ spin: 0, lift: 0, tilt: 0, focus: 0, phase: Math.random() * TAU, time: 0 });
@@ -67,6 +68,24 @@ export function Bottle({ product, quality, reducedMotion, caustics = false }: Pr
     [],
   );
   useEffect(() => () => shadowMat.dispose(), [shadowMat]);
+
+  // La lumière qui traverse le jus dépose une flaque colorée sur le marbre (flacons de verre seulement).
+  const glassBottle = product.typeFlacon !== 'sospiro';
+  const poolMat = useMemo(() => {
+    const c = new THREE.Color(product.couleurJus);
+    const hsl = { h: 0, s: 0, l: 0 };
+    c.getHSL(hsl);
+    c.setHSL(hsl.h, Math.min(1, hsl.s * 1.1), Math.max(0.45, Math.min(0.62, hsl.l + 0.25)));
+    return new THREE.MeshBasicMaterial({
+      map: lightPool(),
+      color: c,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+  }, [product.couleurJus]);
+  useEffect(() => () => poolMat.dispose(), [poolMat]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 30);
@@ -132,6 +151,15 @@ export function Bottle({ product, quality, reducedMotion, caustics = false }: Pr
     floatG.current.rotation.z = reducedMotion ? 0 : Math.sin(x.time * 0.7 + x.phase) * 0.015;
     shadowMat.opacity = THREE.MathUtils.clamp(0.85 - (x.lift + bob) * 2.6, 0.25, 0.85);
     shadow.current.scale.setScalar(1 + (x.lift + bob) * 0.8);
+    if (pool.current) {
+      // la flaque reste du côté opposé à la lumière principale (repère monde)
+      const yawW = root.current.rotation.y;
+      const ox = 0.32;
+      const oz = -0.46;
+      pool.current.position.set(ox * Math.cos(-yawW) + oz * Math.sin(-yawW), 0.006, -ox * Math.sin(-yawW) + oz * Math.cos(-yawW));
+      pool.current.rotation.z = -yawW;
+      poolMat.opacity = (0.5 + p.slosh * 0.25 + p.hover * 0.15) * THREE.MathUtils.clamp(1 - (x.lift + bob) * 2, 0.4, 1);
+    }
 
     /* ── lumière : le flacon mis en avant capte davantage l'environnement ── */
     if (!materials.current) {
@@ -200,6 +228,11 @@ export function Bottle({ product, quality, reducedMotion, caustics = false }: Pr
       <mesh ref={shadow} rotation-x={-Math.PI / 2} position={[0, 0.004, 0]} material={shadowMat} renderOrder={1}>
         <planeGeometry args={[dims.w * 1.7, dims.d * 2.6]} />
       </mesh>
+      {glassBottle && (
+        <mesh ref={pool} rotation-x={-Math.PI / 2} material={poolMat} renderOrder={2}>
+          <planeGeometry args={[dims.w * 1.5, dims.w * 1.9]} />
+        </mesh>
+      )}
       <group ref={floatG}>
         <group ref={tiltG} position={[0, dims.h * 0.42, 0]}>
           <group ref={spinG} position={[0, -dims.h * 0.42, 0]}>

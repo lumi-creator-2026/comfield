@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import * as THREE from 'three';
 import { createGlass, createGold, createLacquer, createLiquid } from '../materials';
 import { radicalRoseLabel, rosendoLabel } from '../textures';
+import { GlassMesh, onSurface } from '../Glass';
 import { chamferedRect, liquidBox, prism } from './geometry';
 import type { BottleModelProps } from './types';
 import { useDisposable } from './useDisposable';
@@ -24,7 +25,7 @@ export function SquareBottle({ product, quality, onLiquid }: BottleModelProps) {
   const liqTop = rosendo ? 0.88 : 0.84;
 
   const r = useDisposable(() => {
-    const liquid = createLiquid(product.couleurJus, liqTop, [(W - 0.2) / 2, (D - 0.18) / 2]);
+    const liquid = createLiquid(product.couleurJus, liqTop, [(W - 0.2) / 2, (D - 0.18) / 2], false, quality, D - 0.18);
     return {
       body: prism(chamferedRect(W, D, C), H, B),
       liquidGeo: liquidBox(W - 0.2, D - 0.18, 0.13, liqTop),
@@ -50,16 +51,16 @@ export function SquareBottle({ product, quality, onLiquid }: BottleModelProps) {
 
   return (
     <group>
-      <mesh geometry={r.body} material={r.glass} />
+      <GlassMesh geometry={r.body} fallback={r.glass} refract={quality === 'high'} />
       <mesh geometry={r.liquidGeo} material={r.liquidMat} />
-      <mesh position={[0, 0.52, D / 2 + B + 0.003]} material={r.labelMat}>
+      <mesh ref={onSurface} position={[0, 0.52, D / 2 + B + 0.003]} material={r.labelMat}>
         <planeGeometry args={[labelW, labelH]} />
       </mesh>
-      <mesh position={[0, top + 0.018, 0]} material={r.gold}>
+      <mesh ref={onSurface} position={[0, top + 0.018, 0]} material={r.gold}>
         <cylinderGeometry args={[0.12, 0.13, 0.036, 40]} />
       </mesh>
       {rosendo ? (
-        <group position={[0, top + 0.036, 0]}>
+        <group ref={onSurface} position={[0, top + 0.036, 0]}>
           <mesh position={[0, 0.15, 0]} material={r.capMat}>
             <cylinderGeometry args={[0.165, 0.165, 0.3, 48]} />
           </mesh>
@@ -70,7 +71,7 @@ export function SquareBottle({ product, quality, onLiquid }: BottleModelProps) {
           ))}
         </group>
       ) : (
-        <mesh position={[0, top + 0.036 + 0.15, 0]} material={r.capMat}>
+        <mesh ref={onSurface} position={[0, top + 0.036 + 0.15, 0]} material={r.capMat}>
           <cylinderGeometry args={[0.2, 0.2, 0.3, 48]} />
         </mesh>
       )}

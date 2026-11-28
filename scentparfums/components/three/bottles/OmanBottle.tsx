@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import * as THREE from 'three';
 import { createGlass, createGold, createLacquer, createLiquid } from '../materials';
 import { omanEngraving, omanPrint, omanWindow } from '../textures';
+import { GlassMesh, onSurface } from '../Glass';
 import { chamferedRectPts, lathe, liquidBox, loft, type Profile } from './geometry';
 import type { BottleModelProps } from './types';
 import { useDisposable } from './useDisposable';
@@ -67,7 +68,7 @@ export function OmanBottle({ product, quality, onLiquid }: BottleModelProps) {
           [shoulderTop, neckS[0], neckS[1]],
         ];
     const inset = tall ? 0.05 : 0.09;
-    const liquid = createLiquid(product.couleurJus, liqTop, [W / 2 - inset, D / 2 - inset]);
+    const liquid = createLiquid(product.couleurJus, liqTop, [W / 2 - inset, D / 2 - inset], false, quality, D - 2 * inset);
     const glass = createGlass(product, quality);
     glass.flatShading = true;
     return {
@@ -96,7 +97,7 @@ export function OmanBottle({ product, quality, onLiquid }: BottleModelProps) {
         depthWrite: false,
         roughness: 0.8,
       }),
-      windowMat: new THREE.MeshBasicMaterial({ map: omanWindow(), transparent: true, depthWrite: false, opacity: 0.7 }),
+      windowMat: new THREE.MeshBasicMaterial({ map: omanWindow(), transparent: true, depthWrite: false, opacity: 0.45 }),
     };
   }, [product.slug, quality]);
 
@@ -109,10 +110,11 @@ export function OmanBottle({ product, quality, onLiquid }: BottleModelProps) {
 
   return (
     <group>
-      <mesh geometry={r.body} material={r.glass} />
+      <GlassMesh geometry={r.body} fallback={r.glass} refract={quality === 'high'} flatShading />
       <mesh geometry={r.liquidGeo} material={r.liquidMat} />
 
       {/* impressions sur le verre */}
+      <group ref={onSurface}>
       <mesh position={[0, tall ? 0.86 : 0.37, front]} material={r.nameMat}>
         <planeGeometry args={[tall ? 0.44 : 0.52, tall ? 0.11 : 0.13]} />
       </mesh>
@@ -125,18 +127,20 @@ export function OmanBottle({ product, quality, onLiquid }: BottleModelProps) {
         </mesh>
       )}
 
+      </group>
+
       {/* col */}
-      <mesh position={[0, neckY + 0.025, 0]} material={r.glass}>
+      <GlassMesh position={[0, neckY + 0.025, 0]} fallback={r.glass} refract={quality === 'high'}>
         <cylinderGeometry args={[0.085, 0.095, 0.05, 24]} />
-      </mesh>
+      </GlassMesh>
       {!tall && (
         // collerette dorée en losange, caractéristique des 100 ml
-        <mesh position={[0, neckY + 0.012, 0]} rotation={[0, Math.PI / 4, 0]} material={r.gold}>
+        <mesh ref={onSurface} position={[0, neckY + 0.012, 0]} rotation={[0, Math.PI / 4, 0]} material={r.gold}>
           <cylinderGeometry args={[0.24, 0.24, 0.016, 4]} />
         </mesh>
       )}
 
-      <group position={[0, neckY + (tall ? 0.03 : 0.024), 0]}>
+      <group ref={onSurface} position={[0, neckY + (tall ? 0.03 : 0.024), 0]}>
         <mesh geometry={r.cap} material={r.lacquer} />
       </group>
     </group>

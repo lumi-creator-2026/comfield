@@ -288,7 +288,7 @@ export const products: Product[] = [
     contenance: 100,
     prix: 180,
     couleurVerre: '#FBF6E6',
-    couleurJus: '#F1DE97',
+    couleurJus: '#E2C25A',
     photo: '/images/parfums/xerjoff-naxos.webp',
     photoCoffret: '/images/parfums/xerjoff-naxos-coffret.webp',
     typeFlacon: 'naxos',

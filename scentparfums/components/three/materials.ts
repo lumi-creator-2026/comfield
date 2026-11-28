@@ -4,15 +4,18 @@ import type { Quality } from '@/lib/store';
 
 /* ─────────────────────────────── Verre ─────────────────────────────── */
 
-export function createGlass(product: Product, quality: Quality, opts: { tint?: string } = {}) {
-  const teinte = product.verreTeinte;
-  const attenuation = new THREE.Color(teinte ? product.couleurVerre : product.couleurJus);
+/**
+ * Coque de verre « reflets » : noire et en mélange additif, elle n'ajoute que
+ * les reflets spéculaires et l'effet de Fresnel (bords lumineux), comme un vrai
+ * verre poli, tout en laissant voir le liquide transmissif derrière elle.
+ * Utilisée en qualité moyenne, et comme repli du verre réfractant (qualité haute).
+ */
+export function createGlass(product: Product, quality: Quality, _opts: { tint?: string } = {}) {
   if (quality === 'low') {
-    // Sans transmission : verre transparent classique, beaucoup plus léger.
     const m = new THREE.MeshPhysicalMaterial({
-      color: teinte ? product.couleurVerre : '#ffffff',
+      color: product.verreTeinte ? product.couleurVerre : '#ffffff',
       transparent: true,
-      opacity: teinte ? 0.92 : 0.28,
+      opacity: product.verreTeinte ? 0.92 : 0.22,
       roughness: 0.05,
       metalness: 0,
       clearcoat: 1,
@@ -26,22 +29,39 @@ export function createGlass(product: Product, quality: Quality, opts: { tint?: s
     return m;
   }
   const m = new THREE.MeshPhysicalMaterial({
-    color: opts.tint ?? (teinte ? new THREE.Color(product.couleurVerre).lerp(new THREE.Color('#ffffff'), 0.25) : '#ffffff'),
-    transmission: 1,
-    thickness: 1.5,
-    roughness: 0.05,
+    color: '#000000',
+    roughness: 0.03,
     metalness: 0,
     ior: 1.5,
-    clearcoat: 1,
-    clearcoatRoughness: 0.04,
-    attenuationColor: attenuation,
-    attenuationDistance: teinte ? 0.35 : 2.6,
     specularIntensity: 1,
-    envMapIntensity: 1.25,
+    clearcoat: 1,
+    clearcoatRoughness: 0.02,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    envMapIntensity: 2.2,
   });
-  m.userData.baseEnv = 1.25;
+  m.userData.baseEnv = 2.2;
   return m;
 }
+
+/** Réglages du verre réfractant (MeshTransmissionMaterial, qualité haute). */
+export const GLASS_MTM = {
+  thickness: 0.4,
+  roughness: 0.015,
+  ior: 1.5,
+  chromaticAberration: 0.05,
+  anisotropicBlur: 0.06,
+  distortion: 0,
+  clearcoat: 1,
+  clearcoatRoughness: 0.03,
+  samples: 6,
+  envMapIntensity: 1.35,
+  attenuationDistance: 6,
+  attenuationColor: '#fff8ee',
+  color: '#ffffff',
+  specularIntensity: 1,
+} as const;
 
 /* ─────────────────────────────── Or ─────────────────────────────── */
 
@@ -72,19 +92,61 @@ export function createLacquer(color = '#0b0a09', roughness = 0.12) {
 
 /* ─────────────────────────────── Velours ─────────────────────────────── */
 
+let fibre: THREE.Texture | null = null;
+/** Micro-relief de fibres (carte de normales générée une fois). */
+function velvetFibre() {
+  if (fibre || typeof document === 'undefined') return fibre;
+  const N = 256;
+  const h = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) h[i] = Math.random();
+  // léger flou pour des fibres douces
+  const b = new Float32Array(N * N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      let s2 = 0;
+      for (let k = -1; k <= 1; k++) s2 += h[((y + k + N) % N) * N + x] + h[y * N + ((x + k + N) % N)];
+      b[y * N + x] = s2 / 6;
+    }
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(N, N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const dx = b[y * N + ((x + 1) % N)] - b[y * N + ((x - 1 + N) % N)];
+      const dy = b[((y + 1) % N) * N + x] - b[((y - 1 + N) % N) * N + x];
+      const nx = -dx * 2;
+      const ny = -dy * 2;
+      const l = Math.hypot(nx, ny, 1);
+      const i = (y * N + x) * 4;
+      img.data[i] = ((nx / l) * 0.5 + 0.5) * 255;
+      img.data[i + 1] = ((ny / l) * 0.5 + 0.5) * 255;
+      img.data[i + 2] = ((1 / l) * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  ctx.putImageData(img, 0, 0);
+  fibre = new THREE.CanvasTexture(c);
+  fibre.wrapS = fibre.wrapT = THREE.RepeatWrapping;
+  fibre.repeat.set(10, 6);
+  fibre.anisotropy = 4;
+  return fibre;
+}
+
 export function createVelvet(color: string) {
   const base = new THREE.Color(color);
-  const sheen = base.clone().lerp(new THREE.Color('#ffffff'), 0.55);
+  const sheen = base.clone().lerp(new THREE.Color('#ffffff'), 0.5);
   const m = new THREE.MeshPhysicalMaterial({
-    color: base,
-    roughness: 0.82,
+    color: base.clone().multiplyScalar(0.86),
+    roughness: 0.92,
     metalness: 0,
     sheen: 1,
-    sheenRoughness: 0.6,
+    sheenRoughness: 0.55,
     sheenColor: sheen,
-    envMapIntensity: 0.9,
+    normalMap: velvetFibre(),
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    envMapIntensity: 0.8,
   });
-  m.userData.baseEnv = 0.9;
+  m.userData.baseEnv = 0.8;
   return m;
 }
 
@@ -97,14 +159,16 @@ export interface LiquidUniforms {
   uTop: { value: number };
   uHalf: { value: THREE.Vector2 };
   uRound: { value: number };
+  uGlow: { value: THREE.Color };
 }
 
 /**
  * Jus du parfum : mesh intérieur séparé, surface animée par un shader de vague
  * (amplitude pilotée par la vitesse de rotation) et léger ménisque sur les bords.
  */
-export function createLiquid(color: string, top: number, half: [number, number], round = false) {
+export function createLiquid(color: string, top: number, half: [number, number], round = false, quality: Quality = 'high', depth = 0.35) {
   const uniforms: LiquidUniforms = {
+    uGlow: { value: new THREE.Color(color).lerp(new THREE.Color('#ffd9a0'), 0.35) },
     uTime: { value: 0 },
     uSlosh: { value: 0 },
     uTilt: { value: new THREE.Vector2() },
@@ -113,15 +177,31 @@ export function createLiquid(color: string, top: number, half: [number, number],
     uRound: { value: round ? 1 : 0 },
   };
   const c = new THREE.Color(color);
-  const m = new THREE.MeshPhysicalMaterial({
-    color: c,
-    roughness: 0.08,
-    metalness: 0,
-    clearcoat: 1,
-    clearcoatRoughness: 0.05,
-    emissive: c.clone().multiplyScalar(0.12),
-    envMapIntensity: 1,
-  });
+  // Qualité moyenne/haute : vrai liquide transmissif. La couleur traversée suit
+  // la loi de Beer-Lambert : épaisseur = distance d'atténuation → teinte exacte du jus.
+  const m =
+    quality === 'low'
+      ? new THREE.MeshPhysicalMaterial({
+          color: c,
+          roughness: 0.08,
+          metalness: 0,
+          clearcoat: 1,
+          clearcoatRoughness: 0.05,
+          emissive: c.clone().multiplyScalar(0.18),
+          envMapIntensity: 1,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          color: '#ffffff',
+          transmission: 1,
+          thickness: depth,
+          attenuationColor: c,
+          attenuationDistance: depth,
+          roughness: 0,
+          metalness: 0,
+          ior: 1.36,
+          specularIntensity: 1,
+          envMapIntensity: 1,
+        });
   m.userData.baseEnv = 1;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -156,7 +236,37 @@ export function createLiquid(color: string, top: number, half: [number, number],
       .replace(
         '#include <begin_vertex>',
         /* glsl */ `#include <begin_vertex>
+        vLiquidPos = position;
         if (position.y > uTop - 0.0005) transformed.y += liquidHeight(position.xz);`,
+      )
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLiquidPos;');
+    // Ombrage « photographique » du jus : plus dense sur les bords et en haut,
+    // lumineux au cœur et vers la base, là où la lumière traverse le verre épais.
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `#include <common>
+        varying vec3 vLiquidPos;
+        uniform float uTop;
+        uniform vec2 uHalf;
+        uniform float uRound;
+        uniform vec3 uGlow;`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        /* glsl */ `
+        {
+          float side = uRound > 0.5
+            ? length(vLiquidPos.xz) / max(uHalf.x, 0.001)
+            : max(abs(vLiquidPos.x) / max(uHalf.x, 0.001), abs(vLiquidPos.z) / max(uHalf.y, 0.001) * 0.6);
+          float h = clamp(vLiquidPos.y / max(uTop, 0.001), 0.0, 1.0);
+          float edge = 1.0 - 0.42 * pow(clamp(side, 0.0, 1.0), 2.4);
+          float vertical = mix(1.18, 0.78, smoothstep(0.05, 1.0, h));
+          outgoingLight *= edge * vertical;
+          float core = (1.0 - smoothstep(0.0, 0.85, side)) * (1.0 - smoothstep(0.0, 0.55, h));
+          outgoingLight += uGlow * core * 0.22;
+        }
+        #include <opaque_fragment>`,
       );
   };
   m.customProgramCacheKey = () => 'scent-liquid';
