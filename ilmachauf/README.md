@@ -19,7 +19,9 @@ npm run renders   # régénère les visuels 3D de remplacement (Playwright requi
 | Envoi du formulaire (sinon repli `mailto:`) | `formEndpoint` (Formspree, Basin, API…) |
 | Widget d'avis officiel | `reviewsWidget` — sans lui : note réelle 4,9/176 + lien Google, aucun faux avis |
 | Nombre de chaudières installées | `stats.boilersInstalled` (masqué tant que `null`) |
-| Vraies photos | `photos-src/` puis `npm run grade` |
+| Photos encore manquantes (rendu 3D affiché) | `analyse-combustion` (technicien + analyseur), `coulisses-showroom` |
+| Photo « deux techniciens dans l'entrepôt » | le bloc stock affiche pour l'instant la réserve sans personne (`entrepot-techniciens`) |
+| Originaux haute définition | les photos actuelles viennent de captures d'écran (≈ 1 180 px de large) : déposer les fichiers d'origine dans `photos-src/` et relancer `npm run grade` |
 | Modèle 3D scanné de chaudière (optionnel) | `boilerGlb` : GLB compressé Draco, décodeur auto-hébergé dans `public/draco/` |
 | Domaine | `SITE_URL` dans `scripts/html.mjs`, `public/sitemap.xml`, `public/robots.txt`, image `public/og.jpg` |
 

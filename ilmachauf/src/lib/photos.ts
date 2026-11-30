@@ -16,6 +16,8 @@ export type PhotoSlot =
   | 'coulisses-showroom'
   | 'coulisses-pompe-toit'
   | 'coulisses-camionnette'
+  | 'realisation-ballon'
+  | 'realisation-brique'
 
 export type ResolvedPhoto = { src: string; srcSet: string; isRender: boolean }
 

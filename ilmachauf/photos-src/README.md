@@ -8,11 +8,12 @@ Déposez ici les vraies photos, nommées exactement ainsi (jpg/png/webp/heic) :
 | `apres` | Avant/Après : chaudière murale moderne, **même cadrage** |
 | `analyse-combustion` | Précision : technicien + analyseur sur chaudière neuve |
 | `equipe` | Équipe : les 6 techniciens devant les camionnettes |
-| `entrepot-techniciens` | Les deux techniciens dans l'entrepôt |
-| `coulisses-entrepot` | Coulisses 01 |
+| `entrepot-techniciens` | Bloc « Du stock sur place » (idéalement les deux techniciens dans l'entrepôt) |
 | `coulisses-showroom` | Coulisses 02 |
 | `coulisses-pompe-toit` | Coulisses 03 : pompe à chaleur sur un toit bruxellois |
-| `coulisses-camionnette` | Coulisses 04 : camionnette livrée |
+| `coulisses-camionnette` | Coulisses : livraison Vaillant + camionnette |
+| `realisation-ballon` | Coulisses : chaudière + ballon en cave |
+| `realisation-brique` | Coulisses : chaudière murale, cave en briques |
 
 Puis `npm run grade` : étalonnage commun + WebP 800/1600 dans `src/assets/photos/`.
 Une photo présente remplace automatiquement le rendu 3D correspondant.

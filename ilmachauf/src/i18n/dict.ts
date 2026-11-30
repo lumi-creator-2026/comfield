@@ -70,7 +70,7 @@ const fr = {
   backstage: {
     eyebrow: '06 — Coulisses',
     title: 'Les coulisses.',
-    items: ['L’entrepôt', 'Le showroom', 'Pompe à chaleur sur un toit bruxellois', 'Camionnette livrée'],
+    items: ['Chaudière et ballon Vaillant, en cave', 'Livraison de chaudières Vaillant à l’entrepôt', 'Pompe à chaleur sur un toit bruxellois', 'Le showroom', 'Chaudière murale Vaillant, cave en briques'],
   },
   stats: {
     eyebrow: '07 — En chiffres',
@@ -187,7 +187,7 @@ const nl: typeof fr = {
   backstage: {
     eyebrow: '06 — Achter de schermen',
     title: 'Achter de schermen.',
-    items: ['Het magazijn', 'De showroom', 'Warmtepomp op een Brussels dak', 'Nieuwe bestelwagen'],
+    items: ['Vaillant-ketel en boiler in de kelder', 'Levering van Vaillant-ketels aan het magazijn', 'Warmtepomp op een Brussels dak', 'De showroom', 'Vaillant-wandketel in een bakstenen kelder'],
   },
   stats: {
     eyebrow: '07 — In cijfers',

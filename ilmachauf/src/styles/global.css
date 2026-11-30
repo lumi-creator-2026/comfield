@@ -1362,14 +1362,14 @@ main {
   }
 }
 .stock__media {
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 4 / 3;
   border-radius: var(--radius);
   overflow: hidden;
   position: relative;
 }
 @media (min-width: 960px) {
   .stock__media {
-    aspect-ratio: 5 / 6;
+    aspect-ratio: 16 / 10;
   }
 }
 .stock__parallax {
@@ -1409,7 +1409,7 @@ main {
   border-radius: var(--radius);
   overflow: hidden;
 }
-.slide:nth-child(odd) {
+.slide--portrait {
   aspect-ratio: 3 / 4;
   width: clamp(240px, 30vw, 500px);
 }
@@ -1451,7 +1451,7 @@ main {
     scroll-snap-align: center;
   }
   .slide,
-  .slide:nth-child(odd) {
+  .slide--portrait {
     width: 78vw;
     aspect-ratio: 3 / 4;
   }
@@ -1887,4 +1887,58 @@ main {
   .hero__ctas .btn__label {
     gap: 6px;
   }
+}
+
+/* ---------- Vraies photos : cadrages ---------- */
+
+/* Les photos avant/après sont verticales : sur grand écran, un panneau plein hauteur
+   centré, sur un fond qui reprend la bascule froid → chaud. */
+@media (min-width: 700px) {
+  .ba {
+    background: radial-gradient(60% 70% at 25% 60%, rgba(143, 184, 222, 0.1), transparent 70%),
+      radial-gradient(60% 70% at 75% 60%, rgba(255, 138, 61, 0.12), transparent 70%);
+  }
+  .ba__frame {
+    width: min(100% - 2 * var(--gutter), calc(min(100svh, 1000px) * 0.66));
+    height: min(100svh, 1000px);
+    margin: 0 auto;
+    border-radius: var(--radius);
+  }
+  .ba__label {
+    font-size: clamp(24px, 2.4vw, 36px);
+  }
+  .ba__label--before {
+    left: 24px;
+  }
+  .ba__label--after {
+    right: 24px;
+  }
+}
+.ba__frame .photo__img {
+  object-position: 50% 45%;
+}
+.team__img .photo__img {
+  object-position: 50% 42%;
+}
+.ba__before .photo__img {
+  object-position: 62% 58%;
+}
+.ba__label em {
+  display: none;
+}
+.ba__caption {
+  margin: 20px auto 0;
+  padding: 0 var(--gutter);
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ba__caption b {
+  font-weight: 500;
+  color: var(--glacier);
+}
+.ba__caption b + span + b {
+  color: var(--amber);
 }

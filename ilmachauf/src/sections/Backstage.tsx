@@ -7,7 +7,14 @@ import { createQuad } from '../components/glQuad'
 import { isTouch, prefersReducedMotion } from '../lib/device'
 import type { PhotoSlot } from '../lib/photos'
 
-const SLOTS: PhotoSlot[] = ['coulisses-entrepot', 'coulisses-showroom', 'coulisses-pompe-toit', 'coulisses-camionnette']
+/** Ordre et format de chaque vignette (portrait / paysage selon la photo). */
+const SLOTS: { slot: PhotoSlot; portrait: boolean }[] = [
+  { slot: 'realisation-ballon', portrait: true },
+  { slot: 'coulisses-camionnette', portrait: false },
+  { slot: 'coulisses-pompe-toit', portrait: true },
+  { slot: 'coulisses-showroom', portrait: false },
+  { slot: 'realisation-brique', portrait: true },
+]
 
 const DISTORT = /* glsl */ `
 uniform sampler2D uTex; uniform vec2 uMouse, uRes, uImg; uniform float uAmt, uTime;
@@ -98,11 +105,11 @@ function useDistortion(card: React.RefObject<HTMLDivElement>) {
   }, [card])
 }
 
-function Slide({ slot, title, i }: { slot: PhotoSlot; title: string; i: number }) {
+function Slide({ slot, title, i, portrait }: { slot: PhotoSlot; title: string; i: number; portrait: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useDistortion(ref)
   return (
-    <div className="slide" ref={ref} data-cursor>
+    <div className={`slide ${portrait ? 'slide--portrait' : ''}`} ref={ref} data-cursor>
       <Photo slot={slot} alt={title} sizes="(min-width: 960px) 46vw, 82vw" />
       <div className="slide__cap">
         <span className="slide__n">{String(i + 1).padStart(2, '0')}</span>
@@ -143,7 +150,7 @@ export function Backstage() {
           </span>
         </div>
         {SLOTS.map((s, i) => (
-          <Slide key={s} slot={s} title={t.backstage.items[i]} i={i} />
+          <Slide key={s.slot} slot={s.slot} portrait={s.portrait} title={t.backstage.items[i]} i={i} />
         ))}
       </div>
     </section>

@@ -107,6 +107,9 @@ export function BeforeAfter() {
           {t.beforeAfter.hint}
         </span>
       </div>
+      <p className="ba__caption">
+        <b>{t.beforeAfter.before}</b> — {t.beforeAfter.beforeCap} <span aria-hidden>·</span> <b>{t.beforeAfter.after}</b> — {t.beforeAfter.afterCap}
+      </p>
     </section>
   )
 }

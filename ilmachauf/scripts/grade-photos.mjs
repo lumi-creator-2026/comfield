@@ -8,7 +8,8 @@ const SRC = 'photos-src'
 const OUT = 'src/assets/photos'
 const SLOTS = new Set([
   'avant', 'apres', 'analyse-combustion', 'equipe', 'entrepot-techniciens',
-  'coulisses-entrepot', 'coulisses-showroom', 'coulisses-pompe-toit', 'coulisses-camionnette',
+  'coulisses-showroom', 'coulisses-pompe-toit', 'coulisses-camionnette',
+  'realisation-ballon', 'realisation-brique',
 ])
 mkdirSync(OUT, { recursive: true })
 
@@ -37,7 +38,7 @@ for (const f of readdirSync(SRC)) {
     continue
   }
   for (const w of [1600, 800]) {
-    const base = sharp(`${SRC}/${f}`).rotate().resize({ width: w, withoutEnlargement: false })
+    const base = sharp(`${SRC}/${f}`).rotate().resize({ width: w, withoutEnlargement: true })
     const { info } = await base.clone().raw().toBuffer({ resolveWithObject: true })
     const graded = await base
       // Tonalité : noirs plus denses + légère compression des hautes lumières

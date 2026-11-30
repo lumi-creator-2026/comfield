@@ -6,19 +6,10 @@ const { chromium } = createRequire(import.meta.url)('playwright') // npm i -D pl
 import sharp from 'sharp'
 import { mkdirSync } from 'node:fs'
 
-const SHOTS = [
-  'hero-boiler',
-  'anatomy',
-  'avant',
-  'apres',
-  'analyse-combustion',
-  'equipe',
-  'entrepot-techniciens',
-  'coulisses-entrepot',
-  'coulisses-showroom',
-  'coulisses-pompe-toit',
-  'coulisses-camionnette',
-]
+// Plans encore utilisés (les autres emplacements ont une vraie photo). Les autres
+// plans restent disponibles : node scripts/renders.mjs avant apres equipe …
+const SHOTS = ['hero-boiler', 'anatomy', 'analyse-combustion', 'coulisses-showroom']
+const ALL = [...SHOTS, 'avant', 'apres', 'equipe', 'entrepot-techniciens', 'coulisses-entrepot', 'coulisses-pompe-toit', 'coulisses-camionnette']
 const only = process.argv.slice(2)
 const OUT = 'src/assets/renders'
 mkdirSync(OUT, { recursive: true })
@@ -29,7 +20,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 })
 page.on('pageerror', (e) => console.error('pageerror', e.message))
 
-for (const shot of SHOTS.filter((s) => !only.length || only.includes(s))) {
+for (const shot of only.length ? ALL.filter((s) => only.includes(s)) : SHOTS) {
   await page.goto(`http://localhost:5199/?render=${shot}`)
   await page.waitForFunction(() => window.__renderReady === true, null, { timeout: 120000 })
   await page.waitForTimeout(400)
