@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Logo } from './Logo'
-import { useI18n } from '../i18n'
+import { useI18n, langHref } from '../i18n'
 import { CallButton } from './Buttons'
 import { scrollToId } from '../lib/smooth'
 
@@ -21,7 +21,7 @@ export function Nav() {
   ]
   return (
     <header className={`nav ${scrolled ? 'nav--scrolled' : ''}`}>
-      <a href={lang === 'nl' ? '/nl/' : '/'} className="nav__logo" aria-label="ILMACHAUF — accueil">
+      <a href={langHref(lang)} className="nav__logo" aria-label="ILMACHAUF — accueil">
         <Logo />
       </a>
       <nav aria-label="Navigation principale" className="nav__links">
@@ -39,7 +39,7 @@ export function Nav() {
         ))}
       </nav>
       <div className="nav__right">
-        <a className="nav__lang" href={lang === 'fr' ? '/nl/' : '/'} hrefLang={lang === 'fr' ? 'nl' : 'fr'} lang={lang === 'fr' ? 'nl' : 'fr'}>
+        <a className="nav__lang" href={langHref(lang === 'fr' ? 'nl' : 'fr')} hrefLang={lang === 'fr' ? 'nl' : 'fr'} lang={lang === 'fr' ? 'nl' : 'fr'}>
           {t.langSwitch}
           <span className="sr-only"> — {t.langSwitchLabel}</span>
         </a>

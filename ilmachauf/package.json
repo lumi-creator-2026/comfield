@@ -8,7 +8,8 @@
     "build": "node scripts/html.mjs && tsc -p . && vite build",
     "preview": "vite preview",
     "grade": "node scripts/grade-photos.mjs",
-    "renders": "node scripts/renders.mjs"
+    "renders": "node scripts/renders.mjs",
+    "prototype": "node scripts/html.mjs && vite build -c vite.single.config.ts"
   },
   "dependencies": {
     "@react-three/drei": "^9.117.3",
@@ -26,6 +27,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "sharp": "^0.33.5",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "vite-plugin-singlefile": "^2.0.3"
   }
 }

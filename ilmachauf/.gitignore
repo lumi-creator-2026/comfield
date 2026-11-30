@@ -2,3 +2,4 @@ node_modules/
 dist/
 photos-src/*
 !photos-src/README.md
+dist-single/
