@@ -48,6 +48,6 @@ scripts/html.mjs        génère index.html + nl/index.html (meta, hreflang, JSO
   (pas de GPU, rendu logiciel, Save-Data, ≤ 2 Go de RAM ou ≤ 2 cœurs → images pré-rendues).
 - Le rendu WebGL s'arrête dès que la scène sort de l'écran ; les shaders 2D ne tournent qu'à l'écran.
 - `prefers-reduced-motion` : pas d'intro, pas de défilement fluide, animations coupées, scène figée.
-- Lighthouse (build local) : mobile — Performance 96 · Accessibilité 100 · Bonnes pratiques 96→100 · SEO 100 ;
-  desktop — 100 / 100 / 96→100 / 100.
+- Lighthouse (build local) : mobile — Performance 96 · Accessibilité 100 · Bonnes pratiques 96 · SEO 100 ;
+  desktop — 100 / 100 / 96 / 100. Le seul point relevé en « bonnes pratiques » (ratio d’une image de repli) a été corrigé depuis, sans nouvelle mesure.
 - Clavier : lien d'évitement, focus visibles, curseur Avant/Après en `role="slider"` (flèches, Début/Fin).
