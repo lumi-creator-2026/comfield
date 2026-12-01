@@ -1,160 +1,101 @@
 /**
- * LE PAYSAGE — sculpté une seule fois au chargement, puis presque gratuit à afficher.
+ * LE PAYSAGE — sculpté une seule fois (dans un Web Worker), puis presque
+ * gratuit à afficher.
  *
- * Une montagne principale à sommet en plateau (où trône le logo), des chaînes
- * lointaines qui s'estompent en plans successifs, des contours organiques
- * (déformation par bruit), des terrasses douces, un ombrage lisse et une
- * occlusion qui assombrit les creux. Le shader ajoute les courbes de niveau
- * (anti-crénelées, effacées avec la distance), la brume de vallée et la
- * couleur du palier en cours.
+ * La lumière est traitée comme un peintre la traiterait :
+ *  - un soleil bas, dont les ombres portées (douces, précalculées pour deux
+ *    hauteurs puis fondues) traversent les vallées et raccourcissent à mesure
+ *    qu'on monte ;
+ *  - des ombres colorées (plus rouges, jamais grises) et une lumière de ciel
+ *    plus forte sur les replats ;
+ *  - un liseré de lumière sur les crêtes à contre-jour ;
+ *  - des courbes de niveau éclairées (méthode Tanaka) : claires face au
+ *    soleil, sombres à l'ombre — la carte prend du volume comme une gravure ;
+ *  - une brume de vallée qui dérive lentement, et une perspective
+ *    atmosphérique qui fond les plans lointains exactement dans le ciel.
  */
 import {
   BufferAttribute,
+  BufferGeometry,
   Color,
+  Float32BufferAttribute,
   Mesh,
   PlaneGeometry,
   Points,
-  BufferGeometry,
-  Float32BufferAttribute,
-  PointsMaterial,
   ShaderMaterial,
-  AdditiveBlending,
   Vector2,
+  Vector3,
 } from 'three';
+import LandWorker from './landscape.worker.js?worker&inline';
+import { buildLandscape } from './landscape-gen.js';
+import { GLSL_SKY, sunDir, SUN_AZ, LOW_EL, HIGH_EL } from './sky.js';
 
-/* ── bruit déterministe (identique d'un chargement à l'autre) ── */
+const SIZE = 340;
+
+/** Sans worker (politique de sécurité stricte) : calcul par tranches de 8 ms. */
+async function runSliced(opts) {
+  const it = buildLandscape(opts);
+  for (;;) {
+    const t0 = performance.now();
+    let s;
+    do s = it.next();
+    while (!s.done && performance.now() - t0 < 8);
+    if (s.done) return s.value;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+}
+
+function compute(opts) {
+  return new Promise((resolve) => {
+    let done = false;
+    let w = null;
+    const fallback = () => {
+      if (done) return;
+      done = true;
+      w?.terminate();
+      runSliced(opts).then(resolve);
+    };
+    // le prototype hébergé interdit les workers : on calcule directement par tranches
+    if (import.meta.env.VITE_NO_WORKER) {
+      fallback();
+      return;
+    }
+    try {
+      w = new LandWorker();
+      w.onmessage = (e) => {
+        if (done) return;
+        done = true;
+        w.terminate();
+        resolve(e.data);
+      };
+      w.onerror = fallback;
+      w.postMessage(opts);
+      setTimeout(fallback, 9000);
+    } catch {
+      fallback();
+    }
+  });
+}
+
 const hash = (x, y) => {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
-const smooth = (t) => t * t * (3 - 2 * t);
-function noise(x, y) {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = smooth(x - ix);
-  const fy = smooth(y - iy);
-  const a = hash(ix, iy);
-  const b = hash(ix + 1, iy);
-  const c = hash(ix, iy + 1);
-  const d = hash(ix + 1, iy + 1);
-  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-}
-function fbm(x, y, oct) {
-  let v = 0;
-  let a = 0.5;
-  for (let i = 0; i < oct; i++) {
-    v += a * noise(x, y);
-    x = x * 2.03 + 17.1;
-    y = y * 2.03 - 9.3;
-    a *= 0.5;
-  }
-  return v;
-}
-const sstep = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-// profil en dôme arrondi : sommet doux, pied qui s'évase (aucune pointe)
-const dome = (t) => (t >= 1 ? 0 : Math.pow(1 - sstep(0, 1, t), 1.3));
-// union douce (pas d'arête vive où deux reliefs se rejoignent)
-const smax = (a, b, k) => {
-  const h = Math.max(k - Math.abs(a - b), 0) / k;
-  return Math.max(a, b) + h * h * k * 0.25;
-};
 
-// chaînes lointaines : [x, z, rayon, hauteur]
-const RANGES = [
-  [-100, -64, 50, 20],
-  [72, -116, 54, 22],
-  [-134, 18, 42, 16],
-  [126, -26, 46, 18],
-  [-30, -150, 50, 17],
-  [62, 74, 26, 7],
-  [-58, 64, 24, 6],
-];
-// arêtes : bruit « crêté » (les pentes se creusent en contreforts et ravines)
-const ridged = (x, y) => {
-  let v = 0;
-  let a = 0.55;
-  for (let i = 0; i < 2; i++) {
-    const n = 1 - Math.abs(noise(x, y) * 2 - 1);
-    v += a * n * n;
-    x = x * 2.1 + 5.2;
-    y = y * 2.1 - 3.7;
-    a *= 0.5;
-  }
-  return v;
-};
-
-export function makeLandscape({ peak, isMobile }) {
+export async function makeLandscape({ peak, isMobile }) {
   const STEP = peak / 6;
-  const SIZE = 340;
   const N = isMobile ? 220 : 420;
-
-  const heightAt = (x, z) => {
-    const r0 = Math.hypot(x, z);
-    // contours organiques : le domaine est déformé, sauf au sommet
-    const k = sstep(6, 24, r0);
-    const wx = (fbm(x * 0.03, z * 0.03, 3) - 0.5) * 34 * k;
-    const wz = (fbm(x * 0.03 + 11.3, z * 0.03 - 7.1, 3) - 0.5) * 34 * k;
-    const px = x + wx;
-    const pz = z + wz;
-    // montagne principale, un peu plus étirée vers l'arrière (silhouette asymétrique)
-    let h = peak * dome(Math.hypot(px * 0.92, pz * 1.08 + 6) / 48);
-    // contreforts et ravines sur les pentes (pas au sommet, pas dans la plaine)
-    h += (ridged(px * 0.03, pz * 0.03) - 0.32) * 6.5 * sstep(9, 20, r0) * (1 - sstep(38, 62, r0));
-    for (const [cx, cz, rad, amp] of RANGES) {
-      h = smax(h, amp * dome(Math.hypot(px - cx, pz - cz) / rad), 4);
-    }
-    // ondulations de la plaine
-    h += (fbm(x * 0.05, z * 0.05, 3) - 0.45) * 2.2 * sstep(10, 30, r0);
-    // plateau du sommet, où trône le logo
-    h += (peak - h) * sstep(7.5, 4.4, r0);
-    // le terrain retombe doucement avant le bord (aucun mur visible)
-    h *= 1 - sstep(SIZE * 0.36, SIZE * 0.48, Math.max(Math.abs(x), Math.abs(z)));
-    return Math.max(h, 0);
-  };
-  // terrasses douces : on lit les couches sans dents de scie
-  const terrace = (h) => {
-    const s = h / STEP;
-    const kk = Math.floor(s);
-    const q = (kk + sstep(0.18, 0.82, s - kk)) * STEP;
-    return h + (q - h) * 0.72;
-  };
+  const data = await compute({ N, size: SIZE, peak, suns: [sunDir(SUN_AZ, LOW_EL), sunDir(SUN_AZ, HIGH_EL)] });
 
   /* ── géométrie ── */
   const geo = new PlaneGeometry(SIZE, SIZE, N, N);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
-  const count = pos.count;
-  const raw = new Float32Array(count);
-  for (let i = 0; i < count; i++) {
-    const h = heightAt(pos.getX(i), pos.getZ(i));
-    raw[i] = h;
-    pos.setY(i, terrace(h));
-  }
-  // occlusion : les creux (plus bas que leurs voisins) s'assombrissent
-  const occ = new Float32Array(count);
-  const row = N + 1;
-  const R = 3;
-  for (let j = 0; j <= N; j++) {
-    for (let i = 0; i <= N; i++) {
-      const id = j * row + i;
-      let sum = 0;
-      let n = 0;
-      for (let dj = -R; dj <= R; dj += R) {
-        for (let di = -R; di <= R; di += R) {
-          const ii = Math.min(N, Math.max(0, i + di));
-          const jj = Math.min(N, Math.max(0, j + dj));
-          sum += pos.getY(jj * row + ii);
-          n++;
-        }
-      }
-      occ[id] = Math.min(1, Math.max(0, 0.78 + (pos.getY(id) - sum / n) * 0.35));
-    }
-  }
-  geo.setAttribute('aHeight', new BufferAttribute(raw, 1));
-  geo.setAttribute('aOcc', new BufferAttribute(occ, 1));
+  for (let i = 0; i < pos.count; i++) pos.setY(i, data.y[i]);
+  geo.setAttribute('aHeight', new BufferAttribute(data.raw, 1));
+  geo.setAttribute('aOcc', new BufferAttribute(data.occ, 1));
+  geo.setAttribute('aShLo', new BufferAttribute(data.shadowLo, 1));
+  geo.setAttribute('aShHi', new BufferAttribute(data.shadowHi, 1));
   geo.computeVertexNormals();
 
   const material = new ShaderMaterial({
@@ -162,20 +103,42 @@ export function makeLandscape({ peak, isMobile }) {
     uniforms: {
       uBase: { value: new Color('#0a0a0c') },
       uLine: { value: new Color('#ff5a1f') },
+      uHorizon: { value: new Color('#3b1408') },
+      uSunCol: { value: new Color('#ff6d30') },
+      uSunDir: { value: new Vector3(...sunDir(SUN_AZ, LOW_EL)) },
+      uSkySun: { value: new Vector3(...sunDir(SUN_AZ, 0)) },
+      uGlow: { value: 1 },
+      uSunInt: { value: 1.2 },
+      uAmb: { value: 0.62 },
+      uExpo: { value: 1 },
+      uShMix: { value: 0 },
+      uTime: { value: 0 },
       uMouse: { value: new Vector2(999, 999) },
       uBump: { value: 0 },
       uDpr: { value: 1 },
-      uFog: { value: 210 },
+      uFog: { value: 215 },
     },
     vertexShader: /* glsl */ `
       attribute float aHeight;
       attribute float aOcc;
+      attribute float aShLo;
+      attribute float aShHi;
       uniform vec2 uMouse;
       uniform float uBump;
+      uniform float uShMix;
+      uniform float uTime;
       varying vec3 vW;
       varying vec3 vN;
-      varying float vH;
       varying float vOcc;
+      varying float vSh;
+      varying float vPig;
+      varying float vDrift;
+      float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), u.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
       void main() {
         vec4 w = modelMatrix * vec4(position, 1.0);
         // le relief se soulève sous la souris (jamais sur le sommet)
@@ -185,20 +148,36 @@ export function makeLandscape({ peak, isMobile }) {
         w.y += lift;
         vec2 grad = -2.0 * d / 70.0 * lift;
         vN = normalize(normal - vec3(grad.x, 0.0, grad.y));
-        vH = aHeight + lift;
         vOcc = aOcc;
+        vSh = mix(aShLo, aShHi, uShMix);
+        // variations lentes (pigment, nappes de brume) : calculées par sommet, pas par pixel
+        vPig = vn(w.xz * 0.045) * 0.6 + vn(w.xz * 0.14 + 7.3) * 0.4;
+        vDrift = vn(w.xz * 0.032 + uTime * vec2(0.045, 0.018)) * 0.65 + vn(w.xz * 0.085 - uTime * vec2(0.025, 0.05)) * 0.35;
         vW = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uBase;
       uniform vec3 uLine;
+      uniform vec3 uHorizon;
+      uniform vec3 uSunCol;
+      uniform vec3 uSunDir;
+      uniform vec3 uSkySun;
+      uniform float uGlow;
+      uniform float uSunInt;
+      uniform float uAmb;
+      uniform float uExpo;
+      uniform float uTime;
       uniform float uFog;
       uniform float uDpr;
       varying vec3 vW;
       varying vec3 vN;
-      varying float vH;
       varying float vOcc;
+      varying float vSh;
+      varying float vPig;
+      varying float vDrift;
+      ${GLSL_SKY}
+      float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float iso(float f, float px) {
         float w = max(fwidth(f), 1e-4);
         float g = abs(fract(f - 0.5) - 0.5) / (w * px * uDpr);
@@ -207,80 +186,124 @@ export function makeLandscape({ peak, isMobile }) {
       }
       void main() {
         vec3 n = normalize(vN);
-        vec3 L = normalize(vec3(-0.5, 0.78, 0.38));
-        float diff = clamp((dot(n, L) + 0.25) / 1.25, 0.0, 1.0);
+        vec3 toCam = cameraPosition - vW;
+        float dist = length(toCam);
+        vec3 V = toCam / dist;
+        vec3 rd = -V;
         float alt = clamp(vW.y / ${peak.toFixed(1)}, 0.0, 1.0);
-        vec3 col = mix(uBase, uLine, 0.05 + 0.09 * alt);
-        col *= (0.5 + 0.62 * diff) * mix(0.68, 1.0, vOcc);
-        float dist = distance(cameraPosition, vW);
+
+        // pigment : la matière varie un peu, comme une couche peinte à la main
+        vec3 albedo = mix(uBase, uLine, 0.05 + 0.1 * alt + (vPig - 0.5) * 0.06);
+
+        // lumière : ciel (plus forte sur les replats) + soleil (ombres portées précalculées)
+        float ndl = clamp((dot(n, uSunDir) + 0.2) / 1.2, 0.0, 1.0);
+        float sun = ndl * vSh;
+        float skyL = 0.62 + 0.38 * n.y;
+        // ombres d'un peintre : chaudes (pêche, brique), jamais grises
+        vec3 tint = mix(vec3(1.0, 0.68, 0.56), vec3(1.0), clamp(sun * 2.2, 0.0, 1.0));
+        vec3 col = albedo * (uAmb * skyL * mix(0.7, 1.0, vOcc) * tint + uSunCol * sun * uSunInt) * uExpo;
+
+        // liseré de lumière sur les crêtes, quand on regarde vers le soleil
+        float back = max(dot(rd, uSkySun), 0.0);
+        float rim = pow(1.0 - max(dot(n, V), 0.0), 6.0) * back * back * smoothstep(0.985, 0.75, n.y);
+        col += uSunCol * rim * 0.3 * (1.0 - smoothstep(60.0, 160.0, dist));
+
+        // courbes de niveau éclairées (Tanaka) : plus vives face au soleil, plus sourdes à l'ombre
+        vec2 g = n.xz;
+        float gl = length(g);
+        vec2 sxz = normalize(uSunDir.xz);
+        float face = gl > 0.02 ? dot(g / gl, sxz) : 0.0;
+        float lit = smoothstep(-0.6, 0.6, face) * mix(0.35, 1.0, vSh);
+        vec3 lineCol = mix(uLine * 0.68, mix(uLine, uSunCol, 0.2) * 1.18, lit);
         float fade = 1.0 - smoothstep(70.0, 190.0, dist);
-        // lignes majeures : au milieu de chaque marche réelle du terrain (contour net,
-        // jamais posées sur un replat) ; lignes fines : courbes intermédiaires discrètes
         float major = iso(vW.y / ${STEP.toFixed(2)} + 0.5, 1.3);
         float minor = iso(vW.y / ${(STEP / 2).toFixed(2)} + 0.25, 0.85);
-        col = mix(col, uLine, (minor * 0.1 + major * 0.66) * fade);
-        // brume de vallée : les creux lointains se perdent dans l'air
-        float mist = (1.0 - smoothstep(0.0, 9.0, vW.y)) * smoothstep(40.0, 150.0, dist) * 0.55;
-        col = mix(col, mix(uBase, uLine, 0.12), mist);
+        col = mix(col, lineCol, (minor * 0.12 + major * 0.8) * fade);
+
+        // couleur de l'air dans cette direction (identique au ciel peint à l'horizon)
+        vec3 air = uHorizon + skyGlow(rd, uSkySun, uSunCol, uGlow);
+
+        // brume de vallée : brouillard en nappe (intégré le long du regard), qui dérive
+        float b = 0.27;
+        float ey = exp(-b * max(vW.y, 0.0));
+        float ry = rd.y;
+        float layer = abs(ry) > 0.01 ? (ey - exp(-b * cameraPosition.y)) / (b * -ry) : dist * ey;
+        float mist = 1.0 - exp(-max(layer, 0.0) * 0.024 * mix(0.15, 1.8, vDrift));
+        col = mix(col, air, mist * 0.85);
+
         // perspective atmosphérique : les plans lointains se fondent dans le ciel
         float fog = 1.0 - exp(-pow(dist / uFog, 2.2));
-        gl_FragColor = vec4(mix(col, uBase, fog), 1.0);
+        gl_FragColor = vec4(mix(col, air, fog), 1.0);
         #include <colorspace_fragment>
+        // tramage invisible : aucun dégradé en escalier
+        gl_FragColor.rgb += (h2(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
       }`,
   });
 
   const terrain = new Mesh(geo, material);
   terrain.frustumCulled = false;
 
-  // plaine jusqu'à l'horizon (même matière, hauteur nulle)
+  // plaine jusqu'à l'horizon (même matière, hauteur nulle, en pleine lumière)
   const plainGeo = new PlaneGeometry(4000, 4000, 1, 1);
   plainGeo.rotateX(-Math.PI / 2);
   plainGeo.translate(0, -0.05, 0);
   plainGeo.setAttribute('aHeight', new BufferAttribute(new Float32Array(4), 1));
-  plainGeo.setAttribute('aOcc', new BufferAttribute(new Float32Array([1, 1, 1, 1]), 1));
+  const ones = () => new BufferAttribute(new Float32Array([1, 1, 1, 1]), 1);
+  plainGeo.setAttribute('aOcc', ones());
+  plainGeo.setAttribute('aShLo', ones());
+  plainGeo.setAttribute('aShHi', ones());
   const plain = new Mesh(plainGeo, material);
   plain.renderOrder = -1;
 
-  /* ── halo derrière le sommet (lumière rasante, comme un soleil couchant) ── */
-  const glow = new Mesh(
-    new PlaneGeometry(1, 1),
-    new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-      toneMapped: false,
-      uniforms: { uColor: { value: new Color('#ff5a1f') }, uAlpha: { value: 0.5 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */ `
-        uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv;
-        void main() {
-          float d = length(vUv - 0.5) * 2.0;
-          float a = pow(max(1.0 - d, 0.0), 2.6) * uAlpha;
-          gl_FragColor = vec4(uColor * a, a);
-          #include <colorspace_fragment>
-        }`,
-    })
-  );
-  glow.scale.setScalar(150);
-  glow.renderOrder = -2;
-
-  /* ── étoiles (visibles seulement la nuit, au départ) ── */
-  const starCount = isMobile ? 260 : 700;
+  /* ── étoiles : elles scintillent, et s'effacent près de l'horizon et de l'aube ── */
+  const starCount = isMobile ? 320 : 900;
   const sp = new Float32Array(starCount * 3);
+  const seed = new Float32Array(starCount);
   for (let i = 0; i < starCount; i++) {
     const th = hash(i, 1.3) * Math.PI * 2;
-    const ph = 0.06 + hash(i, 7.7) * 0.9;
+    const ph = 0.03 + Math.pow(hash(i, 7.7), 0.8) * 1.3;
     const rr = 520;
     sp[i * 3] = Math.cos(th) * Math.cos(ph) * rr;
     sp[i * 3 + 1] = Math.sin(ph) * rr;
     sp[i * 3 + 2] = Math.sin(th) * Math.cos(ph) * rr;
+    seed[i] = hash(i, 3.1);
   }
   const starGeo = new BufferGeometry();
   starGeo.setAttribute('position', new Float32BufferAttribute(sp, 3));
+  starGeo.setAttribute('aSeed', new BufferAttribute(seed, 1));
   const stars = new Points(
     starGeo,
-    new PointsMaterial({ color: 0xf4f1ec, size: 2, sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false, fog: false })
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      uniforms: { uTime: { value: 0 }, uOpacity: { value: 0.8 }, uDpr: { value: 1 }, uSkySun: material.uniforms.uSkySun },
+      vertexShader: /* glsl */ `
+        attribute float aSeed;
+        uniform float uTime;
+        uniform float uOpacity;
+        uniform float uDpr;
+        uniform vec3 uSkySun;
+        varying float vA;
+        void main() {
+          vec3 d = normalize(position);
+          float tw = 0.65 + 0.35 * sin(uTime * (0.6 + aSeed * 1.8) + aSeed * 40.0);
+          float horizon = smoothstep(0.04, 0.3, d.y);
+          float dawn = 1.0 - pow(max(dot(d, uSkySun), 0.0), 3.0);
+          vA = uOpacity * tw * horizon * dawn * (0.35 + 0.65 * aSeed);
+          gl_PointSize = (1.1 + aSeed * aSeed * 1.9) * uDpr;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float vA;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          float a = (1.0 - smoothstep(0.35, 1.0, d)) * vA;
+          gl_FragColor = vec4(vec3(1.0, 0.95, 0.9), a);
+        }`,
+    })
   );
+  stars.frustumCulled = false;
 
-  return { terrain, plain, material, glow, stars, heightAt, terrace };
+  return { terrain, plain, material, stars };
 }

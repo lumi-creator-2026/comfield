@@ -50,6 +50,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { state } from './state.js';
 import { gsap } from './scroll.js';
 import { makeLandscape } from './landscape.js';
+import { HORIZON, SUN_COL, LIGHT_EL, SKY_EL, GLOW, SUN_INT, AMB, SUN_AZ, LOW_EL, HIGH_EL, at, sunDir } from './sky.js';
 
 const PALETTE = ['#5A1C07', '#9A3510', '#D9481A', '#FF5A1F', '#FFB08A', '#F4F1EC'];
 const DARK = new Color('#0A0A0C');
@@ -147,7 +148,7 @@ function wordGeometry(radial) {
  * m* = variantes mobile.
  */
 const SHOTS = [
-  { sel: '[data-hero]', az: 24, el: 5, dist: 62, sx: 0.22, sy: 0.02, msy: -0.14, spread: 0 },
+  { sel: '[data-hero]', az: 24, el: 5, dist: 62, sx: 0.22, sy: 0.02, msy: -0.2, spread: 0 },
   { sel: '.ridge', az: 46, el: 5, dist: 72, sx: 0.22, sy: 0.2, msy: 0.2, spread: 0.3 },
   { sel: '.manifesto', az: 92, el: 7, dist: 64, sx: 0.28, sy: 0.1, msy: 0.2, spread: 1.25 },
   { sel: '#services', az: 148, el: 10, dist: 56, sx: -0.28, sy: -0.16, msy: 0.2, spread: 0.7 },
@@ -214,8 +215,10 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     key.shadow.normalBias = 0.02;
   }
   scene.add(key);
-  const rim = new PointLight(0xff5a1f, 55, 32, 1.6);
-  rim.position.set(-7, PEAK + 4, -6);
+  // contre-jour : la lumière du soleil souligne l'arrière des couches
+  const rim = new PointLight(0xff5a1f, 60, 32, 1.6);
+  const rimDir = sunDir(SUN_AZ, 0);
+  rim.position.set(rimDir[0] * 9, PEAK + 3.5, rimDir[2] * 9);
   scene.add(rim);
 
   /* ── Le relief : 6 terrasses ── */
@@ -264,11 +267,13 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     scene.add(shadowPlane);
   }
 
-  // Le paysage : sculpté une fois, puis seulement affiché
-  const land = makeLandscape({ peak: PEAK, isMobile });
+  // Le paysage : sculpté une fois (hors du fil principal), puis seulement affiché
+  const land = await makeLandscape({ peak: PEAK, isMobile });
   const terrainMat = land.material;
-  terrainMat.uniforms.uDpr.value = dpr;
-  scene.add(land.plain, land.terrain, land.glow, land.stars);
+  const TU = terrainMat.uniforms;
+  TU.uDpr.value = dpr;
+  land.stars.material.uniforms.uDpr.value = dpr;
+  scene.add(land.plain, land.terrain, land.stars);
 
   // Poussière en suspension
   const dustCount = isMobile ? 300 : 900;
@@ -433,8 +438,17 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   const dotTarget = new Vector3();
   let lastBg = '';
   let lastLine = '';
-  const glowDir = new Vector3();
   const hsl = { h: 0, s: 0, l: 0 };
+  // l'heure du jour : palettes du palier en cours, fondues en douceur
+  const HOR_C = HORIZON.map((h) => new Color(h));
+  const SUN_C = SUN_COL.map((h) => new Color(h));
+  const horTarget = new Color();
+  const sunTarget = new Color();
+  const light = { el: LIGHT_EL[0], sky: SKY_EL[0], glow: GLOW[0], int: SUN_INT[0], amb: AMB[0] };
+  const dir3 = [0, 0, 0];
+  // le ciel du fond est peint avec la même caméra (voir terrain.js)
+  const sky = { amount: 1, right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], tan: [1, 1], off: [0, 0], sun: [0, 0, -1], sunCol: [1, 0.4, 0.1], hor: [0.02, 0.005, 0.002], glow: 1, disc: 1 };
+  state.sky = sky;
   const fogTarget = new Color('#0a0a0c');
   const lineTarget = new Color('#ff5a1f');
   const groundPlane = new Plane(new Vector3(0, 1, 0), -STEP * 1.5);
@@ -460,7 +474,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
 
     // intro : vue de dessus (la carte, le logo au centre) → plongée vers la vallée
     const ie = ease(intro);
-    const az = lerp(0, cur.az + smoothPointer.x * 5, ie) + (reducedMotion ? 0 : time * 0.35 * (1 - cur.word));
+    // la caméra respire (lent balancement) sans jamais perdre la composition du plan
+    const az = lerp(0, cur.az + smoothPointer.x * 5, ie) + (reducedMotion ? 0 : Math.sin(time * 0.055) * 6 * (1 - cur.word));
     const el = lerp(89, cur.el + smoothPointer.y * 3, ie);
     const dist = lerp(isMobile ? 120 : 70, cur.dist, ie);
     const sx = lerp(0, cur.sx, ie);
@@ -477,6 +492,15 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     );
     camera.lookAt(tgt);
     camera.setViewOffset(innerWidth, innerHeight, -sx * innerWidth, sy * innerHeight, innerWidth, innerHeight);
+    camera.updateMatrixWorld();
+    const me = camera.matrixWorld.elements;
+    sky.right[0] = me[0]; sky.right[1] = me[1]; sky.right[2] = me[2];
+    sky.up[0] = me[4]; sky.up[1] = me[5]; sky.up[2] = me[6];
+    sky.fwd[0] = -me[8]; sky.fwd[1] = -me[9]; sky.fwd[2] = -me[10];
+    sky.tan[1] = Math.tan(degToRad(camera.fov / 2));
+    sky.tan[0] = sky.tan[1] * camera.aspect;
+    sky.off[0] = sx;
+    sky.off[1] = sy;
 
     // survol : la couche sous le curseur se soulève
     if (pointerActive && !reducedMotion && cur.word < 0.5) {
@@ -560,18 +584,45 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       lineTarget.set(state.lineHex);
     }
     const kc = reducedMotion ? 1 : 1 - Math.exp(-dt * 2.5);
-    scene.fog.color.lerp(fogTarget, kc);
-    terrainMat.uniforms.uBase.value.lerp(fogTarget, kc);
-    terrainMat.uniforms.uLine.value.lerp(lineTarget, kc);
-    dust.material.color.copy(terrainMat.uniforms.uLine.value);
-    // halo derrière le sommet, toujours face à la caméra
-    glowDir.set(SUMMIT.x - camera.position.x, 0, SUMMIT.z - camera.position.z).normalize();
-    land.glow.position.set(SUMMIT.x + glowDir.x * 120, PEAK * 0.55, SUMMIT.z + glowDir.z * 120);
-    land.glow.lookAt(camera.position);
-    land.glow.material.uniforms.uColor.value.copy(terrainMat.uniforms.uLine.value);
-    // étoiles : seulement quand le ciel est sombre
-    const night = 1 - Math.min(1, terrainMat.uniforms.uBase.value.getHSL(hsl).l * 6);
-    land.stars.material.opacity = 0.75 * night;
+    TU.uBase.value.lerp(fogTarget, kc);
+    TU.uLine.value.lerp(lineTarget, kc);
+    dust.material.color.copy(TU.uLine.value);
+
+    // heure du jour : l'aube au départ, le plein jour au sommet, la nuit au pied de page
+    const lv = clamp(state.skyLevel, 0, 7);
+    const l0 = Math.floor(lv);
+    const l1 = Math.min(7, l0 + 1);
+    horTarget.copy(HOR_C[l0]).lerp(HOR_C[l1], lv - l0);
+    sunTarget.copy(SUN_C[l0]).lerp(SUN_C[l1], lv - l0);
+    TU.uHorizon.value.lerp(horTarget, kc);
+    TU.uSunCol.value.lerp(sunTarget, kc);
+    light.el += (at(LIGHT_EL, lv) - light.el) * kc;
+    light.sky += (at(SKY_EL, lv) - light.sky) * kc;
+    light.glow += (at(GLOW, lv) - light.glow) * kc;
+    light.int += (at(SUN_INT, lv) - light.int) * kc;
+    light.amb += (at(AMB, lv) - light.amb) * kc;
+    sunDir(SUN_AZ, light.el, dir3);
+    TU.uSunDir.value.fromArray(dir3);
+    sunDir(SUN_AZ, light.sky, sky.sun);
+    TU.uSkySun.value.fromArray(sky.sun);
+    TU.uShMix.value = clamp((light.el - LOW_EL) / (HIGH_EL - LOW_EL), 0, 1);
+    TU.uGlow.value = light.glow;
+    TU.uSunInt.value = light.int;
+    TU.uAmb.value = light.amb;
+    // exposition : un replat au soleil garde la valeur de la couleur du palier
+    TU.uExpo.value = 1 / (light.amb * 0.9 + Math.max(0.2, Math.sin(degToRad(light.el)) + 0.2) / 1.2 * light.int);
+    TU.uTime.value = time;
+    sky.glow = light.glow;
+    TU.uSunCol.value.toArray(sky.sunCol);
+    TU.uHorizon.value.toArray(sky.hor);
+    scene.fog.color.copy(TU.uHorizon.value);
+    rim.color.copy(TU.uSunCol.value);
+
+    // étoiles : seulement quand le ciel est sombre ; elles scintillent
+    const night = 1 - Math.min(1, TU.uBase.value.getHSL(hsl).l * 6);
+    const su = land.stars.material.uniforms;
+    su.uOpacity.value = 0.85 * night;
+    su.uTime.value = time;
     land.stars.visible = night > 0.02;
   };
 
@@ -596,7 +647,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       dpr = Math.max(1.25, dpr - 0.25);
       renderer.setPixelRatio(dpr);
       renderer.setSize(innerWidth, innerHeight, false);
-      terrainMat.uniforms.uDpr.value = dpr;
+      TU.uDpr.value = dpr;
+      land.stars.material.uniforms.uDpr.value = dpr;
     } else if (renderer.shadowMap.enabled) {
       renderer.shadowMap.enabled = false;
       scene.traverse((o) => o.material && (o.material.needsUpdate = true));
@@ -609,24 +661,28 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     const dt = Math.min(dtMs / 1000, 0.1);
     update(dt);
     renderer.render(scene, camera);
+    state.drawBackdrop?.();
     adapt(dtMs);
   };
 
   document.addEventListener('visibilitychange', () => {
     running = !document.hidden;
+    state.worldLive = running && !reducedMotion;
   });
 
   if (reducedMotion) {
     // 3D figée : une image du plan d'ouverture, re-rendue au redimensionnement
     canvas.classList.add('world--static');
     const still = () => {
-      Object.assign(cur, { az: 24, el: 5, dist: isMobile ? 100 : 62, sx: isMobile ? 0 : 0.22, sy: isMobile ? -0.14 : 0.02 });
+      Object.assign(cur, { az: 24, el: 5, dist: isMobile ? 100 : 62, sx: isMobile ? 0 : 0.22, sy: isMobile ? -0.2 : 0.02 });
       update(0);
       renderer.render(scene, camera);
+      state.drawBackdrop?.();
     };
     still();
     window.addEventListener('resize', still);
   } else {
+    state.worldLive = true;
     gsap.ticker.add(tick);
   }
 

@@ -16,6 +16,7 @@ mkdirSync(out, { recursive: true });
 
 process.env.VITE_DEMO = '1';
 process.env.VITE_WEB3FORMS_KEY = '';
+process.env.VITE_NO_WORKER = '1'; // l'hébergement du prototype interdit les Web Workers
 
 async function buildPage(name) {
   const dir = resolve(tmp, name);
@@ -127,8 +128,9 @@ let page = home
   .replace('</html>', '')
   .replace(/<head>\s*/, '')
   .replace('</head>', protoCss)
-  // la page hébergée fournit son propre <body> : on lui redonne la classe de l'accueil
-  .replace(/<body[^>]*>/, "<script>document.body.classList.add('page-home')</script>")
+  // la page hébergée fournit son propre <body> : on garde la balise (fichier ouvert seul)
+  // et on redonne la classe de l'accueil par script (page hébergée)
+  .replace(/<body[^>]*>/, (tag) => `${tag}<script>document.body.classList.add('page-home')</script>`)
   .replace('</body>', `${panels}\n${protoJs}`)
   .replace(/<title>[\s\S]*?<\/title>\s*/, '');
 // Réalisations : le prototype ne peut pas héberger les projets → liens vers les artefacts,

@@ -6,4 +6,8 @@ export const state = {
   bgHex: '#0a0a0c', // couleur du fond au palier en cours
   lineHex: '#ff5a1f', // couleur des courbes de niveau du paysage
   inkDark: 0, // 1 quand l'encre est foncée (paliers clairs)
+  skyLevel: 0, // palier continu 0 … 7 (heure du jour)
+  sky: null, // caméra et soleil de la scène 3D, pour peindre le ciel du fond
+  worldLive: false, // la scène 3D anime le ciel image par image
+  drawBackdrop: null, // peint le fond (fourni par levels.js)
 };

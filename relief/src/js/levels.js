@@ -11,6 +11,7 @@ import { gsap, ScrollTrigger } from './scroll.js';
 import { $, $$, clamp, reducedMotion, isMobile } from './env.js';
 import { state } from './state.js';
 import { createTerrain } from './terrain.js';
+import { linear } from './sky.js';
 
 // palier → couleur de fond, altitude, nom affiché par l'altimètre
 const COLORS = ['#0a0a0c', '#5a1c07', '#9a3510', '#d9481a', '#ff5a1f', '#ffb08a', '#f4f1ec', '#0a0a0c'];
@@ -20,7 +21,7 @@ const LINES = ['#ff5a1f', '#ff5a1f', '#ffb08a', '#5a1c07', '#7a2a0c', '#d9481a',
 const NAMES = ['Départ', 'Manifeste', 'Services', 'Méthode', 'Réalisations', 'Offres', 'Sommet', 'Vue d’en haut'];
 
 const rgb = COLORS.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
-const rgb01 = rgb.map((c) => c.map((v) => v / 255));
+const lin = COLORS.map(linear);
 const lum = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 const isDark = rgb.map((c) => lum(c) > 0.42); // encre foncée sur ce palier ?
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -68,6 +69,14 @@ export function initLevels() {
     return b ? b.lv : bounds[bounds.length - 1].lv;
   };
 
+  const bands = { amp: AMP, y0: 1e6, y1: 1e6, c0: lin[0], c1: lin[0], c2: lin[0] };
+  const draw = () => {
+    bands.time = reducedMotion ? 0 : (performance.now() - t0) / 1000;
+    bands.sky = state.sky;
+    terrain.render(bands);
+  };
+  if (terrain) state.drawBackdrop = draw;
+
   let force = true;
   let lastY = -1;
   let lastKey = '';
@@ -82,23 +91,20 @@ export function initLevels() {
     force = false;
     const H = innerHeight;
 
-    /* ── fond ── */
+    /* ── fond : bandes de palier (et ciel peint, quand la scène 3D tourne) ── */
     if (terrain) {
       const vis = edges.filter((e) => e.y - y > -AMP && e.y - y < H + AMP).slice(0, 2);
       const top = vis[0] ? vis[0].from : levelAt(y + H / 2);
-      const c0 = rgb01[top];
-      const c1 = vis[0] ? rgb01[vis[0].to] : c0;
-      const c2 = vis[1] ? rgb01[vis[1].to] : c1;
+      const l1 = vis[0] ? vis[0].to : top;
+      const l2 = vis[1] ? vis[1].to : l1;
+      bands.y0 = vis[0] ? vis[0].y - y : 1e6;
+      bands.y1 = vis[1] ? vis[1].y - y : 1e6;
+      bands.c0 = lin[top];
+      bands.c1 = lin[l1];
+      bands.c2 = lin[l2];
       animating = vis.length > 0 && !reducedMotion;
-      terrain.render({
-        time: reducedMotion ? 0 : (performance.now() - t0) / 1000,
-        y0: vis[0] ? vis[0].y - y : 1e6,
-        y1: vis[1] ? vis[1].y - y : 1e6,
-        c0,
-        c1,
-        c2,
-        amp: AMP,
-      });
+      // quand la scène 3D tourne, c'est elle qui peint le ciel (même image que la caméra)
+      if (!state.worldLive) draw();
     }
 
     /* ── palier « continu » au centre de l'écran (altimètre, scène 3D) ── */
@@ -129,6 +135,7 @@ export function initLevels() {
     state.bgHex = terrain ? COLORS[centerLv] : hex(c);
     state.lineHex = LINES[centerLv];
     state.level = Math.min(level, 6);
+    state.skyLevel = level;
     state.inkDark = isDark[centerLv] ? 1 : 0;
 
     // encres : la navigation lit le palier en haut d'écran, l'altimètre celui du bas
