@@ -743,8 +743,31 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   const root = document.documentElement;
   const narrow = window.matchMedia('(max-width: 959px)');
   let hiddenFor = 0;
+  // compteur de test (adresse + « ?fps ») : fluidité réelle, résolution de rendu, carte graphique
+  let meter = null;
+  let mFrames = 0;
+  let mTime = 0;
+  let mWorst = 0;
+  if (/[?&]fps\b/.test(location.search)) {
+    meter = document.createElement('div');
+    meter.setAttribute('aria-hidden', 'true');
+    meter.style.cssText =
+      'position:fixed;left:12px;bottom:12px;z-index:99999;padding:8px 12px;border-radius:10px;background:rgba(10,10,12,.82);color:#f4f1ec;font:500 12px/1.5 ui-monospace,monospace;pointer-events:none;white-space:pre';
+    document.body.appendChild(meter);
+  }
+  const meterTick = (dtMs) => {
+    mFrames++;
+    mTime += dtMs;
+    mWorst = Math.max(mWorst, dtMs);
+    if (mTime < 1000) return;
+    const fps = Math.round((mFrames * 1000) / mTime);
+    meter.textContent = `${fps} images/s · pire image ${Math.round(mWorst)} ms\nrendu ${dpr.toFixed(2)}x · ombres ${renderer.shadowMap.enabled ? 'oui' : 'non'}\n${gpu.replace(/ANGLE \(|\)$/g, '').slice(0, 64) || 'carte graphique inconnue'}`;
+    mFrames = mTime = mWorst = 0;
+  };
+
   const tick = (_t, dtMs) => {
     if (!running) return;
+    if (meter) meterTick(dtMs);
     const dt = Math.min(dtMs / 1000, 0.1);
     // sur petit écran, la 3D s'efface entre l'ouverture et le pied de page : on cesse alors de la dessiner
     const hide = narrow.matches && root.dataset.at !== '0' && !root.classList.contains('world-word');
