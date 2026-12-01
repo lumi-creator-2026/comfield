@@ -1752,8 +1752,10 @@ html:not(.js) .section-title { --e: 1; }
 
 /* Réalisations : l'aperçu glisse dans son cadre pendant le défilement */
 .project__media { --px: 0%; }
+.project__media img { transform: translateX(var(--px)) scale(1.14); }
+/* découpage forcé : rien ne déborde du cadre, même une vidéo en lecture */
 .project__media img,
-.project__media video { transform: translateX(var(--px)) scale(1.14); }
+.project__media video { clip-path: inset(0 round 18px); }
 .project__media:has(.project__cta) { --px: 0%; }
 
 /* Offres : les montagnes poussent du sol */
@@ -1795,3 +1797,7 @@ html:not(.js) .section-title { --e: 1; }
 .nav__sound-label { font-size: 0.6875rem; }
 @media (max-width: 420px) { .nav__sound-label { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sound-on .nav__sound-bars i { animation: none; height: 10px; } }
+
+/* Grain : fixe et à la taille de l'écran (l'ancienne couche animée, 9 fois plus
+   grande que l'écran, coûtait cher à la carte graphique à chaque image) */
+.grain { inset: 0; animation: none; opacity: 0.05; }

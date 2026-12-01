@@ -47,6 +47,8 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { state } from './state.js';
+import { gsap } from './scroll.js';
+import { makeLandscape } from './landscape.js';
 
 const PALETTE = ['#5A1C07', '#9A3510', '#D9481A', '#FF5A1F', '#FFB08A', '#F4F1EC'];
 const DARK = new Color('#0A0A0C');
@@ -120,86 +122,6 @@ function wordGeometry(radial) {
   });
   return mergeGeometries(parts);
 }
-
-/* ───────────────────── Le paysage en terrasses (shader) ───────────────────── */
-
-const TERRAIN_GLSL = /* glsl */ `
-  #define PEAK ${PEAK.toFixed(1)}
-  #define STEP ${STEP.toFixed(1)}
-  float baseH(vec2 p) {
-    float r = length(p);
-    float a = atan(p.y, p.x);
-    float m = PEAK * exp(-(r * r) / 1600.0) * (1.0 + 0.16 * sin(3.0 * a + r * 0.12) + 0.07 * sin(5.0 * a - r * 0.21));
-    m += 8.0 * exp(-((p.x + 62.0) * (p.x + 62.0) + (p.y + 26.0) * (p.y + 26.0)) / 560.0);
-    m += 10.0 * exp(-((p.x - 70.0) * (p.x - 70.0) + (p.y + 58.0) * (p.y + 58.0)) / 760.0);
-    m += 6.0 * exp(-((p.x - 34.0) * (p.x - 34.0) + (p.y - 78.0) * (p.y - 78.0)) / 420.0);
-    m += 1.5 * sin(p.x * 0.085) * cos(p.y * 0.07) + 0.6 * sin((p.x - p.y) * 0.05);
-    m = mix(m, PEAK, smoothstep(7.5, 4.6, r)); // plateau du sommet, où trône le logo
-    return max(m, 0.0);
-  }
-  // marches douces : assez marquées pour lire les couches, sans dents de scie
-  float terrace(float h) {
-    float s = h / STEP;
-    float k = floor(s);
-    return mix(h, (k + smoothstep(0.25, 1.0, s - k)) * STEP, 0.8);
-  }
-`;
-
-const terrainMaterial = () =>
-  new ShaderMaterial({
-    toneMapped: false,
-    uniforms: {
-      uBase: { value: new Color('#0a0a0c') },
-      uLine: { value: new Color('#ff5a1f') },
-      uMouse: { value: new Vector2(999, 999) },
-      uBump: { value: 0 },
-      uFogNear: { value: 90 },
-      uFogFar: { value: 280 },
-    },
-    vertexShader: /* glsl */ `
-      ${TERRAIN_GLSL}
-      uniform vec2 uMouse;
-      uniform float uBump;
-      varying vec3 vW;
-      varying float vH;
-      void main() {
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        float h = baseH(w.xz);
-        // le relief se soulève sous la souris (jamais sur le sommet)
-        float d = distance(w.xz, uMouse);
-        h += uBump * STEP * 1.7 * exp(-d * d / 60.0) * smoothstep(7.0, 10.0, length(w.xz));
-        vH = h;
-        w.y += terrace(h);
-        vW = w.xyz;
-        gl_Position = projectionMatrix * viewMatrix * w;
-      }`,
-    fragmentShader: /* glsl */ `
-      #define STEP ${STEP.toFixed(1)}
-      uniform vec3 uBase;
-      uniform vec3 uLine;
-      uniform float uFogNear;
-      uniform float uFogFar;
-      varying vec3 vW;
-      varying float vH;
-      float iso(float f, float w) {
-        float g = abs(fract(f - 0.5) - 0.5) / (max(fwidth(f), 1e-4) * w);
-        return 1.0 - min(g, 1.0);
-      }
-      void main() {
-        vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
-        if (n.y < 0.0) n = -n;
-        float diff = clamp(dot(n, normalize(vec3(-0.45, 0.8, 0.4))), 0.0, 1.0);
-        float band = clamp(floor(vW.y / STEP + 0.001), 0.0, 6.0);
-        vec3 col = mix(uBase, uLine, 0.07 + 0.06 * band / 6.0);
-        col *= 0.6 + 0.55 * diff;
-        float minor = iso(vH / (STEP / 3.0), 1.0);
-        float major = iso(vH / STEP, 1.5);
-        col = mix(col, uLine, minor * 0.2 + major * 0.75);
-        float fog = smoothstep(uFogNear, uFogFar, distance(cameraPosition, vW));
-        gl_FragColor = vec4(mix(col, uBase, fog), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
 
 /* ───────────────────────── Plans de caméra ───────────────────────── */
 /*
@@ -324,23 +246,13 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     scene.add(shadowPlane);
   }
 
-  // Le paysage : maillage dense au centre, plaine lointaine qui file jusqu'à l'horizon
-  const terrainMat = terrainMaterial();
-  const seg = isMobile ? 190 : 380;
-  const terrainGeo = new PlaneGeometry(260, 260, seg, seg);
-  terrainGeo.rotateX(-Math.PI / 2);
-  const terrain = new Mesh(terrainGeo, terrainMat);
-  terrain.frustumCulled = false;
-  scene.add(terrain);
-  const plainGeo = new PlaneGeometry(3000, 3000, 1, 1);
-  plainGeo.rotateX(-Math.PI / 2);
-  plainGeo.translate(0, -0.6, 0);
-  const plain = new Mesh(plainGeo, terrainMat);
-  plain.renderOrder = -1;
-  scene.add(plain);
+  // Le paysage : sculpté une fois, puis seulement affiché
+  const land = makeLandscape({ peak: PEAK, isMobile });
+  const terrainMat = land.material;
+  scene.add(land.plain, land.terrain, land.glow, land.stars);
 
   // Poussière en suspension
-  const dustCount = isMobile ? 400 : 1400;
+  const dustCount = isMobile ? 300 : 900;
   const dustPos = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) {
     dustPos[i * 3] = (Math.random() - 0.5) * 160;
@@ -494,7 +406,6 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   /* ── Boucle ── */
   let intro = reducedMotion ? 1 : 0;
   let time = 0;
-  let last = performance.now();
   let running = true;
   const tgt = new Vector3();
   const markerTarget = new Vector3();
@@ -503,6 +414,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   const dotTarget = new Vector3();
   let lastBg = '';
   let lastLine = '';
+  const glowDir = new Vector3();
+  const hsl = { h: 0, s: 0, l: 0 };
   const fogTarget = new Color('#0a0a0c');
   const lineTarget = new Color('#ff5a1f');
   const groundPlane = new Plane(new Vector3(0, 1, 0), -STEP * 1.5);
@@ -632,41 +545,52 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     terrainMat.uniforms.uBase.value.lerp(fogTarget, kc);
     terrainMat.uniforms.uLine.value.lerp(lineTarget, kc);
     dust.material.color.copy(terrainMat.uniforms.uLine.value);
+    // halo derrière le sommet, toujours face à la caméra
+    glowDir.set(SUMMIT.x - camera.position.x, 0, SUMMIT.z - camera.position.z).normalize();
+    land.glow.position.set(SUMMIT.x + glowDir.x * 120, PEAK * 0.55, SUMMIT.z + glowDir.z * 120);
+    land.glow.lookAt(camera.position);
+    land.glow.material.uniforms.uColor.value.copy(terrainMat.uniforms.uLine.value);
+    // étoiles : seulement quand le ciel est sombre
+    const night = 1 - Math.min(1, terrainMat.uniforms.uBase.value.getHSL(hsl).l * 6);
+    land.stars.material.opacity = 0.75 * night;
+    land.stars.visible = night > 0.02;
   };
 
-  // Qualité adaptative : on mesure la durée moyenne des images et on ajuste la
-  // résolution (et les ombres) pour rester fluide sur la machine du visiteur.
+  // Qualité adaptative : si les images ralentissent durablement, on baisse la
+  // résolution (puis les ombres) — une seule fois par cran, sans jamais remonter :
+  // pas d'allers-retours, donc pas d'à-coups.
   let acc = 0;
   let frames = 0;
-  let calm = 0;
+  let warm = 0;
+  let slow = 0;
   const adapt = (dtMs) => {
+    if ((warm += dtMs) < 2500) return; // on laisse la scène s'installer
     acc += dtMs;
     frames++;
-    if (acc < 1000) return;
+    if (acc < 1500) return;
     const avg = acc / frames;
     acc = frames = 0;
-    if (avg > 22 && dpr > 0.75) {
-      dpr = Math.max(0.75, dpr - 0.25);
+    slow = avg > 24 ? slow + 1 : 0;
+    if (slow < 2) return;
+    slow = 0;
+    if (dpr > 1) {
+      dpr = Math.max(1, dpr - 0.25);
       renderer.setPixelRatio(dpr);
       renderer.setSize(innerWidth, innerHeight, false);
-      calm = 0;
-    } else if (avg > 22 && renderer.shadowMap.enabled) {
+    } else if (renderer.shadowMap.enabled) {
       renderer.shadowMap.enabled = false;
       scene.traverse((o) => o.material && (o.material.needsUpdate = true));
-    } else if (avg < 14 && dpr < maxDpr && ++calm > 4) {
-      dpr = Math.min(maxDpr, dpr + 0.25);
+    } else if (dpr > 0.75) {
+      dpr = 0.75;
       renderer.setPixelRatio(dpr);
       renderer.setSize(innerWidth, innerHeight, false);
-      calm = 0;
     }
   };
 
-  const loop = (now) => {
-    requestAnimationFrame(loop);
-    const dtMs = now - last;
-    const dt = Math.min(dtMs / 1000, 0.1);
-    last = now;
+  // une seule horloge pour tout le site : la caméra suit le défilement image par image
+  const tick = (_t, dtMs) => {
     if (!running) return;
+    const dt = Math.min(dtMs / 1000, 0.1);
     update(dt);
     renderer.render(scene, camera);
     adapt(dtMs);
@@ -674,7 +598,6 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
 
   document.addEventListener('visibilitychange', () => {
     running = !document.hidden;
-    last = performance.now();
   });
 
   if (reducedMotion) {
@@ -688,7 +611,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     still();
     window.addEventListener('resize', still);
   } else {
-    requestAnimationFrame(loop);
+    gsap.ticker.add(tick);
   }
 
   document.documentElement.classList.add('has-world');
