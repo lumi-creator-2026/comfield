@@ -1557,3 +1557,42 @@ main, .footer { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   .card__icon, .card__title, .card__text, .offer__price, .offer__name, .offer__badge, .offer .btn { transform: none !important; }
 }
+
+/* Réalisations : badge « Concept » et carte d'appel à l'action */
+.project__media img { z-index: 1; }
+.project__media video { z-index: 2; }
+.project__badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 3;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(10, 10, 12, 0.78);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 2px 2px 0 var(--relief);
+}
+.project__media:has(img) .project__placeholder { display: none; }
+.project--cta .project__placeholder .logo--icon { opacity: 0.25; width: clamp(120px, 34%, 220px); }
+.project__cta {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  text-align: center;
+  padding: 24px;
+}
+.project__cta-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.8rem, 3.4vw, 2.8rem);
+  letter-spacing: -0.04em;
+  line-height: 1;
+}

@@ -184,29 +184,33 @@
             <p class="eyebrow" data-reveal>Réalisations</p>
             <h2 class="section-title" id="work-title" data-reveal>Des sites qui se vivent.</h2>
           </div>
-          <p class="section-head__aside" data-reveal>Une sélection de projets récents. Survolez pour un aperçu.</p>
+          <p class="section-head__aside" data-reveal>Des concepts imaginés et développés au studio. Survolez pour un aperçu, cliquez pour les essayer.</p>
         </div>
         <!--
-          Pour ajouter un projet : remplacez le texte entre crochets, mettez l'adresse du site dans href,
-          une image d'aperçu (WebP/AVIF) dans data-poster et une courte vidéo (MP4/WebM, muette, ~5 s) dans data-video.
-          Fichiers à placer dans public/projets/ (ex. data-video="/projets/projet-1.mp4").
+          Pour ajouter un projet : dupliquez une carte, mettez l'adresse du site dans href,
+          une image d'aperçu (WebP) dans data-poster et une courte vidéo muette (WebM/MP4, ~6 s) dans data-video.
+          Fichiers à placer dans public/projets/. Les concepts sont signalés par le badge « Concept » :
+          retirez-le pour un vrai client.
         -->
         <div class="work__grid">
-          <a class="project project--wide" href="#" data-project data-video="" data-poster="" data-reveal>
-            <div class="project__media"><div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--><span>Aperçu à venir</span></div></div>
-            <div class="project__meta"><h3 class="project__title">[PROJET 1]</h3><p class="project__tags">[Type de site] · [Année]</p></div>
+          <a class="project" href="/projets/scentparfums/" target="_blank" rel="noopener" data-project data-video="/projets/scentparfums.webm" data-poster="/projets/scentparfums.webp" data-reveal>
+            <div class="project__media"><span class="project__badge">Concept</span><div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--></div></div>
+            <div class="project__meta"><h3 class="project__title">Scentparfums</h3><p class="project__tags">E-commerce · Parfumerie de niche · 2026</p></div>
           </a>
-          <a class="project" href="#" data-project data-video="" data-poster="" data-reveal>
-            <div class="project__media"><div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--><span>Aperçu à venir</span></div></div>
-            <div class="project__meta"><h3 class="project__title">[PROJET 2]</h3><p class="project__tags">[Type de site] · [Année]</p></div>
+          <a class="project" href="/projets/trente-trois-tours/" target="_blank" rel="noopener" data-project data-video="/projets/trente-trois-tours.webm" data-poster="/projets/trente-trois-tours.webp" data-reveal>
+            <div class="project__media"><span class="project__badge">Concept</span><div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--></div></div>
+            <div class="project__meta"><h3 class="project__title">Trente Trois Tours</h3><p class="project__tags">Site vitrine · Restaurant, La Louvière · 2026</p></div>
           </a>
-          <a class="project" href="#" data-project data-video="" data-poster="" data-reveal>
-            <div class="project__media"><div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--><span>Aperçu à venir</span></div></div>
-            <div class="project__meta"><h3 class="project__title">[PROJET 3]</h3><p class="project__tags">[Type de site] · [Année]</p></div>
+          <a class="project" href="/projets/bifurk/" target="_blank" rel="noopener" data-project data-video="/projets/bifurk.webm" data-poster="/projets/bifurk.webp" data-reveal>
+            <div class="project__media"><span class="project__badge">Concept</span><div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--></div></div>
+            <div class="project__meta"><h3 class="project__title">Bifurk</h3><p class="project__tags">Application mobile · Prototype interactif · 2026</p></div>
           </a>
-          <a class="project project--wide" href="#" data-project data-video="" data-poster="" data-reveal>
-            <div class="project__media"><div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--><span>Aperçu à venir</span></div></div>
-            <div class="project__meta"><h3 class="project__title">[PROJET 4]</h3><p class="project__tags">[Type de site] · [Année]</p></div>
+          <a class="project project--cta" href="#contact" data-reveal>
+            <div class="project__media">
+              <div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--></div>
+              <div class="project__cta"><span class="project__cta-title">Votre projet ici.</span><span class="btn btn--primary btn--sm">Lancer mon projet <span class="btn__arrow" aria-hidden="true">→</span></span></div>
+            </div>
+            <div class="project__meta"><h3 class="project__title">Le prochain, c'est le vôtre</h3><p class="project__tags">Places de lancement disponibles</p></div>
           </a>
         </div>
       </section>

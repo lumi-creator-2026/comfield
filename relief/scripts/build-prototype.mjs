@@ -130,6 +130,22 @@ let page = home
   .replace(/<body[^>]*>/, '')
   .replace('</body>', `${panels}\n${protoJs}`)
   .replace(/<title>[\s\S]*?<\/title>\s*/, '');
+// Réalisations : le prototype ne peut pas héberger les projets → liens vers les artefacts,
+// aperçus intégrés en data: URI, sans vidéo (trop lourde pour un fichier unique).
+const PROTO_LINKS = {
+  scentparfums: 'https://claude.ai/artifact/XFGRnWHQZSysi9hceU6cNA',
+  'trente-trois-tours': 'https://claude.ai/artifact/NUKebH6ScmWkRcaQYdQ6Et',
+  bifurk: 'https://claude.ai/artifact/5wLcNKCMi1YVH8F56xpzey',
+};
+for (const [slug, url] of Object.entries(PROTO_LINKS)) {
+  page = page.replace(`href="/projets/${slug}/"`, `href="${url}"`).replace(`data-video="/projets/${slug}.webm"`, 'data-video=""');
+  try {
+    const img = readFileSync(resolve(root, 'public/projets', `${slug}.webp`)).toString('base64');
+    page = page.replace(`data-poster="/projets/${slug}.webp"`, `data-poster="data:image/webp;base64,${img}"`);
+  } catch {
+    /* pas d'aperçu */
+  }
+}
 // Les pages légales intégrées pointent vers l'accueil : liens internes au document
 page = page.replace(/href="index\.html#/g, 'href="#');
 page = `<title>Prototype Relief</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n${page}`;
