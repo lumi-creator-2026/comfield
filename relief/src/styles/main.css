@@ -1758,3 +1758,40 @@ html:not(.js) .section-title { --e: 1; }
 
 /* Offres : les montagnes poussent du sol */
 .js:not(.reduced) .peak__mount i { transform-origin: 50% 100%; }
+
+/* Bouton son : quatre barres qui ondulent quand l'ambiance est active */
+.nav__inner { justify-content: flex-start; }
+.nav__links { margin-left: auto; }
+.nav__sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  margin-left: auto;
+  padding: 0 14px;
+  border: 1px solid var(--ink-now-soft, var(--line-strong));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--nav-ink, var(--text));
+  cursor: pointer;
+}
+.nav__sound[hidden] { display: none !important; }
+.nav__burger { margin-left: auto; }
+.nav__sound:not([hidden]) + .nav__burger { margin-left: 10px; }
+@media (min-width: 960px) { .nav__sound { margin-left: 22px; } }
+.nav__sound-bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+.nav__sound-bars i {
+  width: 2px;
+  height: 4px;
+  border-radius: 1px;
+  background: currentColor;
+  transition: height 0.3s var(--ease-out);
+}
+.sound-on .nav__sound-bars i { animation: sound-bar 0.9s ease-in-out infinite alternate; }
+.sound-on .nav__sound-bars i:nth-child(2) { animation-delay: -0.3s; }
+.sound-on .nav__sound-bars i:nth-child(3) { animation-delay: -0.6s; }
+.sound-on .nav__sound-bars i:nth-child(4) { animation-delay: -0.15s; }
+@keyframes sound-bar { from { height: 3px; } to { height: 14px; } }
+.nav__sound-label { font-size: 0.6875rem; }
+@media (max-width: 420px) { .nav__sound-label { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sound-on .nav__sound-bars i { animation: none; height: 10px; } }

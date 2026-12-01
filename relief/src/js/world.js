@@ -1,12 +1,13 @@
 /**
  * LE MONDE RELIEF — une seule scène 3D, fixe derrière tout le site.
  *
- * Le logo devient un paysage : les 6 couches de l'icône sont des terrasses en
- * volume, posées sur une carte topographique animée. La caméra survole ce
- * paysage au fil du défilement (un plan par section), le relief s'écarte,
- * se reconstruit couche par couche pendant la Méthode, puis la caméra vole
- * jusqu'au mot « relief » sculpté en 3D au pied de page, où la sphère orange
- * qui orbitait depuis le début vient se poser comme point du « i ».
+ * Un paysage en terrasses, façon maquette topographique : une montagne dont
+ * les couches sont les paliers du site, avec les courbes de niveau tracées
+ * dessus. Le logo-relief trône au sommet. Au fil du défilement, la caméra
+ * part de la vallée (de nuit) et monte en spirale jusqu'au sommet ; le
+ * paysage prend la couleur de chaque palier. Le terrain se soulève sous la
+ * souris. Au pied de page, la caméra s'élève vers le mot « relief » sculpté
+ * en 3D, où la sphère orange vient se poser comme point du « i ».
  */
 import {
   WebGLRenderer,
@@ -33,6 +34,7 @@ import {
   Color,
   Fog,
   Raycaster,
+  Plane,
   SRGBColorSpace,
   NeutralToneMapping,
   PMREMGenerator,
@@ -51,7 +53,10 @@ const DARK = new Color('#0A0A0C');
 const U = 0.01; // 1 unité du logo (viewBox) = 0,01 unité 3D
 const SLAB_H = 0.42; // épaisseur d'une terrasse
 const HALF = 3.075; // demi-côté de la plus grande couche
-const WORD_POS = new Vector3(0, 2.3, -44); // le mot « relief » du pied de page
+const PEAK = 24; // altitude du sommet (unités 3D)
+const STEP = PEAK / 6; // hauteur d'une terrasse du paysage
+const SUMMIT = new Vector3(0, PEAK, 0);
+const WORD_POS = new Vector3(0, PEAK + 9, -12); // le mot « relief » du pied de page
 const WORD_W = 12.4; // largeur du mot avec son extrusion
 
 const { clamp, lerp, smoothstep, degToRad } = MathUtils;
@@ -116,51 +121,83 @@ function wordGeometry(radial) {
   return mergeGeometries(parts);
 }
 
-/* ───────────────────── Carte topographique (shader) ───────────────────── */
+/* ───────────────────── Le paysage en terrasses (shader) ───────────────────── */
 
-const groundMaterial = () =>
+const TERRAIN_GLSL = /* glsl */ `
+  #define PEAK ${PEAK.toFixed(1)}
+  #define STEP ${STEP.toFixed(1)}
+  float baseH(vec2 p) {
+    float r = length(p);
+    float a = atan(p.y, p.x);
+    float m = PEAK * exp(-(r * r) / 1600.0) * (1.0 + 0.16 * sin(3.0 * a + r * 0.12) + 0.07 * sin(5.0 * a - r * 0.21));
+    m += 8.0 * exp(-((p.x + 62.0) * (p.x + 62.0) + (p.y + 26.0) * (p.y + 26.0)) / 560.0);
+    m += 10.0 * exp(-((p.x - 70.0) * (p.x - 70.0) + (p.y + 58.0) * (p.y + 58.0)) / 760.0);
+    m += 6.0 * exp(-((p.x - 34.0) * (p.x - 34.0) + (p.y - 78.0) * (p.y - 78.0)) / 420.0);
+    m += 1.5 * sin(p.x * 0.085) * cos(p.y * 0.07) + 0.6 * sin((p.x - p.y) * 0.05);
+    m = mix(m, PEAK, smoothstep(7.5, 4.6, r)); // plateau du sommet, où trône le logo
+    return max(m, 0.0);
+  }
+  // marches douces : assez marquées pour lire les couches, sans dents de scie
+  float terrace(float h) {
+    float s = h / STEP;
+    float k = floor(s);
+    return mix(h, (k + smoothstep(0.25, 1.0, s - k)) * STEP, 0.8);
+  }
+`;
+
+const terrainMaterial = () =>
   new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
+    toneMapped: false,
     uniforms: {
-      uTime: { value: 0 },
-      uLight: { value: 0 },
-      uFocus: { value: new Vector2() },
-      uOpacity: { value: 1 },
+      uBase: { value: new Color('#0a0a0c') },
+      uLine: { value: new Color('#ff5a1f') },
+      uMouse: { value: new Vector2(999, 999) },
+      uBump: { value: 0 },
+      uFogNear: { value: 90 },
+      uFogFar: { value: 280 },
     },
     vertexShader: /* glsl */ `
+      ${TERRAIN_GLSL}
+      uniform vec2 uMouse;
+      uniform float uBump;
       varying vec3 vW;
+      varying float vH;
       void main() {
         vec4 w = modelMatrix * vec4(position, 1.0);
+        float h = baseH(w.xz);
+        // le relief se soulève sous la souris (jamais sur le sommet)
+        float d = distance(w.xz, uMouse);
+        h += uBump * STEP * 1.7 * exp(-d * d / 60.0) * smoothstep(7.0, 10.0, length(w.xz));
+        vH = h;
+        w.y += terrace(h);
         vW = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uLight, uOpacity;
-      uniform vec2 uFocus;
+      #define STEP ${STEP.toFixed(1)}
+      uniform vec3 uBase;
+      uniform vec3 uLine;
+      uniform float uFogNear;
+      uniform float uFogFar;
       varying vec3 vW;
-      float height(vec2 p) {
-        float w = sin(p.x * 0.16 + uTime * 0.05) * cos(p.y * 0.14 - uTime * 0.04) * 1.3
-                + sin((p.x + p.y) * 0.07 + uTime * 0.02) * 1.8
-                + cos(length(p - vec2(-12.0, -26.0)) * 0.22 - uTime * 0.08) * 0.9;
-        float bump = 7.0 * exp(-dot(p, p) / 70.0);                       // le relief
-        float word = 4.0 * exp(-dot(p - vec2(0.0, -44.0), p - vec2(0.0, -44.0)) / 120.0); // le mot
-        return w + bump + word;
-      }
-      float iso(float f, float k) {
-        float g = abs(fract(f - 0.5) - 0.5) / (fwidth(f) * k);
+      varying float vH;
+      float iso(float f, float w) {
+        float g = abs(fract(f - 0.5) - 0.5) / (max(fwidth(f), 1e-4) * w);
         return 1.0 - min(g, 1.0);
       }
       void main() {
-        float f = height(vW.xz) * 1.25;
-        float minor = iso(f, 1.1);
-        float major = iso(f / 5.0, 1.6);
-        float fade = smoothstep(46.0, 4.0, distance(vW.xz, uFocus));
-        vec3 dark = mix(vec3(1.0, 0.35, 0.12), vec3(0.48, 0.16, 0.05), uLight);
-        vec3 col = mix(dark, mix(vec3(1.0, 0.55, 0.3), vec3(0.35, 0.11, 0.03), uLight), major);
-        float a = (minor * 0.16 + major * 0.34) * fade * uOpacity;
-        if (a < 0.003) discard;
-        gl_FragColor = vec4(col, a);
+        vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+        if (n.y < 0.0) n = -n;
+        float diff = clamp(dot(n, normalize(vec3(-0.45, 0.8, 0.4))), 0.0, 1.0);
+        float band = clamp(floor(vW.y / STEP + 0.001), 0.0, 6.0);
+        vec3 col = mix(uBase, uLine, 0.07 + 0.06 * band / 6.0);
+        col *= 0.6 + 0.55 * diff;
+        float minor = iso(vH / (STEP / 3.0), 1.0);
+        float major = iso(vH / STEP, 1.5);
+        col = mix(col, uLine, minor * 0.2 + major * 0.75);
+        float fog = smoothstep(uFogNear, uFogFar, distance(cameraPosition, vW));
+        gl_FragColor = vec4(mix(col, uBase, fog), 1.0);
+        #include <colorspace_fragment>
       }`,
   });
 
@@ -171,16 +208,16 @@ const groundMaterial = () =>
  * m* = variantes mobile.
  */
 const SHOTS = [
-  { sel: '[data-hero]', az: 36, el: 24, dist: 19, sx: 0.32, sy: 0.02, msy: -0.08, spread: 0 },
-  { sel: '.ridge', az: 58, el: 16, dist: 28, sx: 0.36, sy: 0.4, msy: 0.3, spread: 0.4 },
-  { sel: '.manifesto', az: 100, el: 18, dist: 19, sx: 0.3, sy: 0.14, msy: 0.3, spread: 1.25 },
-  { sel: '#services', az: 150, el: 36, dist: 30, sx: -0.3, sy: -0.32, msy: 0.3, spread: 0.7 },
-  { sel: '#methode', az: 214, el: 30, dist: 30, sx: 0.4, sy: -0.32, msy: 0.3, spread: 0, build: true },
-  { sel: '#realisations', az: 262, el: 24, dist: 46, sx: 0.4, sy: 0.42, msy: 0.3, spread: 0 },
-  { sel: '#offres', az: 320, el: 40, dist: 60, sx: 0.44, sy: 0.44, msy: 0.3, spread: 0.3 },
-  { sel: '#contact', az: 360, el: 86, dist: 50, sx: 0.42, sy: 0.42, msx: 0, msy: 0.3, spread: 0 },
-  // la caméra ne s'envole vers le mot qu'à l'arrivée du pied de page
-  { sel: '.footer', az: 360, el: 86, dist: 50, sx: 0.42, sy: 0.42, msx: 0, msy: 0.3, spread: 0 },
+  { sel: '[data-hero]', az: 24, el: 5, dist: 62, sx: 0.22, sy: 0.02, msy: -0.14, spread: 0 },
+  { sel: '.ridge', az: 46, el: 5, dist: 72, sx: 0.22, sy: 0.2, msy: 0.2, spread: 0.3 },
+  { sel: '.manifesto', az: 92, el: 7, dist: 64, sx: 0.28, sy: 0.1, msy: 0.2, spread: 1.25 },
+  { sel: '#services', az: 148, el: 10, dist: 56, sx: -0.28, sy: -0.16, msy: 0.2, spread: 0.7 },
+  { sel: '#methode', az: 208, el: 16, dist: 48, sx: 0.32, sy: -0.2, msy: 0.2, spread: 0, build: true },
+  { sel: '#realisations', az: 262, el: 24, dist: 48, sx: 0.38, sy: 0.38, msy: 0.2, spread: 0 },
+  { sel: '#offres', az: 316, el: 34, dist: 44, sx: 0.4, sy: 0.4, msy: 0.2, spread: 0.3 },
+  { sel: '#contact', az: 360, el: 60, dist: 38, sx: 0.38, sy: 0.36, msx: 0, msy: 0.2, spread: 0 },
+  // la caméra ne s'élève vers le mot qu'à l'arrivée du pied de page
+  { sel: '.footer', az: 360, el: 60, dist: 38, sx: 0.38, sy: 0.36, msx: 0, msy: 0.2, spread: 0 },
   { sel: '[data-giant]', footer: true, az: 360, el: 6, dist: 18, sx: 0, sy: 0, spread: 0 },
 ];
 
@@ -214,18 +251,20 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   }
 
   const scene = new Scene();
-  scene.fog = new Fog(DARK.clone(), 26, 70);
+  scene.fog = new Fog(DARK.clone(), 120, 420);
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.45;
   pmrem.dispose();
 
-  const camera = new PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 200);
+  const camera = new PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 900);
 
   // Lumières
   scene.add(new HemisphereLight(0xfff3ea, 0x2a0f05, 0.9));
   const key = new DirectionalLight(0xfff1e6, 2.6);
-  key.position.set(7, 13, 9);
+  key.position.set(7, PEAK + 13, 9);
+  key.target.position.copy(SUMMIT);
+  scene.add(key.target);
   if (!isMobile) {
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -236,7 +275,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   }
   scene.add(key);
   const rim = new PointLight(0xff5a1f, 55, 32, 1.6);
-  rim.position.set(-7, 4, -6);
+  rim.position.set(-7, PEAK + 4, -6);
   scene.add(rim);
 
   /* ── Le relief : 6 terrasses ── */
@@ -273,37 +312,46 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     relief.add(mesh);
     return mesh;
   });
+  relief.position.copy(SUMMIT);
   scene.add(relief);
 
   // Ombres portées au sol
   if (!isMobile) {
-    const shadowPlane = new Mesh(new PlaneGeometry(40, 40), new ShadowMaterial({ opacity: 0.35 }));
+    const shadowPlane = new Mesh(new PlaneGeometry(16, 16), new ShadowMaterial({ opacity: 0.35 }));
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = -0.002;
+    shadowPlane.position.set(0, PEAK + 0.06, 0);
     shadowPlane.receiveShadow = true;
     scene.add(shadowPlane);
   }
 
-  // Carte topographique
-  const ground = new Mesh(new PlaneGeometry(180, 180), groundMaterial());
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.01;
-  ground.renderOrder = -1;
-  scene.add(ground);
+  // Le paysage : maillage dense au centre, plaine lointaine qui file jusqu'à l'horizon
+  const terrainMat = terrainMaterial();
+  const seg = isMobile ? 190 : 380;
+  const terrainGeo = new PlaneGeometry(260, 260, seg, seg);
+  terrainGeo.rotateX(-Math.PI / 2);
+  const terrain = new Mesh(terrainGeo, terrainMat);
+  terrain.frustumCulled = false;
+  scene.add(terrain);
+  const plainGeo = new PlaneGeometry(3000, 3000, 1, 1);
+  plainGeo.rotateX(-Math.PI / 2);
+  plainGeo.translate(0, -0.6, 0);
+  const plain = new Mesh(plainGeo, terrainMat);
+  plain.renderOrder = -1;
+  scene.add(plain);
 
   // Poussière en suspension
-  const dustCount = isMobile ? 260 : 700;
+  const dustCount = isMobile ? 400 : 1400;
   const dustPos = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) {
-    dustPos[i * 3] = (Math.random() - 0.5) * 60;
-    dustPos[i * 3 + 1] = Math.random() * 14;
-    dustPos[i * 3 + 2] = Math.random() * -80 + 25;
+    dustPos[i * 3] = (Math.random() - 0.5) * 160;
+    dustPos[i * 3 + 1] = 2 + Math.random() * (PEAK + 26);
+    dustPos[i * 3 + 2] = (Math.random() - 0.5) * 160;
   }
   const dustGeo = new BufferGeometry();
   dustGeo.setAttribute('position', new Float32BufferAttribute(dustPos, 3));
   const dust = new Points(
     dustGeo,
-    new PointsMaterial({ color: 0xff7a45, size: 0.06, transparent: true, opacity: 0.55, depthWrite: false, sizeAttenuation: true })
+    new PointsMaterial({ color: 0xff7a45, size: 0.16, transparent: true, opacity: 0.6, depthWrite: false, sizeAttenuation: true })
   );
   scene.add(dust);
 
@@ -375,7 +423,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
         shot.top = top;
       }
       if (isMobile) {
-        shot.dist = s.footer ? shot.dist : s.dist * 1.7;
+        shot.dist = s.footer ? shot.dist : s.dist * 1.6;
         shot.sx = s.msx ?? 0;
         shot.sy = shot.msy ?? shot.sy;
       }
@@ -386,7 +434,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
 
   const target = {};
   const cur = {
-    az: 36, el: 24, dist: 19, sx: 0.32, sy: 0, spread: 0, build: 1, word: 0, light: 0,
+    az: 24, el: 5, dist: 62, sx: 0.22, sy: 0.02, spread: 0, build: 1, word: 0,
   };
   const shotValue = (s, k) => (k === 'build' ? (s.build ? state.methodProgress : 1) : k === 'word' ? (s.footer ? 1 : 0) : s[k]);
   const KEYS = ['az', 'el', 'dist', 'sx', 'sy', 'spread', 'build', 'word'];
@@ -399,8 +447,6 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     const b = anchors[Math.min(i + 1, anchors.length - 1)];
     const t = a === b ? 0 : ease(clamp((y - a.y) / (b.y - a.y), 0, 1));
     for (const k of KEYS) target[k] = lerp(shotValue(a.shot, k), shotValue(b.shot, k), t);
-    // encre du palier en cours (lignes de niveau claires ou foncées)
-    target.light = state.inkDark;
   };
 
   /* ── Entrées : souris, survol des couches, gyroscope ── */
@@ -456,7 +502,17 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   const corner = new Vector3();
   const dotTarget = new Vector3();
   let lastBg = '';
+  let lastLine = '';
   const fogTarget = new Color('#0a0a0c');
+  const lineTarget = new Color('#ff5a1f');
+  const groundPlane = new Plane(new Vector3(0, 1, 0), -STEP * 1.5);
+  const hitPoint = new Vector3();
+  const hitXZ = new Vector2();
+  const mouseXZ = new Vector2(999, 999);
+  let bump = 0;
+  let bumpTarget = 0;
+  let lastMove = 0;
+  window.addEventListener('pointermove', () => (lastMove = time), { passive: true });
 
   const update = (dt) => {
     time += dt;
@@ -467,19 +523,19 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       Object.assign(target, cur);
     }
     const k = reducedMotion ? 1 : 1 - Math.exp(-dt * 3.4);
-    for (const key of [...KEYS, 'light']) cur[key] += (target[key] - cur[key]) * k;
+    for (const key of KEYS) cur[key] += (target[key] - cur[key]) * k;
     smoothPointer.lerp(pointer, 1 - Math.exp(-dt * 2.5));
 
-    // intro : vue de dessus (le logo, à plat) → le relief sort de l'écran
+    // intro : vue de dessus (la carte, le logo au centre) → plongée vers la vallée
     const ie = ease(intro);
-    const az = lerp(0, cur.az + smoothPointer.x * 6, ie) + (reducedMotion ? 0 : time * 0.6 * (1 - cur.word));
-    const el = lerp(89, cur.el + smoothPointer.y * 4, ie);
-    const dist = lerp(isMobile ? 30 : 24, cur.dist, ie);
+    const az = lerp(0, cur.az + smoothPointer.x * 5, ie) + (reducedMotion ? 0 : time * 0.35 * (1 - cur.word));
+    const el = lerp(89, cur.el + smoothPointer.y * 3, ie);
+    const dist = lerp(isMobile ? 120 : 70, cur.dist, ie);
     const sx = lerp(0, cur.sx, ie);
     const sy = lerp(0, cur.sy, ie);
 
     // la cible glisse du relief vers le mot du pied de page
-    tgt.set(0, 1.1, 0).lerp(WORD_POS, cur.word);
+    tgt.set(0, PEAK + 1.1, 0).lerp(WORD_POS, cur.word);
     const azr = degToRad(az);
     const elr = degToRad(el);
     camera.position.set(
@@ -501,6 +557,19 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       document.documentElement.classList.toggle('world-hover', wasHover);
     }
 
+    // le terrain se soulève sous la souris
+    if (pointerActive && !reducedMotion && cur.word < 0.5) {
+      raycaster.setFromCamera(pointer, camera);
+      if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
+        mouseXZ.lerp(hitXZ.set(hitPoint.x, hitPoint.z), 1 - Math.exp(-dt * 8));
+        bumpTarget = 1;
+      } else bumpTarget = 0;
+      if (time - lastMove > 2.5) bumpTarget = 0;
+    } else bumpTarget = 0;
+    bump += (bumpTarget - bump) * (1 - Math.exp(-dt * 3));
+    terrainMat.uniforms.uMouse.value.copy(mouseXZ);
+    terrainMat.uniforms.uBump.value = bump;
+
     // terrasses : montée d'intro, écartement, reconstruction, survol
     slabs.forEach((m, i) => {
       const rise = clamp(intro * 1.9 - i * 0.14, 0.02, 1);
@@ -511,7 +580,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       m.rotation.y = away * 0.06;
       m.material.emissiveIntensity = m.userData.lift * 0.35;
     });
-    relief.position.y = -cur.word * 2;
+    relief.position.y = PEAK - cur.word * 2;
     relief.visible = cur.word < 0.97;
     word.visible = cur.word > 0.02;
     if ((cur.word > 0.25) !== atWord) {
@@ -549,20 +618,20 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       m.position.set(i * 0.11 * depth, -i * 0.11 * depth, -i * 0.22 * depth);
     });
 
-    // sol, poussière, fond
-    const g = ground.material.uniforms;
-    g.uTime.value = time;
-    g.uLight.value = cur.light;
-    g.uFocus.value.set(tgt.x, tgt.z);
-    dust.rotation.y = time * 0.01;
-    dust.position.y = Math.sin(time * 0.2) * 0.3;
-    dust.material.color.setHex(cur.light > 0.5 ? 0x5a1c07 : 0xff7a45);
-    // le brouillard prend la couleur du palier (fond calculé par levels.js)
-    if (state.bgHex !== lastBg) {
+    // poussière, couleurs du paysage (palier en cours, calculé par levels.js)
+    dust.rotation.y = time * 0.012;
+    dust.position.y = Math.sin(time * 0.2) * 0.4;
+    if (state.bgHex !== lastBg || state.lineHex !== lastLine) {
       lastBg = state.bgHex;
+      lastLine = state.lineHex;
       fogTarget.set(state.bgHex);
+      lineTarget.set(state.lineHex);
     }
-    scene.fog.color.lerp(fogTarget, reducedMotion ? 1 : 1 - Math.exp(-dt * 2.5));
+    const kc = reducedMotion ? 1 : 1 - Math.exp(-dt * 2.5);
+    scene.fog.color.lerp(fogTarget, kc);
+    terrainMat.uniforms.uBase.value.lerp(fogTarget, kc);
+    terrainMat.uniforms.uLine.value.lerp(lineTarget, kc);
+    dust.material.color.copy(terrainMat.uniforms.uLine.value);
   };
 
   // Qualité adaptative : on mesure la durée moyenne des images et on ajuste la
@@ -612,7 +681,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     // 3D figée : une image du plan d'ouverture, re-rendue au redimensionnement
     canvas.classList.add('world--static');
     const still = () => {
-      Object.assign(cur, { az: 36, el: 24, dist: isMobile ? 32 : 19, sx: isMobile ? 0 : 0.32, sy: isMobile ? -0.08 : 0 });
+      Object.assign(cur, { az: 24, el: 5, dist: isMobile ? 100 : 62, sx: isMobile ? 0 : 0.22, sy: isMobile ? -0.14 : 0.02 });
       update(0);
       renderer.render(scene, camera);
     };

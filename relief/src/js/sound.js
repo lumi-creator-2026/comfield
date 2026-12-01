@@ -1,0 +1,136 @@
+/**
+ * L'AMBIANCE SONORE — coupée par défaut, activée par le bouton de la navigation.
+ *
+ * Tout est synthétisé en direct (Web Audio), aucun fichier audio :
+ *  - un vent (bruit brun filtré) qui forcit et s'éclaircit avec l'altitude ;
+ *  - une note cristalline à chaque nouveau palier, plus aiguë en montant.
+ */
+import { gsap } from './scroll.js';
+import { $ } from './env.js';
+import { state } from './state.js';
+
+// une note par palier (gamme pentatonique, du départ au sommet)
+const NOTES = [196, 220, 261.63, 293.66, 329.63, 392, 440, 523.25];
+
+export function initSound() {
+  const btn = $('[data-sound]');
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!btn || !AC) return;
+  btn.hidden = false;
+
+  let ctx = null;
+  let master;
+  let windGain;
+  let windFilter;
+  let gustGain;
+  let delay;
+  let on = false;
+  let lastLevel = -1;
+
+  const build = () => {
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0;
+    master.connect(ctx.destination);
+
+    // vent : bruit brun en boucle → passe-bas → volume
+    const len = ctx.sampleRate * 4;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      lastOut = (lastOut + 0.02 * white) / 1.02;
+      data[i] = lastOut * 3.5;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    noise.loop = true;
+    windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'lowpass';
+    windFilter.frequency.value = 320;
+    windFilter.Q.value = 0.8;
+    windGain = ctx.createGain();
+    windGain.gain.value = 0.5;
+    // rafales : un oscillateur très lent fait respirer le vent
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.07;
+    gustGain = ctx.createGain();
+    gustGain.gain.value = 140;
+    lfo.connect(gustGain).connect(windFilter.frequency);
+    noise.connect(windFilter).connect(windGain).connect(master);
+    noise.start();
+    lfo.start();
+
+    // écho léger pour les notes
+    delay = ctx.createDelay(1);
+    delay.delayTime.value = 0.32;
+    const fb = ctx.createGain();
+    fb.gain.value = 0.32;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.35;
+    delay.connect(fb).connect(delay);
+    delay.connect(wet).connect(master);
+  };
+
+  const chime = (level) => {
+    if (!ctx || !on) return;
+    const t = ctx.currentTime;
+    const f = NOTES[Math.max(0, Math.min(NOTES.length - 1, level))];
+    [1, 2.01].forEach((mult, i) => {
+      const o = ctx.createOscillator();
+      o.type = i ? 'sine' : 'triangle';
+      o.frequency.value = f * mult;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(i ? 0.03 : 0.09, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+      o.connect(g);
+      g.connect(master);
+      g.connect(delay);
+      o.start(t);
+      o.stop(t + 1.9);
+    });
+  };
+
+  const set = (value) => {
+    on = value;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.querySelector('.sr-only').textContent = on ? 'Couper le son' : 'Activer le son';
+    document.documentElement.classList.toggle('sound-on', on);
+    if (on) {
+      if (!ctx) build();
+      ctx.resume();
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setTargetAtTime(0.9, ctx.currentTime, 0.4);
+      lastLevel = Math.round(state.level);
+      chime(lastLevel);
+    } else if (ctx) {
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
+      setTimeout(() => !on && ctx.suspend(), 900);
+    }
+  };
+  btn.addEventListener('click', () => set(!on));
+
+  // le vent suit l'altitude ; une note à chaque nouveau palier
+  gsap.ticker.add(() => {
+    if (!ctx || !on) return;
+    const lv = Math.min(state.level, 7);
+    const t = ctx.currentTime;
+    windFilter.frequency.setTargetAtTime(260 + lv * 150, t, 0.6);
+    windGain.gain.setTargetAtTime(0.35 + lv * 0.09, t, 0.6);
+    gustGain.gain.setTargetAtTime(120 + lv * 40, t, 0.6);
+    const r = Math.round(lv);
+    if (r !== lastLevel) {
+      lastLevel = r;
+      chime(r);
+    }
+  });
+
+  // onglet masqué : silence
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx || !on) return;
+    if (document.hidden) ctx.suspend();
+    else ctx.resume();
+  });
+}

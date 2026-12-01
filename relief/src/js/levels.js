@@ -15,6 +15,8 @@ import { createTerrain } from './terrain.js';
 // palier → couleur de fond, altitude, nom affiché par l'altimètre
 const COLORS = ['#0a0a0c', '#5a1c07', '#9a3510', '#d9481a', '#ff5a1f', '#ffb08a', '#f4f1ec', '#0a0a0c'];
 const ALT = [0, 140, 280, 410, 530, 620, 694, 694];
+// couleur des courbes de niveau du paysage, par palier
+const LINES = ['#ff5a1f', '#ff5a1f', '#ffb08a', '#5a1c07', '#7a2a0c', '#d9481a', '#ff5a1f', '#ff5a1f'];
 const NAMES = ['Départ', 'Manifeste', 'Services', 'Méthode', 'Réalisations', 'Offres', 'Sommet', 'Vue d’en haut'];
 
 const rgb = COLORS.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
@@ -125,6 +127,7 @@ export function initLevels() {
     if (!terrain) backdrop.style.backgroundColor = hex(c);
     const centerLv = levelAt(probe);
     state.bgHex = terrain ? COLORS[centerLv] : hex(c);
+    state.lineHex = LINES[centerLv];
     state.level = Math.min(level, 6);
     state.inkDark = isDark[centerLv] ? 1 : 0;
 
