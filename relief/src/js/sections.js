@@ -1,5 +1,6 @@
 import { gsap, ScrollTrigger, lenis } from './scroll.js';
 import { $, $$, clamp, finePointer, reducedMotion } from './env.js';
+import { state } from './state.js';
 
 /* ───────────── Découpage en mots (masque + translation) ───────────── */
 export function splitWords(el) {
@@ -150,11 +151,13 @@ export function initMethod() {
   const steps = $$('[data-step]', section);
   const line = $('[data-method-line]', section);
   if (reducedMotion) {
+    state.methodProgress = 1;
     steps.forEach((s) => s.classList.add('is-active'));
     line.parentElement.style.setProperty('--p', 1);
     return;
   }
   const light = (p) => {
+    state.methodProgress = p;
     line.style.setProperty('--p', p.toFixed(4));
     steps.forEach((s, i) => s.classList.toggle('is-active', p >= i / steps.length + 0.02 || (i === 0 && p > 0.001)));
   };
@@ -230,6 +233,8 @@ export function initFooter() {
   const giant = $('[data-giant]');
   if (!giant) return;
   const svg = $('.giant', giant);
+  giant.addEventListener('pointerenter', () => (state.giantHover = true));
+  giant.addEventListener('pointerleave', () => (state.giantHover = false));
   if (reducedMotion) {
     giant.style.setProperty('--depth', 3);
     return;

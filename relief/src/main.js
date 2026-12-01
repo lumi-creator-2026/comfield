@@ -5,6 +5,8 @@ import { initForm } from './js/form.js';
 import { ScrollTrigger } from './js/scroll.js';
 import { reducedMotion, isMobile } from './js/env.js';
 
+const worldModule = import('./js/world.js');
+
 initCommon();
 initMarquee();
 initManifesto();
@@ -19,29 +21,21 @@ runPreloader().then(() => {
   initReveals();
   deployLogo($('.nav .logo'));
   ScrollTrigger.refresh();
-  loadHero3D();
+  startWorld();
 });
 
 /**
- * Three.js (≈ 150 Ko gzip) est chargé en différé : à la première interaction
- * (souris, toucher, molette, clavier, défilement). D'ici là, un repli statique
- * en CSS occupe la scène — le premier affichage reste ultra léger.
+ * Le monde 3D (three.js, ≈ 150 Ko gzip) se télécharge pendant le préchargement,
+ * puis démarre à l'ouverture du rideau. Sans carte graphique ou sans WebGL,
+ * l'illustration statique du hero reste en place.
  */
-function loadHero3D() {
-  const stage = $('[data-stage]');
-  if (!stage) return;
-  const events = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll'];
-  let started = false;
-  const start = () => {
-    if (started) return;
-    started = true;
-    events.forEach((ev) => removeEventListener(ev, start));
-    import('./js/hero3d.js')
-      .then(({ initHero3D }) => initHero3D(stage, { reducedMotion, isMobile, ScrollTrigger }))
-      .catch((err) => console.warn('[Relief] Scène 3D indisponible, repli statique.', err));
-  };
-  events.forEach((ev) => addEventListener(ev, start, { passive: true, once: true }));
-  if (reducedMotion || new URLSearchParams(location.search).has('3d')) start();
+function startWorld() {
+  const canvas = $('[data-world]');
+  const backdrop = $('[data-backdrop]');
+  if (!canvas) return;
+  worldModule
+    .then(({ initWorld }) => initWorld({ canvas, backdrop, reducedMotion, isMobile, ScrollTrigger }))
+    .catch((err) => console.warn('[Relief] Scène 3D indisponible, repli statique.', err));
 }
 
 // Recalcule les positions une fois les polices chargées (hauteurs de titres).

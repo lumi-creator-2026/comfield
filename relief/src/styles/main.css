@@ -1458,3 +1458,98 @@ html:not(.js) .manifesto__title .w { color: var(--text); }
   .card, .offer__face { transform: none !important; }
 }
 .reduced .success__check circle, .reduced .success__check path { stroke-dashoffset: 0; }
+
+/* ==========================================================================
+   LE MONDE 3D — scène fixe derrière tout le site
+   ========================================================================== */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg);
+  pointer-events: none;
+}
+.world {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.4s var(--ease);
+}
+.has-world .world { opacity: 1; }
+.world--static { position: absolute; height: 100svh; }
+.has-world body { background: transparent; }
+main, .footer { position: relative; z-index: 1; }
+.has-world .hero__fallback { display: none; }
+.has-world .hero::before { display: none; }
+
+/* La Méthode devient « claire » par le fond 3D lui-même (le monde passe au blanc cassé) */
+.has-world .method {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.has-world .method__pin { pointer-events: none; }
+.has-world .method__pin > * { pointer-events: auto; }
+@media (min-width: 960px) {
+  .has-world .method__track { margin-top: auto; }
+  .has-world .method__pin { justify-content: space-between; }
+}
+.world-light .cursor__ring::before { border-color: rgba(10, 10, 12, 0.5); }
+.world-light .nav.is-scrolled { background: rgba(244, 241, 236, 0.7); }
+.world-light .nav.is-scrolled .nav__link { color: #4a4850; }
+.world-light .nav.is-scrolled .logo { --logo-ink: var(--bg); --logo-top: var(--bg); }
+.world-hover .cursor__ring::before { transform: scale(1.7); border-color: var(--accent); background: rgba(255, 90, 31, 0.12); }
+
+/* Texte lisible par-dessus la scène */
+.has-world .hero__lead,
+.has-world .manifesto__text,
+.has-world .section-head__aside { text-shadow: 0 1px 18px rgba(10, 10, 12, 0.9); }
+.has-world .manifesto__title { text-shadow: 0 2px 30px rgba(10, 10, 12, 0.6); }
+
+/* Pied de page : le mot géant est rendu en 3D par la scène */
+.has-world .footer { border-top: 0; }
+.has-world .giant { opacity: 0 !important; }
+.has-world .footer__giant { min-height: 46vh; display: flex; flex-direction: column; justify-content: flex-end; }
+
+/* ==========================================================================
+   PROFONDEUR DES CARTES — le contenu sort de la carte au survol
+   ========================================================================== */
+.card { transform-style: preserve-3d; }
+.card__icon,
+.card__title,
+.card__text { transition: transform 0.5s var(--ease-out); }
+.card__icon { transform: translateZ(calc(var(--s) * 60px)); }
+.card__title { transform: translateZ(calc(var(--s) * 36px)); }
+.card__text { transform: translateZ(calc(var(--s) * 18px)); }
+
+.offer { --rx: 0deg; --ry: 0deg; }
+.offer__face {
+  transform-style: preserve-3d;
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translate(calc(var(--s) * -8px), calc(var(--s) * -8px));
+}
+.offer__price,
+.offer__name,
+.offer__badge,
+.offer .btn { transition: transform 0.5s var(--ease-out), box-shadow 0.14s var(--ease); }
+.offer__price { transform: translateZ(calc(var(--s) * 56px)); }
+.offer__name { transform: translateZ(calc(var(--s) * 30px)); }
+.offer__badge { transform: translateZ(calc(var(--s) * 70px)); }
+.offer .btn { transform: translateZ(calc(var(--s) * 40px)); }
+.offer .btn:active { transform: translateZ(calc(var(--s) * 40px)) translate(4px, 4px); }
+.offer__stack { transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)); }
+
+/* Projets : l'aperçu se décolle en 3D */
+.project { perspective: 1200px; }
+.project__media { transition: transform 0.7s var(--ease-out), box-shadow 0.7s var(--ease-out); }
+.project:hover .project__media {
+  transform: rotateX(4deg) rotateY(-6deg) translate3d(-6px, -8px, 30px);
+  box-shadow: 6px 6px 0 var(--l3), 12px 12px 0 var(--l2), 18px 18px 0 var(--l1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card__icon, .card__title, .card__text, .offer__price, .offer__name, .offer__badge, .offer .btn { transform: none !important; }
+}
