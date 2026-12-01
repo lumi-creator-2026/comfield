@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Relief">
+  <rect width="1024" height="1024" rx="240" fill="#0A0A0C"/>
+  <g transform="translate(205 205)">
+    <rect class="layer layer-1" width="615" height="615" rx="175" fill="#5A1C07"/>
+    <rect class="layer layer-2" width="533" height="533" rx="154" fill="#9A3510"/>
+    <rect class="layer layer-3" width="451" height="451" rx="133" fill="#D9481A"/>
+    <rect class="layer layer-4" width="369" height="369" rx="112" fill="#FF5A1F"/>
+    <rect class="layer layer-5" width="287" height="287" rx="91" fill="#FFB08A"/>
+    <rect class="layer layer-6" width="205" height="205" rx="70" fill="#F4F1EC"/>
+  </g>
+</svg>

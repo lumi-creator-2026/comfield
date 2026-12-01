@@ -1,0 +1,33 @@
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+    <header class="nav" data-nav>
+      <div class="nav__inner">
+        <a class="nav__logo" href="/" aria-label="Relief — accueil" data-logo>
+          <!--@include partials/logo.html-->
+        </a>
+        <nav class="nav__links" aria-label="Navigation principale">
+          <a href="/#services" class="nav__link">Services</a>
+          <a href="/#methode" class="nav__link">Méthode</a>
+          <a href="/#offres" class="nav__link">Offres</a>
+          <a href="/#contact" class="btn btn--primary btn--sm magnetic">Lancer mon projet</a>
+        </nav>
+        <button class="nav__burger" type="button" aria-expanded="false" aria-controls="menu" data-burger>
+          <span class="sr-only">Ouvrir le menu</span>
+          <span class="nav__burger-lines" aria-hidden="true"><i></i><i></i></span>
+        </button>
+      </div>
+    </header>
+
+    <div class="menu" id="menu" data-menu hidden>
+      <div class="menu__stack" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <nav class="menu__inner" aria-label="Menu mobile">
+        <a href="/#services" class="menu__link"><span>Services</span></a>
+        <a href="/#methode" class="menu__link"><span>Méthode</span></a>
+        <a href="/#offres" class="menu__link"><span>Offres</span></a>
+        <a href="/#realisations" class="menu__link"><span>Réalisations</span></a>
+        <a href="/#contact" class="menu__link menu__link--accent"><span>Lancer mon projet</span></a>
+        <div class="menu__contact">
+          <a href="tel:+32491128788">0491 12 87 88</a>
+          <a href="mailto:noa26.baldi@hotmail.com">noa26.baldi@hotmail.com</a>
+        </div>
+      </nav>
+    </div>
