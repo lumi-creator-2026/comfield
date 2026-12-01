@@ -1796,6 +1796,37 @@ html:not(.js) .section-title { --e: 1; }
 .sound-on .nav__sound-bars i:nth-child(4) { animation-delay: -0.15s; }
 @keyframes sound-bar { from { height: 3px; } to { height: 14px; } }
 .nav__sound-label { font-size: 0.6875rem; }
+/* Invitation au son, une seule fois, à l'arrivée */
+.nav__sound { position: relative; }
+.nav__sound-hint {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--nav-ink, #f4f1ec);
+  color: var(--nav-bg-now, #0a0a0c);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition: opacity 0.5s var(--ease), transform 0.5s var(--ease);
+}
+.nav__sound-hint::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: 24px;
+  width: 9px;
+  height: 9px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.sound-hint .nav__sound-hint { opacity: 1; transform: none; }
+.sound-hint .nav__sound { border-color: var(--accent); }
 @media (max-width: 420px) { .nav__sound-label { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sound-on .nav__sound-bars i { animation: none; height: 10px; } }
 

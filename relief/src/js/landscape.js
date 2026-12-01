@@ -115,6 +115,9 @@ export async function makeLandscape({ peak, isMobile }) {
       uTime: { value: 0 },
       uMouse: { value: new Vector2(999, 999) },
       uBump: { value: 0 },
+      uLamp: { value: 0 },
+      uLampPos: { value: new Vector3(999, -99, 999) },
+      uCloud: { value: 0.6 },
       uDpr: { value: 1 },
       uFog: { value: 215 },
     },
@@ -133,6 +136,7 @@ export async function makeLandscape({ peak, isMobile }) {
       varying float vSh;
       varying float vPig;
       varying float vDrift;
+      varying float vCloud;
       float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p) {
         vec2 i = floor(p), f = fract(p);
@@ -144,7 +148,7 @@ export async function makeLandscape({ peak, isMobile }) {
         // le relief se soulève sous la souris (jamais sur le sommet)
         vec2 d = w.xz - uMouse;
         float g = exp(-dot(d, d) / 70.0) * smoothstep(8.0, 12.0, length(w.xz)) * uBump;
-        float lift = g * ${(STEP * 1.6).toFixed(2)};
+        float lift = g * ${STEP.toFixed(2)};
         w.y += lift;
         vec2 grad = -2.0 * d / 70.0 * lift;
         vN = normalize(normal - vec3(grad.x, 0.0, grad.y));
@@ -153,6 +157,9 @@ export async function makeLandscape({ peak, isMobile }) {
         // variations lentes (pigment, nappes de brume) : calculées par sommet, pas par pixel
         vPig = vn(w.xz * 0.045) * 0.6 + vn(w.xz * 0.14 + 7.3) * 0.4;
         vDrift = vn(w.xz * 0.032 + uTime * vec2(0.045, 0.018)) * 0.65 + vn(w.xz * 0.085 - uTime * vec2(0.025, 0.05)) * 0.35;
+        // ombres de nuages : de grandes taches qui glissent lentement sur le relief
+        vec2 cq = w.xz * 0.012 + uTime * vec2(0.021, 0.009);
+        vCloud = smoothstep(0.5, 0.78, vn(cq) * 0.7 + vn(cq * 2.3 + 4.1) * 0.3);
         vW = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
@@ -170,12 +177,16 @@ export async function makeLandscape({ peak, isMobile }) {
       uniform float uTime;
       uniform float uFog;
       uniform float uDpr;
+      uniform vec3 uLampPos;
+      uniform float uLamp;
+      uniform float uCloud;
       varying vec3 vW;
       varying vec3 vN;
       varying float vOcc;
       varying float vSh;
       varying float vPig;
       varying float vDrift;
+      varying float vCloud;
       ${GLSL_SKY}
       float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float iso(float f, float px) {
@@ -197,7 +208,7 @@ export async function makeLandscape({ peak, isMobile }) {
 
         // lumière : ciel (plus forte sur les replats) + soleil (ombres portées précalculées)
         float ndl = clamp((dot(n, uSunDir) + 0.2) / 1.2, 0.0, 1.0);
-        float sun = ndl * vSh;
+        float sun = ndl * vSh * (1.0 - vCloud * uCloud);
         float skyL = 0.62 + 0.38 * n.y;
         // ombres d'un peintre : chaudes (pêche, brique), jamais grises
         vec3 tint = mix(vec3(1.0, 0.68, 0.56), vec3(1.0), clamp(sun * 2.2, 0.0, 1.0));
@@ -218,7 +229,13 @@ export async function makeLandscape({ peak, isMobile }) {
         float fade = 1.0 - smoothstep(70.0, 190.0, dist);
         float major = iso(vW.y / ${STEP.toFixed(2)} + 0.5, 1.3);
         float minor = iso(vW.y / ${(STEP / 2).toFixed(2)} + 0.25, 0.85);
-        col = mix(col, lineCol, (minor * 0.12 + major * 0.8) * fade);
+        // la souris est une lampe : elle réchauffe le sol et révèle les courbes autour d'elle
+        vec3 dm = vW - uLampPos;
+        float lamp = exp(-dot(dm, dm) / 70.0) * uLamp;
+        float fine = iso(vW.y / ${(STEP / 4).toFixed(2)} + 0.125, 0.7);
+        col += uLine * lamp * 0.28;
+        lineCol = mix(lineCol, mix(uLine, vec3(1.0, 0.8, 0.6), 0.28) * 1.3, lamp);
+        col = mix(col, lineCol, clamp((minor * (0.12 + 0.5 * lamp) + major * 0.8 + fine * 0.28 * lamp) * fade, 0.0, 1.0));
 
         // couleur de l'air dans cette direction (identique au ciel peint à l'horizon)
         vec3 air = uHorizon + skyGlow(rd, uSkySun, uSunCol, uGlow);
@@ -305,5 +322,25 @@ export async function makeLandscape({ peak, isMobile }) {
   );
   stars.frustumCulled = false;
 
-  return { terrain, plain, material, stars };
+  /** Altitude du sol (interpolée) en (x, z) : la caméra ne traverse jamais le relief. */
+  const row = N + 1;
+  const cell = SIZE / N;
+  const half = SIZE / 2;
+  const hy = data.y;
+  const ground = (x, z) => {
+    const gx = (x + half) / cell;
+    const gz = (z + half) / cell;
+    if (gx < 0 || gz < 0 || gx >= N || gz >= N) return 0;
+    const i = Math.floor(gx);
+    const j = Math.floor(gz);
+    const fx = gx - i;
+    const fz = gz - j;
+    const a = hy[j * row + i];
+    const b = hy[j * row + i + 1];
+    const c = hy[(j + 1) * row + i];
+    const d = hy[(j + 1) * row + i + 1];
+    return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+  };
+
+  return { terrain, plain, material, stars, ground };
 }

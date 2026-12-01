@@ -17,7 +17,7 @@ export const SUN_COL = ['#ff6d30', '#ff8646', '#ffa36c', '#ffc59c', '#ffdcc2', '
 // hauteur de la lumière (degrés) : les ombres raccourcissent à mesure qu'on monte
 export const LIGHT_EL = [7, 9, 12, 16, 21, 27, 34, 7];
 // hauteur du disque dans le ciel (degrés) : posé sur l'horizon au départ
-export const SKY_EL = [-1.5, 2.4, 6, 11, 17, 23, 30, -1.5];
+export const SKY_EL = [2.8, 3.8, 6, 11, 17, 23, 30, -1.5];
 // force du halo
 export const GLOW = [1, 0.9, 0.7, 0.55, 0.45, 0.4, 0.35, 1];
 // contraste soleil / ombre : dramatique à l'aube, doux en plein jour
@@ -25,7 +25,7 @@ export const SUN_INT = [2.4, 2.1, 1.7, 1.25, 0.95, 0.7, 0.55, 2.4];
 export const AMB = [0.85, 0.88, 0.9, 0.92, 0.95, 0.97, 1, 0.85];
 
 // le soleil se lève derrière la montagne, face au plan d'ouverture
-export const SUN_AZ = 197;
+export const SUN_AZ = 195;
 // les ombres portées sont précalculées pour ces deux hauteurs, puis fondues
 export const LOW_EL = 7;
 export const HIGH_EL = 34;

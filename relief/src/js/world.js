@@ -35,7 +35,6 @@ import {
   Fog,
   Raycaster,
   CanvasTexture,
-  Plane,
   SRGBColorSpace,
   NeutralToneMapping,
   PMREMGenerator,
@@ -50,6 +49,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { state } from './state.js';
 import { gsap } from './scroll.js';
 import { makeLandscape } from './landscape.js';
+import { makeBirds } from './birds.js';
 import { HORIZON, SUN_COL, LIGHT_EL, SKY_EL, GLOW, SUN_INT, AMB, SUN_AZ, LOW_EL, HIGH_EL, at, sunDir } from './sky.js';
 
 const PALETTE = ['#5A1C07', '#9A3510', '#D9481A', '#FF5A1F', '#FFB08A', '#F4F1EC'];
@@ -62,6 +62,7 @@ const STEP = PEAK / 6; // hauteur d'une terrasse du paysage
 const SUMMIT = new Vector3(0, PEAK, 0);
 const WORD_POS = new Vector3(0, PEAK + 9, -12); // le mot « relief » du pied de page
 const WORD_W = 12.4; // largeur du mot avec son extrusion
+const FOV = 34; // champ de vision au repos (il s'ouvre un peu avec la vitesse)
 
 const { clamp, lerp, smoothstep, degToRad } = MathUtils;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -148,16 +149,18 @@ function wordGeometry(radial) {
  * m* = variantes mobile.
  */
 const SHOTS = [
-  { sel: '[data-hero]', az: 24, el: 5, dist: 62, sx: 0.22, sy: 0.02, msy: -0.2, spread: 0 },
-  { sel: '.ridge', az: 46, el: 5, dist: 72, sx: 0.22, sy: 0.2, msy: 0.2, spread: 0.3 },
-  { sel: '.manifesto', az: 92, el: 7, dist: 64, sx: 0.28, sy: 0.1, msy: 0.2, spread: 1.25 },
-  { sel: '#services', az: 148, el: 10, dist: 56, sx: -0.28, sy: -0.16, msy: 0.2, spread: 0.7 },
-  { sel: '#methode', az: 208, el: 16, dist: 48, sx: 0.32, sy: -0.2, msy: 0.2, spread: 0, build: true },
-  { sel: '#realisations', az: 262, el: 24, dist: 48, sx: 0.38, sy: 0.38, msy: 0.2, spread: 0 },
-  { sel: '#offres', az: 316, el: 34, dist: 44, sx: 0.4, sy: 0.4, msy: 0.2, spread: 0.3 },
-  { sel: '#contact', az: 360, el: 60, dist: 38, sx: 0.38, sy: 0.36, msx: 0, msy: 0.2, spread: 0 },
+  // départ au pied de la montagne, dans la vallée : on lève les yeux vers le sommet…
+  { sel: '[data-hero]', az: 24, el: -8, dist: 88, sx: 0.22, sy: 0.04, msy: -0.16, spread: 0 },
+  { sel: '.ridge', az: 46, el: -5, dist: 86, sx: 0.22, sy: 0.2, msy: 0.2, spread: 0.3 },
+  // … puis on monte vraiment, palier après palier, jusqu'au-dessus du sommet
+  { sel: '.manifesto', az: 92, el: -1, dist: 74, sx: 0.28, sy: 0.1, msy: 0.2, spread: 1.25 },
+  { sel: '#services', az: 148, el: 5, dist: 62, sx: -0.28, sy: -0.16, msy: 0.2, spread: 0.7 },
+  { sel: '#methode', az: 208, el: 13, dist: 50, sx: 0.32, sy: -0.2, msy: 0.2, spread: 0, build: true },
+  { sel: '#realisations', az: 262, el: 22, dist: 48, sx: 0.38, sy: 0.38, msy: 0.2, spread: 0 },
+  { sel: '#offres', az: 316, el: 32, dist: 44, sx: 0.4, sy: 0.4, msy: 0.2, spread: 0.3 },
+  { sel: '#contact', az: 360, el: 58, dist: 38, sx: 0.38, sy: 0.36, msx: 0, msy: 0.2, spread: 0 },
   // la caméra ne s'élève vers le mot qu'à l'arrivée du pied de page
-  { sel: '.footer', az: 360, el: 60, dist: 38, sx: 0.38, sy: 0.36, msx: 0, msy: 0.2, spread: 0 },
+  { sel: '.footer', az: 360, el: 58, dist: 38, sx: 0.38, sy: 0.36, msx: 0, msy: 0.2, spread: 0 },
   { sel: '[data-giant]', footer: true, az: 360, el: 6, dist: 18, sx: 0, sy: 0, spread: 0 },
 ];
 
@@ -198,7 +201,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   scene.environmentIntensity = 0.45;
   pmrem.dispose();
 
-  const camera = new PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 900);
+  const camera = new PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 900);
 
   // Lumières
   scene.add(new HemisphereLight(0xfff3ea, 0x2a0f05, 0.9));
@@ -275,6 +278,13 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   land.stars.material.uniforms.uDpr.value = dpr;
   scene.add(land.plain, land.terrain, land.stars);
 
+  // des rapaces tournent haut dans le ciel, du côté du soleil, portés par l'air chaud
+  const birdsAt = new Vector3(Math.sin(degToRad(198)) * 180, PEAK + 52, Math.cos(degToRad(198)) * 180);
+  const birds = makeBirds({ center: birdsAt, count: isMobile ? 4 : 5 });
+  scene.add(birds.mesh);
+  const birdCol = new Color();
+  const birdDark = new Color('#0b0503');
+
   // Poussière en suspension
   const dustCount = isMobile ? 300 : 900;
   const dustPos = new Float32Array(dustCount * 3);
@@ -347,7 +357,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
         const top = rect.top + scrollY - max;
         const svgW = el.querySelector('svg')?.getBoundingClientRect().width || rect.width;
         const frac = Math.min(0.94, svgW / innerWidth);
-        const t = Math.tan(degToRad(camera.fov / 2));
+        const t = Math.tan(degToRad(FOV / 2));
         shot.dist = WORD_W / (frac * 2 * t * (innerWidth / innerHeight));
         const svg = el.querySelector('svg');
         const sr = svg ? svg.getBoundingClientRect() : rect;
@@ -451,8 +461,33 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   state.sky = sky;
   const fogTarget = new Color('#0a0a0c');
   const lineTarget = new Color('#ff5a1f');
-  const groundPlane = new Plane(new Vector3(0, 1, 0), -STEP * 1.5);
   const hitPoint = new Vector3();
+  let lastSY = scrollY;
+  let speed = 0;
+  // point du relief sous la souris (marche le long du rayon, puis dichotomie)
+  const hitGround = (ray, out) => {
+    const o = ray.origin;
+    const d = ray.direction;
+    let prev = 0;
+    let t = 0.5;
+    for (let i = 0; i < 220 && t < 420; i++) {
+      const h = o.y + d.y * t - land.ground(o.x + d.x * t, o.z + d.z * t);
+      if (h < 0) {
+        let a = prev;
+        let b = t;
+        for (let k = 0; k < 7; k++) {
+          const mid = (a + b) / 2;
+          if (o.y + d.y * mid - land.ground(o.x + d.x * mid, o.z + d.z * mid) < 0) b = mid;
+          else a = mid;
+        }
+        out.set(o.x + d.x * b, o.y + d.y * b, o.z + d.z * b);
+        return true;
+      }
+      prev = t;
+      t += Math.max(0.35, h * 0.45);
+    }
+    return false;
+  };
   const hitXZ = new Vector2();
   const mouseXZ = new Vector2(999, 999);
   let bump = 0;
@@ -481,6 +516,13 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     const sx = lerp(0, cur.sx, ie);
     const sy = lerp(0, cur.sy, ie);
 
+    // vitesse de défilement : le champ s'ouvre et la caméra s'incline, comme un drone en vol
+    const sY = scrollY;
+    const v = dt > 0 ? (sY - lastSY) / dt : 0;
+    lastSY = sY;
+    if (!reducedMotion) speed += (clamp(v / 2400, -1, 1) - speed) * (1 - Math.exp(-dt * 2.6));
+    const calm = 1 - cur.word;
+
     // la cible glisse du relief vers le mot du pied de page
     tgt.set(0, PEAK + 1.1, 0).lerp(WORD_POS, cur.word);
     const azr = degToRad(az);
@@ -490,7 +532,12 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       tgt.y + dist * Math.sin(elr),
       tgt.z + dist * Math.cos(elr) * Math.cos(azr)
     );
+    // le relief est solide : la caméra passe toujours au-dessus du sol
+    const floor = land.ground(camera.position.x, camera.position.z) + 3.2;
+    if (camera.position.y < floor) camera.position.y = floor;
     camera.lookAt(tgt);
+    camera.rotateZ(-speed * 0.05 * calm);
+    camera.fov = FOV + Math.abs(speed) * 7 * calm;
     camera.setViewOffset(innerWidth, innerHeight, -sx * innerWidth, sy * innerHeight, innerWidth, innerHeight);
     camera.updateMatrixWorld();
     const me = camera.matrixWorld.elements;
@@ -516,8 +563,9 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     // le terrain se soulève sous la souris
     if (pointerActive && !reducedMotion && cur.word < 0.5) {
       raycaster.setFromCamera(pointer, camera);
-      if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
+      if (hitGround(raycaster.ray, hitPoint)) {
         mouseXZ.lerp(hitXZ.set(hitPoint.x, hitPoint.z), 1 - Math.exp(-dt * 8));
+        TU.uLampPos.value.lerp(hitPoint, 1 - Math.exp(-dt * 10));
         bumpTarget = 1;
       } else bumpTarget = 0;
       if (time - lastMove > 2.5) bumpTarget = 0;
@@ -620,6 +668,14 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
 
     // étoiles : seulement quand le ciel est sombre ; elles scintillent
     const night = 1 - Math.min(1, TU.uBase.value.getHSL(hsl).l * 6);
+    // la lampe de la souris : vive la nuit, discrète en plein jour
+    TU.uLamp.value = bump * (0.35 + 0.65 * night);
+    // de nuit, la lampe suffit ; de jour, le relief se soulève sous la souris
+    TU.uBump.value = bump * (1 - 0.85 * night);
+    // les oiseaux : silhouettes sombres, adoucies par la distance (perspective atmosphérique)
+    birds.update(time);
+    birdCol.copy(birdDark).lerp(TU.uHorizon.value, 0.12 + 0.35 * (1 - night));
+    birds.setColor(birdCol, 0.9);
     const su = land.stars.material.uniforms;
     su.uOpacity.value = 0.85 * night;
     su.uTime.value = time;

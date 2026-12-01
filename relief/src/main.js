@@ -2,7 +2,7 @@ import { initCommon, curtainIn, deployLogo, $ } from './js/common.js';
 import { runPreloader } from './js/preloader.js';
 import { heroIntro, initReveals, initRidge, initManifesto, initMethod, initWork, initStrata, initPeaks } from './js/sections.js';
 import { initLevels } from './js/levels.js';
-import { initSound } from './js/sound.js';
+import { initSound, hintSound } from './js/sound.js';
 import { initForm } from './js/form.js';
 import { ScrollTrigger } from './js/scroll.js';
 import { reducedMotion, isMobile } from './js/env.js';
@@ -25,6 +25,7 @@ runPreloader().then(() => {
   deployLogo($('.nav .logo'));
   ScrollTrigger.refresh();
   startWorld();
+  hintSound();
 });
 
 /**

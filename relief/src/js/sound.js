@@ -12,6 +12,29 @@ import { state } from './state.js';
 // une note par palier (gamme pentatonique, du départ au sommet)
 const NOTES = [196, 220, 261.63, 293.66, 329.63, 392, 440, 523.25];
 
+/**
+ * Invitation discrète à activer le son, une seule fois par visiteur, après
+ * l'ouverture. Elle disparaît au premier défilement ou au bout de 7 s.
+ */
+export function hintSound() {
+  const root = document.documentElement;
+  const btn = $('[data-sound]');
+  if (!btn || btn.hidden || root.classList.contains('sound-on')) return;
+  try {
+    if (localStorage.getItem('relief-sound-hint')) return;
+    localStorage.setItem('relief-sound-hint', '1');
+  } catch {
+    /* stockage indisponible : on invite quand même */
+  }
+  setTimeout(() => {
+    if (root.classList.contains('sound-on')) return;
+    root.classList.add('sound-hint');
+    const off = () => root.classList.remove('sound-hint');
+    setTimeout(off, 7000);
+    addEventListener('scroll', off, { once: true, passive: true });
+  }, 2400);
+}
+
 export function initSound() {
   const btn = $('[data-sound]');
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -110,15 +133,27 @@ export function initSound() {
       setTimeout(() => !on && ctx.suspend(), 900);
     }
   };
-  btn.addEventListener('click', () => set(!on));
+  btn.addEventListener('click', () => {
+    document.documentElement.classList.remove('sound-hint');
+    set(!on);
+  });
 
-  // le vent suit l'altitude ; une note à chaque nouveau palier
+  // le vent suit l'altitude et forcit quand on monte vite ; une note à chaque nouveau palier
+  let lastY = scrollY;
+  let lastT = performance.now();
+  let speed = 0;
   gsap.ticker.add(() => {
+    const now = performance.now();
+    const dt = Math.max(1, now - lastT) / 1000;
+    lastT = now;
+    const v = Math.abs(scrollY - lastY) / dt;
+    lastY = scrollY;
+    speed += (Math.min(1, v / 2600) - speed) * Math.min(1, dt * 3);
     if (!ctx || !on) return;
     const lv = Math.min(state.level, 7);
     const t = ctx.currentTime;
-    windFilter.frequency.setTargetAtTime(260 + lv * 150, t, 0.6);
-    windGain.gain.setTargetAtTime(0.35 + lv * 0.09, t, 0.6);
+    windFilter.frequency.setTargetAtTime(260 + lv * 150 + speed * 950, t, 0.25);
+    windGain.gain.setTargetAtTime(0.35 + lv * 0.09 + speed * 0.5, t, 0.25);
     gustGain.gain.setTargetAtTime(120 + lv * 40, t, 0.6);
     const r = Math.round(lv);
     if (r !== lastLevel) {
