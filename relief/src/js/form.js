@@ -148,6 +148,9 @@ export function initForm() {
   const submit = $('[data-submit]', form);
   const success = $('[data-success]', form);
   const renderEstimate = initEstimate(form);
+  if (import.meta.env.VITE_DEMO) {
+    status.textContent = 'Prototype : l’envoi est simulé, aucun message n’est envoyé.';
+  }
   initChooseButtons(form, renderEstimate);
 
   // validation en direct : à la sortie du champ, puis à chaque frappe une fois touché
@@ -208,7 +211,7 @@ export function initForm() {
     };
 
     if (!WEB3FORMS_KEY) {
-      if (import.meta.env.DEV) {
+      if (import.meta.env.DEV || import.meta.env.VITE_DEMO) {
         console.info('[Relief] Pas de VITE_WEB3FORMS_KEY : envoi simulé en développement.', payload);
         return showSuccess();
       }
