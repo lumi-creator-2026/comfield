@@ -1704,13 +1704,14 @@ main, .footer { position: relative; z-index: 1; }
 .manifesto__title,
 .project__cta-title {
   --e: 0;
+  /* décalages en pixels entiers au repos : une extrusion au contour net, jamais floue */
   text-shadow:
-    calc(var(--e) * 0.011em) calc(var(--e) * 0.011em) 0 var(--ex-a),
-    calc(var(--e) * 0.022em) calc(var(--e) * 0.022em) 0 var(--ex-a),
-    calc(var(--e) * 0.033em) calc(var(--e) * 0.033em) 0 var(--ex-a),
-    calc(var(--e) * 0.044em) calc(var(--e) * 0.044em) 0 var(--ex-b),
-    calc(var(--e) * 0.055em) calc(var(--e) * 0.055em) 0 var(--ex-b),
-    calc(var(--e) * 0.066em) calc(var(--e) * 0.066em) 0 var(--ex-b);
+    calc(var(--e) * 1px) calc(var(--e) * 1px) 0 var(--ex-a),
+    calc(var(--e) * 2px) calc(var(--e) * 2px) 0 var(--ex-a),
+    calc(var(--e) * 3px) calc(var(--e) * 3px) 0 var(--ex-a),
+    calc(var(--e) * 4px) calc(var(--e) * 4px) 0 var(--ex-b),
+    calc(var(--e) * 5px) calc(var(--e) * 5px) 0 var(--ex-b),
+    calc(var(--e) * 6px) calc(var(--e) * 6px) 0 var(--ex-b);
   transition: --e 1.3s var(--ease-out) 0.2s;
 }
 .section-title.is-in,
@@ -1719,7 +1720,7 @@ main, .footer { position: relative; z-index: 1; }
 .method .section-title,
 .reduced .section-title,
 html:not(.js) .section-title { --e: 1; }
-.section-title:hover { --e: 1.5; transition-delay: 0s; }
+.section-title:hover { --e: 2; transition-delay: 0s; }
 
 /* Services : la couche recouverte recule et s'assombrit */
 .stratum { transform-origin: 0 0; }
@@ -1752,7 +1753,7 @@ html:not(.js) .section-title { --e: 1; }
 
 /* Réalisations : l'aperçu glisse dans son cadre pendant le défilement */
 .project__media { --px: 0%; }
-.project__media img { transform: translateX(var(--px)) scale(1.14); }
+.project__media img { transform: translateX(var(--px)) scale(1.06); }
 /* découpage forcé : rien ne déborde du cadre, même une vidéo en lecture */
 .project__media img,
 .project__media video { clip-path: inset(0 round 18px); }
@@ -1801,3 +1802,35 @@ html:not(.js) .section-title { --e: 1; }
 /* Grain : fixe et à la taille de l'écran (l'ancienne couche animée, 9 fois plus
    grande que l'écran, coûtait cher à la carte graphique à chaque image) */
 .grain { inset: 0; animation: none; opacity: 0.05; }
+
+/* ==========================================================================
+   NETTETÉ
+   ========================================================================== */
+/* Le grain reste dans le fond : il ne passe plus jamais par-dessus le texte */
+.grain { z-index: 0; }
+/* Une fois les animations finies, le texte quitte ses calques GPU :
+   il retrouve un lissage net, au pixel près */
+.word.is-open .word__inner { will-change: auto; transform: none; }
+.work__track { will-change: auto; }
+@media (min-width: 960px) and (min-height: 620px) { .work__track { will-change: transform; } }
+img, video { image-rendering: auto; }
+.project__media img { backface-visibility: hidden; }
+
+/* Aucun défilement horizontal, à aucune largeur */
+html, body { overflow-x: clip; }
+@media (min-width: 960px) and (min-height: 620px) {
+  .work__viewport { overflow: hidden; padding-bottom: 32px; margin-bottom: -32px; }
+}
+.services__grid > *, .work__head > *, .contact__grid > *, .offers__more > * { min-width: 0; }
+.section-title, .manifesto__title, .stratum__title, .peak__summit { overflow-wrap: break-word; }
+.level-mark { flex-wrap: wrap; row-gap: 6px; }
+@media (max-width: 420px) {
+  .section-title { font-size: clamp(1.9rem, 9.2vw, 2.4rem); }
+  .manifesto__title { font-size: clamp(2rem, 9.6vw, 2.6rem); }
+  .stratum__title { font-size: clamp(1.9rem, 9.4vw, 2.4rem); }
+  .level-mark i { flex-basis: 28px; }
+  .peak__summit { font-size: clamp(1.8rem, 9.6vw, 2.3rem); }
+  .peak__body { padding-inline: 16px; }
+}
+/* champ anti-robots : invisible et hors du flux, sans être rejeté hors de l'écran */
+.form__trap { left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -231,6 +231,8 @@ export function initWork() {
     const slide = gsap.to(track, {
       x: () => -distance(),
       ease: 'none',
+      // arrondi au pixel : à l'arrêt, le texte des cartes reste parfaitement net
+      modifiers: { x: (x) => `${Math.round(parseFloat(x))}px` },
       scrollTrigger: {
         trigger: section,
         start: 'top top',
@@ -245,9 +247,9 @@ export function initWork() {
     $$('[data-project]', track).forEach((card) => {
       gsap.fromTo(
         $('.project__media', card),
-        { '--px': '-6%' },
+        { '--px': '-2.5%' },
         {
-          '--px': '6%',
+          '--px': '2.5%',
           ease: 'none',
           scrollTrigger: { trigger: card, containerAnimation: slide, start: 'left right', end: 'right left', scrub: true },
         }

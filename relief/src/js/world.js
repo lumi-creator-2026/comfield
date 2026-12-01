@@ -34,6 +34,7 @@ import {
   Color,
   Fog,
   Raycaster,
+  CanvasTexture,
   Plane,
   SRGBColorSpace,
   NeutralToneMapping,
@@ -65,6 +66,22 @@ const { clamp, lerp, smoothstep, degToRad } = MathUtils;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /* ───────────────────────── Géométries ───────────────────────── */
+
+/** Petit disque aux bords doux : les particules sont rondes, jamais carrées. */
+function roundSprite() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.55, 'rgba(255,255,255,0.9)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
 
 function roundedSquare(size, r) {
   const s = new Shape();
@@ -108,11 +125,11 @@ function wordGeometry(radial) {
   }
   for (const [cx, cy, r, a0, a1] of arcs) {
     const pts = [];
-    for (let i = 0; i <= 16; i++) {
-      const t = degToRad(a0 + (a1 - a0) * (i / 16));
+    for (let i = 0; i <= 32; i++) {
+      const t = degToRad(a0 + (a1 - a0) * (i / 32));
       pts.push(P(cx + r * Math.cos(t), cy + r * Math.sin(t)));
     }
-    parts.push(new TubeGeometry(new CatmullRomCurve3(pts), 28, R, radial, false));
+    parts.push(new TubeGeometry(new CatmullRomCurve3(pts), 64, R, radial, false));
     cap(pts[0]);
     cap(pts[pts.length - 1]);
   }
@@ -148,7 +165,7 @@ const SHOTS = [
 export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, ScrollTrigger }) {
   let renderer;
   try {
-    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: !isMobile, powerPreference: 'high-performance' });
+    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   } catch {
     return null;
   }
@@ -161,7 +178,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     return null;
   }
 
-  const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
+  // netteté : on rend à la densité réelle de l'écran (jusqu'à 2x, au-delà l'œil ne voit plus la différence)
+  const maxDpr = Math.min(window.devicePixelRatio || 1, 2);
   let dpr = maxDpr;
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -189,9 +207,9 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   scene.add(key.target);
   if (!isMobile) {
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(2048, 2048);
     key.shadow.radius = 3;
-    Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
+    Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 40 });
     key.shadow.bias = -0.0006;
     key.shadow.normalBias = 0.02;
   }
@@ -249,6 +267,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   // Le paysage : sculpté une fois, puis seulement affiché
   const land = makeLandscape({ peak: PEAK, isMobile });
   const terrainMat = land.material;
+  terrainMat.uniforms.uDpr.value = dpr;
   scene.add(land.plain, land.terrain, land.glow, land.stars);
 
   // Poussière en suspension
@@ -263,7 +282,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   dustGeo.setAttribute('position', new Float32BufferAttribute(dustPos, 3));
   const dust = new Points(
     dustGeo,
-    new PointsMaterial({ color: 0xff7a45, size: 0.16, transparent: true, opacity: 0.6, depthWrite: false, sizeAttenuation: true })
+    new PointsMaterial({ color: 0xff7a45, size: 0.18, map: roundSprite(), alphaTest: 0.02, transparent: true, opacity: 0.6, depthWrite: false, sizeAttenuation: true })
   );
   scene.add(dust);
 
@@ -288,7 +307,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   /* ── Le mot « relief » en 3D, extrudé en couches ── */
   const word = new Group();
   word.position.copy(WORD_POS);
-  const wordGeo = wordGeometry(isMobile ? 8 : 12);
+  const wordGeo = wordGeometry(isMobile ? 16 : 28);
   const wordLayers = ['#F4F1EC', '#FF5A1F', '#D9481A', '#9A3510', '#5A1C07'].map((col, i) => {
     const m = new Mesh(
       wordGeo,
@@ -573,17 +592,14 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     slow = avg > 24 ? slow + 1 : 0;
     if (slow < 2) return;
     slow = 0;
-    if (dpr > 1) {
-      dpr = Math.max(1, dpr - 0.25);
+    if (dpr > 1.25) {
+      dpr = Math.max(1.25, dpr - 0.25);
       renderer.setPixelRatio(dpr);
       renderer.setSize(innerWidth, innerHeight, false);
+      terrainMat.uniforms.uDpr.value = dpr;
     } else if (renderer.shadowMap.enabled) {
       renderer.shadowMap.enabled = false;
       scene.traverse((o) => o.material && (o.material.needsUpdate = true));
-    } else if (dpr > 0.75) {
-      dpr = 0.75;
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(innerWidth, innerHeight, false);
     }
   };
 

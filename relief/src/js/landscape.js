@@ -89,7 +89,7 @@ const ridged = (x, y) => {
 export function makeLandscape({ peak, isMobile }) {
   const STEP = peak / 6;
   const SIZE = 340;
-  const N = isMobile ? 150 : 300;
+  const N = isMobile ? 220 : 420;
 
   const heightAt = (x, z) => {
     const r0 = Math.hypot(x, z);
@@ -164,6 +164,7 @@ export function makeLandscape({ peak, isMobile }) {
       uLine: { value: new Color('#ff5a1f') },
       uMouse: { value: new Vector2(999, 999) },
       uBump: { value: 0 },
+      uDpr: { value: 1 },
       uFog: { value: 210 },
     },
     vertexShader: /* glsl */ `
@@ -193,15 +194,16 @@ export function makeLandscape({ peak, isMobile }) {
       uniform vec3 uBase;
       uniform vec3 uLine;
       uniform float uFog;
+      uniform float uDpr;
       varying vec3 vW;
       varying vec3 vN;
       varying float vH;
       varying float vOcc;
       float iso(float f, float px) {
         float w = max(fwidth(f), 1e-4);
-        float g = abs(fract(f - 0.5) - 0.5) / (w * px);
+        float g = abs(fract(f - 0.5) - 0.5) / (w * px * uDpr);
         // au loin, les lignes se resserrent : on les efface au lieu de les laisser scintiller
-        return (1.0 - min(g, 1.0)) * (1.0 - smoothstep(0.12, 0.45, w));
+        return (1.0 - min(g, 1.0)) * (1.0 - smoothstep(0.12, 0.45, w * uDpr));
       }
       void main() {
         vec3 n = normalize(vN);
@@ -212,9 +214,11 @@ export function makeLandscape({ peak, isMobile }) {
         col *= (0.5 + 0.62 * diff) * mix(0.68, 1.0, vOcc);
         float dist = distance(cameraPosition, vW);
         float fade = 1.0 - smoothstep(70.0, 190.0, dist);
-        float minor = iso(vH / ${(STEP / 2).toFixed(2)}, 0.9);
-        float major = iso(vH / ${STEP.toFixed(2)}, 1.3);
-        col = mix(col, uLine, (minor * 0.16 + major * 0.62) * fade);
+        // lignes majeures : au milieu de chaque marche réelle du terrain (contour net,
+        // jamais posées sur un replat) ; lignes fines : courbes intermédiaires discrètes
+        float major = iso(vW.y / ${STEP.toFixed(2)} + 0.5, 1.3);
+        float minor = iso(vW.y / ${(STEP / 2).toFixed(2)} + 0.25, 0.85);
+        col = mix(col, uLine, (minor * 0.1 + major * 0.66) * fade);
         // brume de vallée : les creux lointains se perdent dans l'air
         float mist = (1.0 - smoothstep(0.0, 9.0, vW.y)) * smoothstep(40.0, 150.0, dist) * 0.55;
         col = mix(col, mix(uBase, uLine, 0.12), mist);
@@ -275,7 +279,7 @@ export function makeLandscape({ peak, isMobile }) {
   starGeo.setAttribute('position', new Float32BufferAttribute(sp, 3));
   const stars = new Points(
     starGeo,
-    new PointsMaterial({ color: 0xf4f1ec, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false, fog: false })
+    new PointsMaterial({ color: 0xf4f1ec, size: 2, sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false, fog: false })
   );
 
   return { terrain, plain, material, glow, stars, heightAt, terrace };
