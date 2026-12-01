@@ -1,6 +1,7 @@
 import { gsap, ScrollTrigger, lenis } from './scroll.js';
 import { $, $$, clamp, finePointer, reducedMotion } from './env.js';
 import { state } from './state.js';
+import { deployLogo } from './logo.js';
 
 /* ───────────── Découpage en mots (masque + translation) ───────────── */
 export function splitWords(el) {
@@ -51,7 +52,10 @@ export function heroIntro() {
     start: 'top top',
     end: 'bottom top',
     scrub: 0.6,
-    onUpdate: (s) => title.style.setProperty('--d-scroll', (1 + Math.sin(s.progress * Math.PI) * 0.7).toFixed(3)),
+    onUpdate: (s) => {
+      const d = (Math.round((1 + Math.sin(s.progress * Math.PI) * 0.7) * 10) / 10).toFixed(1);
+      if (d !== title.style.getPropertyValue('--d-scroll')) title.style.setProperty('--d-scroll', d);
+    },
   });
 }
 
@@ -210,6 +214,9 @@ export function initWork() {
       card.addEventListener('click', (e) => e.preventDefault());
       card.setAttribute('aria-disabled', 'true');
     }
+    // survol : les couches de l'icône se déploient
+    const icon = $('.logo--icon', card);
+    if (icon) card.addEventListener('pointerenter', () => deployLogo(icon));
     if (!src || reducedMotion) return;
     let video = null;
     card.addEventListener('pointerenter', () => {

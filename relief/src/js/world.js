@@ -100,17 +100,17 @@ function wordGeometry(radial) {
   for (const [x1, y1, x2, y2] of lines) {
     const a = P(x1, y1);
     const b = P(x2, y2);
-    parts.push(new TubeGeometry(new LineCurve3(a, b), 4, R, radial, false));
+    parts.push(new TubeGeometry(new LineCurve3(a, b), 1, R, radial, false));
     cap(a);
     cap(b);
   }
   for (const [cx, cy, r, a0, a1] of arcs) {
     const pts = [];
-    for (let i = 0; i <= 24; i++) {
-      const t = degToRad(a0 + (a1 - a0) * (i / 24));
+    for (let i = 0; i <= 16; i++) {
+      const t = degToRad(a0 + (a1 - a0) * (i / 16));
       pts.push(P(cx + r * Math.cos(t), cy + r * Math.sin(t)));
     }
-    parts.push(new TubeGeometry(new CatmullRomCurve3(pts), 48, R, radial, false));
+    parts.push(new TubeGeometry(new CatmullRomCurve3(pts), 28, R, radial, false));
     cap(pts[0]);
     cap(pts[pts.length - 1]);
   }
@@ -205,7 +205,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     return null;
   }
 
-  const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 1.75);
+  const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
+  let dpr = maxDpr;
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NeutralToneMapping;
@@ -230,7 +231,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   key.position.set(7, 13, 9);
   if (!isMobile) {
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.radius = 3;
     Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
     key.shadow.bias = -0.0006;
     key.shadow.normalBias = 0.02;
@@ -347,7 +349,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   /* ── Le mot « relief » en 3D, extrudé en couches ── */
   const word = new Group();
   word.position.copy(WORD_POS);
-  const wordGeo = wordGeometry(isMobile ? 10 : 18);
+  const wordGeo = wordGeometry(isMobile ? 8 : 12);
   const wordLayers = ['#F4F1EC', '#FF5A1F', '#D9481A', '#9A3510', '#5A1C07'].map((col, i) => {
     const m = new Mesh(
       wordGeo,
@@ -367,8 +369,15 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   /* ───────────────────── Mise en scène au défilement ───────────────────── */
 
   const anchors = [];
+  const method = { top: 0, bottom: 0 };
   const computeAnchors = () => {
     anchors.length = 0;
+    const mEl = document.querySelector('#methode');
+    if (mEl) {
+      const r = mEl.getBoundingClientRect();
+      method.top = r.top + scrollY;
+      method.bottom = r.bottom + scrollY;
+    }
     const max = document.documentElement.scrollHeight - innerHeight;
     SHOTS.forEach((s, i) => {
       const el = document.querySelector(s.sel);
@@ -419,8 +428,9 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     const t = a === b ? 0 : ease(clamp((y - a.y) / (b.y - a.y), 0, 1));
     for (const k of KEYS) target[k] = lerp(shotValue(a.shot, k), shotValue(b.shot, k), t);
     // la section Méthode est claire : le fond passe au blanc cassé
-    const m = document.querySelector('#methode')?.getBoundingClientRect();
-    target.light = m ? clamp(Math.min((innerHeight * 0.6 - m.top) / (innerHeight * 0.25), (m.bottom - innerHeight * 0.4) / (innerHeight * 0.25)), 0, 1) : 0;
+    const mTop = method.top - y;
+    const mBottom = method.bottom - y;
+    target.light = method.bottom ? clamp(Math.min((innerHeight * 0.6 - mTop) / (innerHeight * 0.25), (mBottom - innerHeight * 0.4) / (innerHeight * 0.25)), 0, 1) : 0;
   };
 
   /* ── Entrées : souris, survol des couches, gyroscope ── */
@@ -451,6 +461,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   }
   const raycaster = new Raycaster();
   let hovered = -1;
+  let wasHover = false;
+  let lightClass = false;
 
   /* ── Dimensionnement ── */
   const resize = () => {
@@ -512,7 +524,10 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       const hit = raycaster.intersectObjects(slabs, false)[0];
       hovered = hit ? hit.object.userData.k : -1;
     } else hovered = -1;
-    document.documentElement.classList.toggle('world-hover', hovered >= 0);
+    if ((hovered >= 0) !== wasHover) {
+      wasHover = hovered >= 0;
+      document.documentElement.classList.toggle('world-hover', wasHover);
+    }
 
     // terrasses : montée d'intro, écartement, reconstruction, survol
     slabs.forEach((m, i) => {
@@ -525,6 +540,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       m.material.emissiveIntensity = m.userData.lift * 0.35;
     });
     relief.position.y = -cur.word * 2;
+    relief.visible = ring.visible = cur.word < 0.97;
+    word.visible = cur.word > 0.02;
 
     // anneau et sphère
     ring.rotation.z += dt * 0.08;
@@ -560,17 +577,49 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       bg.copy(DARK).lerp(LIGHT, cur.light);
       scene.fog.color.copy(bg);
       backdrop.style.backgroundColor = `#${bg.getHexString()}`;
-      document.documentElement.classList.toggle('world-light', cur.light > 0.5);
+      if ((cur.light > 0.5) !== lightClass) {
+        lightClass = cur.light > 0.5;
+        document.documentElement.classList.toggle('world-light', lightClass);
+      }
+    }
+  };
+
+  // Qualité adaptative : on mesure la durée moyenne des images et on ajuste la
+  // résolution (et les ombres) pour rester fluide sur la machine du visiteur.
+  let acc = 0;
+  let frames = 0;
+  let calm = 0;
+  const adapt = (dtMs) => {
+    acc += dtMs;
+    frames++;
+    if (acc < 1000) return;
+    const avg = acc / frames;
+    acc = frames = 0;
+    if (avg > 22 && dpr > 0.75) {
+      dpr = Math.max(0.75, dpr - 0.25);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(innerWidth, innerHeight, false);
+      calm = 0;
+    } else if (avg > 22 && renderer.shadowMap.enabled) {
+      renderer.shadowMap.enabled = false;
+      scene.traverse((o) => o.material && (o.material.needsUpdate = true));
+    } else if (avg < 14 && dpr < maxDpr && ++calm > 4) {
+      dpr = Math.min(maxDpr, dpr + 0.25);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(innerWidth, innerHeight, false);
+      calm = 0;
     }
   };
 
   const loop = (now) => {
     requestAnimationFrame(loop);
-    const dt = Math.min((now - last) / 1000, 0.1);
+    const dtMs = now - last;
+    const dt = Math.min(dtMs / 1000, 0.1);
     last = now;
     if (!running) return;
     update(dt);
     renderer.render(scene, camera);
+    adapt(dtMs);
   };
 
   document.addEventListener('visibilitychange', () => {
