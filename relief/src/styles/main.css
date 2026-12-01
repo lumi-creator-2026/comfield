@@ -578,7 +578,7 @@ html:not(.js) .preloader { display: none; }
 
 /* Boutons selon le palier */
 [data-level='4'] .btn--primary,
-html[data-at='4'] .nav .btn--primary { background: var(--bg); color: var(--text); --shadow: #5a1c07; }
+html[data-nav-at='4'] .nav .btn--primary { background: var(--bg); color: var(--text); --shadow: #5a1c07; }
 .btn--ghost { color: var(--ink, var(--text)); border-color: var(--rule, var(--line-strong)); }
 
 /* ---------- HERO (0 m) ---------- */
@@ -1549,7 +1549,7 @@ main, .footer { position: relative; z-index: 1; }
 .world-hover .cursor__ring::before { transform: scale(1.7); border-color: var(--accent); background: rgba(255, 90, 31, 0.12); }
 
 /* La navigation et le curseur prennent l'encre du palier en cours */
-.page-home .nav { --nav-ink: var(--ink-now, #f4f1ec); }
+.page-home .nav { --nav-ink: var(--nav-ink-now, #f4f1ec); }
 .page-home .nav .logo { --logo-ink: var(--nav-ink); --logo-top: var(--nav-ink); }
 .page-home .nav__link { color: var(--nav-ink); opacity: 0.78; }
 .page-home .nav__link:hover { opacity: 1; color: var(--nav-ink); }
@@ -1558,8 +1558,8 @@ main, .footer { position: relative; z-index: 1; }
 .page-home .nav.is-scrolled {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  background: color-mix(in srgb, var(--bg-now, #0a0a0c) 90%, transparent);
-  border-bottom-color: var(--ink-now-soft, var(--line));
+  background: color-mix(in srgb, var(--nav-bg-now, #0a0a0c) 92%, transparent);
+  border-bottom-color: transparent;
 }
 .menu-open .page-home .nav, .menu-open .nav { --nav-ink: #f4f1ec; }
 .page-home .cursor__ring::before { border-color: var(--ink-now-soft, rgba(244, 241, 236, 0.45)); }
@@ -1673,3 +1673,88 @@ main, .footer { position: relative; z-index: 1; }
   .hud__alt { display: none; }
   .hero__route { padding-left: 0; }
 }
+
+/* ==========================================================================
+   ACCENTS
+   ========================================================================== */
+
+/* Fond WebGL : la couleur du palier suivant monte comme un terrain */
+.terrain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: none;
+}
+.has-terrain .terrain { display: block; }
+.has-terrain .backdrop { display: none; }
+
+/* Les grands titres sortent de l'écran : extrusion aux couleurs du palier */
+@property --e { syntax: '<number>'; inherits: true; initial-value: 0; }
+[data-level] { --ex-a: #ff5a1f; --ex-b: #9a3510; }
+[data-level='1'] { --ex-a: #ff5a1f; --ex-b: #2a0c03; }
+[data-level='2'] { --ex-a: #d9481a; --ex-b: #3a1205; }
+[data-level='3'] { --ex-a: #9a3510; --ex-b: #5a1c07; }
+[data-level='4'] { --ex-a: #d9481a; --ex-b: #7a2a0c; }
+[data-level='5'] { --ex-a: #ff7a45; --ex-b: #d9481a; }
+[data-level='6'] { --ex-a: #ffb08a; --ex-b: #ff5a1f; }
+.section-title,
+.manifesto__title,
+.project__cta-title {
+  --e: 0;
+  text-shadow:
+    calc(var(--e) * 0.011em) calc(var(--e) * 0.011em) 0 var(--ex-a),
+    calc(var(--e) * 0.022em) calc(var(--e) * 0.022em) 0 var(--ex-a),
+    calc(var(--e) * 0.033em) calc(var(--e) * 0.033em) 0 var(--ex-a),
+    calc(var(--e) * 0.044em) calc(var(--e) * 0.044em) 0 var(--ex-b),
+    calc(var(--e) * 0.055em) calc(var(--e) * 0.055em) 0 var(--ex-b),
+    calc(var(--e) * 0.066em) calc(var(--e) * 0.066em) 0 var(--ex-b);
+  transition: --e 1.3s var(--ease-out) 0.2s;
+}
+.section-title.is-in,
+.manifesto__title,
+.project__cta-title,
+.method .section-title,
+.reduced .section-title,
+html:not(.js) .section-title { --e: 1; }
+.section-title:hover { --e: 1.5; transition-delay: 0s; }
+
+/* Services : la couche recouverte recule et s'assombrit */
+.stratum { transform-origin: 0 0; }
+.stratum::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #0a0a0c;
+  opacity: var(--shade, 0);
+  pointer-events: none;
+}
+
+/* Méthode : le marcheur suit le sentier */
+.trail__hiker { display: none; }
+@media (min-width: 960px) and (min-height: 620px) {
+  .trail__hiker {
+    display: block;
+    position: absolute;
+    z-index: 2;
+    left: calc(var(--hx, 0.025) * 76%);
+    top: calc(var(--hy, 0.92) * 100%);
+    width: 18px; height: 18px;
+    margin: -9px 0 0 -9px;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 0 5px rgba(10, 10, 12, 0.16), 0 0 0 12px rgba(10, 10, 12, 0.07);
+  }
+}
+
+/* Réalisations : l'aperçu glisse dans son cadre pendant le défilement */
+.project__media { --px: 0%; }
+.project__media img,
+.project__media video { transform: translateX(var(--px)) scale(1.14); }
+.project__media:has(.project__cta) { --px: 0%; }
+
+/* Offres : les montagnes poussent du sol */
+.js:not(.reduced) .peak__mount i { transform-origin: 50% 100%; }

@@ -2,14 +2,15 @@
  * L'ASCENSION — chaque section est un palier du relief.
  *
  * Le fond de la page monte à travers les 6 couleurs du logo (du noir au blanc
- * cassé du sommet). Les transitions sont calculées au défilement autour de
- * chaque frontière de section, et partagées avec la scène 3D (brouillard,
- * lignes de niveau, repère « vous êtes ici »).
- * L'altimètre et le profil d'altitude (marge droite) suivent la progression.
+ * cassé du sommet). Avec WebGL, chaque nouveau palier monte par le bas de
+ * l'écran comme un terrain (voir terrain.js) ; sans WebGL, un fondu CSS prend
+ * le relais. L'altimètre et le profil d'altitude suivent la progression, et
+ * la scène 3D lit l'état partagé (couleur, palier en cours).
  */
 import { gsap, ScrollTrigger } from './scroll.js';
-import { $, $$, clamp } from './env.js';
+import { $, $$, clamp, reducedMotion, isMobile } from './env.js';
 import { state } from './state.js';
+import { createTerrain } from './terrain.js';
 
 // palier → couleur de fond, altitude, nom affiché par l'altimètre
 const COLORS = ['#0a0a0c', '#5a1c07', '#9a3510', '#d9481a', '#ff5a1f', '#ffb08a', '#f4f1ec', '#0a0a0c'];
@@ -17,7 +18,9 @@ const ALT = [0, 140, 280, 410, 530, 620, 694, 694];
 const NAMES = ['Départ', 'Manifeste', 'Services', 'Méthode', 'Réalisations', 'Offres', 'Sommet', 'Vue d’en haut'];
 
 const rgb = COLORS.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+const rgb01 = rgb.map((c) => c.map((v) => v / 255));
 const lum = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+const isDark = rgb.map((c) => lum(c) > 0.42); // encre foncée sur ce palier ?
 const smooth = (t) => t * t * (3 - 2 * t);
 const hex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 
@@ -32,26 +35,73 @@ export function initLevels() {
   const profile = $('[data-hud-profile]');
   const stops = $$('[data-hud-stop]');
 
+  // fond WebGL (montée des paliers), sinon fondu CSS
+  let terrain = null;
+  const canvas = $('[data-terrain]');
+  if (canvas) {
+    try {
+      terrain = createTerrain(canvas);
+    } catch (err) {
+      console.warn('[Relief] Fond animé indisponible, fondu simple.', err);
+    }
+    if (terrain) root.classList.add('has-terrain');
+  }
+  const AMP = isMobile ? 90 : 150; // amplitude du bord organique (px)
+
   let bounds = [];
+  let edges = [];
   const measure = () => {
     bounds = sections.map(({ el, lv }) => {
       const r = el.getBoundingClientRect();
       return { lv, top: r.top + scrollY, bottom: r.bottom + scrollY };
     });
+    edges = [];
+    for (let i = 1; i < bounds.length; i++) {
+      if (bounds[i].lv !== bounds[i - 1].lv) edges.push({ y: bounds[i].top, from: bounds[i - 1].lv, to: bounds[i].lv });
+    }
+    force = true;
   };
-  measure();
-  ScrollTrigger.addEventListener('refresh', measure);
-  window.addEventListener('resize', measure);
+  const levelAt = (docY) => {
+    const b = bounds.find((s) => docY < s.bottom);
+    return b ? b.lv : bounds[bounds.length - 1].lv;
+  };
 
+  let force = true;
   let lastY = -1;
   let lastKey = '';
-  const update = (force) => {
-    const y = scrollY;
-    if (!force && y === lastY) return;
-    lastY = y;
-    const probe = y + innerHeight * 0.5;
-    const blend = innerHeight * 0.45;
+  let animating = false;
+  const t0 = performance.now();
 
+  const update = () => {
+    const y = scrollY;
+    const moved = y !== lastY;
+    if (!moved && !force && !animating) return;
+    lastY = y;
+    force = false;
+    const H = innerHeight;
+
+    /* ── fond ── */
+    if (terrain) {
+      const vis = edges.filter((e) => e.y - y > -AMP && e.y - y < H + AMP).slice(0, 2);
+      const top = vis[0] ? vis[0].from : levelAt(y + H / 2);
+      const c0 = rgb01[top];
+      const c1 = vis[0] ? rgb01[vis[0].to] : c0;
+      const c2 = vis[1] ? rgb01[vis[1].to] : c1;
+      animating = vis.length > 0 && !reducedMotion;
+      terrain.render({
+        time: reducedMotion ? 0 : (performance.now() - t0) / 1000,
+        y0: vis[0] ? vis[0].y - y : 1e6,
+        y1: vis[1] ? vis[1].y - y : 1e6,
+        c0,
+        c1,
+        c2,
+        amp: AMP,
+      });
+    }
+
+    /* ── palier « continu » au centre de l'écran (altimètre, scène 3D) ── */
+    const probe = y + H * 0.5;
+    const blend = H * 0.45;
     let i = bounds.findIndex((b) => probe < b.bottom);
     if (i < 0) i = bounds.length - 1;
     const cur = bounds[i];
@@ -68,37 +118,45 @@ export function initLevels() {
       t = 0.5 - (cur.bottom - probe) / blend;
     }
     t = smooth(clamp(t, 0, 1));
-
     const c = rgb[from].map((v, k) => v + (rgb[to][k] - v) * t);
     const level = from + (to - from) * t;
     const alt = ALT[from] + (ALT[to] - ALT[from]) * t;
-    const dark = lum(c) > 0.42;
 
-    const bg = hex(c);
-    backdrop.style.backgroundColor = bg;
-    state.bgHex = bg;
+    if (!terrain) backdrop.style.backgroundColor = hex(c);
+    const centerLv = levelAt(probe);
+    state.bgHex = terrain ? COLORS[centerLv] : hex(c);
     state.level = Math.min(level, 6);
-    state.inkDark = dark ? 1 : 0;
+    state.inkDark = isDark[centerLv] ? 1 : 0;
 
+    // encres : la navigation lit le palier en haut d'écran, l'altimètre celui du bas
+    const navLv = levelAt(y + 38);
+    const hudLv = levelAt(y + H - 40);
     const at = Math.round(level);
-    const key = `${dark}|${at}`;
+    const key = `${navLv}|${hudLv}|${at}`;
     if (key !== lastKey) {
       lastKey = key;
-      root.style.setProperty('--ink-now', dark ? '#0a0a0c' : '#f4f1ec');
-      root.style.setProperty('--ink-now-soft', dark ? 'rgba(10,10,12,.62)' : 'rgba(244,241,236,.62)');
+      const ink = (lv) => (isDark[lv] ? '#0a0a0c' : '#f4f1ec');
+      const soft = (lv) => (isDark[lv] ? 'rgba(10,10,12,.62)' : 'rgba(244,241,236,.62)');
+      root.style.setProperty('--nav-ink-now', ink(navLv));
+      root.style.setProperty('--nav-bg-now', COLORS[navLv]);
+      root.style.setProperty('--ink-now', ink(hudLv));
+      root.style.setProperty('--ink-now-soft', soft(hudLv));
+      root.style.setProperty('--bg-now', COLORS[hudLv]);
       root.dataset.at = String(at);
+      root.dataset.navAt = String(navLv);
       if (nameEl) nameEl.textContent = NAMES[at];
       stops.forEach((s) => s.classList.toggle('is-current', +s.dataset.hudStop === Math.min(at, 6)));
     }
-    root.style.setProperty('--bg-now', bg);
     if (altEl) altEl.textContent = String(Math.round(alt));
     if (profile) {
-      const max = document.documentElement.scrollHeight - innerHeight;
+      const max = document.documentElement.scrollHeight - H;
       profile.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : '0');
     }
   };
 
-  gsap.ticker.add(() => update(false));
-  window.addEventListener('resize', () => update(true));
-  update(true);
+  measure();
+  ScrollTrigger.addEventListener('refresh', measure);
+  window.addEventListener('resize', measure);
+  gsap.ticker.add(update);
+  update();
 }

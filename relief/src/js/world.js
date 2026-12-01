@@ -179,6 +179,8 @@ const SHOTS = [
   { sel: '#realisations', az: 262, el: 24, dist: 46, sx: 0.4, sy: 0.42, msy: 0.3, spread: 0 },
   { sel: '#offres', az: 320, el: 40, dist: 60, sx: 0.44, sy: 0.44, msy: 0.3, spread: 0.3 },
   { sel: '#contact', az: 360, el: 86, dist: 50, sx: 0.42, sy: 0.42, msx: 0, msy: 0.3, spread: 0 },
+  // la caméra ne s'envole vers le mot qu'à l'arrivée du pied de page
+  { sel: '.footer', az: 360, el: 86, dist: 50, sx: 0.42, sy: 0.42, msx: 0, msy: 0.3, spread: 0 },
   { sel: '[data-giant]', footer: true, az: 360, el: 6, dist: 18, sx: 0, sy: 0, spread: 0 },
 ];
 
@@ -454,6 +456,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   const corner = new Vector3();
   const dotTarget = new Vector3();
   let lastBg = '';
+  const fogTarget = new Color('#0a0a0c');
 
   const update = (dt) => {
     time += dt;
@@ -557,8 +560,9 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     // le brouillard prend la couleur du palier (fond calculé par levels.js)
     if (state.bgHex !== lastBg) {
       lastBg = state.bgHex;
-      scene.fog.color.set(state.bgHex);
+      fogTarget.set(state.bgHex);
     }
+    scene.fog.color.lerp(fogTarget, reducedMotion ? 1 : 1 - Math.exp(-dt * 2.5));
   };
 
   // Qualité adaptative : on mesure la durée moyenne des images et on ajuste la

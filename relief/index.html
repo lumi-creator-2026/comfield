@@ -45,6 +45,7 @@
   </head>
   <body class="page-home">
     <div class="backdrop" aria-hidden="true" data-backdrop></div>
+    <canvas class="terrain" aria-hidden="true" data-terrain></canvas>
     <canvas class="world" aria-hidden="true" data-world></canvas>
     <!--@include partials/chrome.html-->
 
@@ -173,6 +174,7 @@
               <path id="trail-path" class="trail__base" d="M30 480 C 170 470, 200 380, 300 360 S 470 330, 520 260 S 640 170, 760 190 S 900 150, 960 70 S 1110 40, 1170 30"/>
               <path class="trail__walk" d="M30 480 C 170 470, 200 380, 300 360 S 470 330, 520 260 S 640 170, 760 190 S 900 150, 960 70 S 1110 40, 1170 30" pathLength="1" data-trail-walk/>
             </svg>
+            <span class="trail__hiker" aria-hidden="true" data-trail-hiker></span>
             <ol class="trail__stops">
               <li class="stop" data-step data-at="0.14">
                 <span class="stop__pin" aria-hidden="true"></span>

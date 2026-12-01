@@ -145,10 +145,17 @@ export function initMethod() {
     if (pt.x / vb.width > 0.72) s.classList.add('is-left');
   });
 
+  const hiker = $('[data-trail-hiker]', section);
   const light = (p) => {
     state.methodProgress = p;
     walk.style.strokeDashoffset = String(1 - p);
     stops.forEach((s) => s.classList.toggle('is-active', p >= +s.dataset.at - 0.03));
+    // le marcheur avance au bout du tracé
+    if (hiker) {
+      const pt = path.getPointAtLength(clamp(p, 0, 1) * L);
+      hiker.style.setProperty('--hx', (pt.x / vb.width).toFixed(4));
+      hiker.style.setProperty('--hy', (pt.y / vb.height).toFixed(4));
+    }
   };
   if (reducedMotion) {
     light(1);
@@ -221,7 +228,7 @@ export function initWork() {
   // sur grand écran : la section s'épingle et la galerie défile à l'horizontale
   gsap.matchMedia().add('(min-width: 960px) and (min-height: 620px)', () => {
     const distance = () => Math.max(0, track.scrollWidth - track.parentElement.clientWidth);
-    gsap.to(track, {
+    const slide = gsap.to(track, {
       x: () => -distance(),
       ease: 'none',
       scrollTrigger: {
@@ -234,6 +241,67 @@ export function initWork() {
         invalidateOnRefresh: true,
       },
     });
+    // parallaxe : chaque aperçu glisse dans son cadre pendant la traversée
+    $$('[data-project]', track).forEach((card) => {
+      gsap.fromTo(
+        $('.project__media', card),
+        { '--px': '-6%' },
+        {
+          '--px': '6%',
+          ease: 'none',
+          scrollTrigger: { trigger: card, containerAnimation: slide, start: 'left right', end: 'right left', scrub: true },
+        }
+      );
+    });
+  });
+}
+
+/* ───────────── Services : la couche recouverte recule et s'assombrit ───────────── */
+export function initStrata() {
+  if (reducedMotion) return;
+  const strata = $$('.stratum');
+  strata.forEach((el, i) => {
+    const next = strata[i + 1];
+    if (!next) return;
+    gsap.to(el, {
+      scale: 0.95,
+      '--shade': 0.32,
+      ease: 'none',
+      scrollTrigger: { trigger: next, start: 'top bottom', end: 'top 30%', scrub: true },
+    });
+  });
+}
+
+/* ───────────── Offres : les montagnes poussent du sol, les prix défilent ───────────── */
+export function initPeaks() {
+  const peaks = $('.peaks');
+  if (!peaks || reducedMotion) return;
+  const mounts = $$('.peak__mount', peaks);
+  const nums = $$('[data-count]', peaks);
+  const nf = new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 });
+  const fmt = (n) => `${nf.format(Math.round(n)).replace(/\s/g, ' ')} €`;
+  gsap.set(mounts.flatMap((m) => [...m.children]), { scaleY: 0 });
+  ScrollTrigger.create({
+    trigger: peaks,
+    start: 'top 75%',
+    once: true,
+    onEnter: () => {
+      mounts.forEach((m, i) => {
+        gsap.to([...m.children], { scaleY: 1, duration: 0.9, ease: 'back.out(1.6)', stagger: 0.12, delay: i * 0.15 });
+      });
+      nums.forEach((el, i) => {
+        const target = +el.dataset.count;
+        const o = { v: 0 };
+        gsap.to(o, {
+          v: target,
+          duration: 1.4,
+          delay: 0.2 + i * 0.15,
+          ease: 'power3.out',
+          onUpdate: () => (el.textContent = fmt(o.v)),
+          onComplete: () => (el.textContent = fmt(target)),
+        });
+      });
+    },
   });
 }
 
