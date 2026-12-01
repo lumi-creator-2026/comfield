@@ -127,7 +127,8 @@ let page = home
   .replace('</html>', '')
   .replace(/<head>\s*/, '')
   .replace('</head>', protoCss)
-  .replace(/<body[^>]*>/, '')
+  // la page hébergée fournit son propre <body> : on lui redonne la classe de l'accueil
+  .replace(/<body[^>]*>/, "<script>document.body.classList.add('page-home')</script>")
   .replace('</body>', `${panels}\n${protoJs}`)
   .replace(/<title>[\s\S]*?<\/title>\s*/, '');
 // Réalisations : le prototype ne peut pas héberger les projets → liens vers les artefacts,
