@@ -49,6 +49,7 @@ import { makeLandscape } from './landscape.js';
 import { makeBirds } from './birds.js';
 import { makeLife } from './life.js';
 import { makeFlock } from './flock.js';
+import { makeLight } from './light.js';
 import { HORIZON, SUN_COL, LIGHT_EL, SKY_EL, GLOW, SUN_INT, AMB, SUN_AZ, LOW_EL, HIGH_EL, at, sunDir } from './sky.js';
 
 const PALETTE = ['#5A1C07', '#9A3510', '#D9481A', '#FF5A1F', '#FFB08A', '#F4F1EC'];
@@ -64,6 +65,8 @@ const WORD_W = 12.4; // largeur du mot avec son extrusion
 const FOV = 34; // champ de vision au repos (il s'ouvre un peu avec la vitesse)
 // brume du matin, par palier : légère à l'aube, plus dense à mi-parcours, levée au sommet
 const HAZE = [1, 1.35, 1.6, 1.6, 1.45, 1.3, 1.15, 1];
+// force des rayons de soleil dans la brume : intenses à l'aube, discrets en plein jour, absents la nuit
+const VOL = [1, 0.9, 0.75, 0.6, 0.45, 0.35, 0.3, 0];
 
 const { clamp, lerp, smoothstep, degToRad } = MathUtils;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -343,6 +346,12 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   scene.add(life.group);
   const flock = makeFlock({ land, trees: life.trees, count: isMobile ? 8 : 12, isMobile, uniforms: TU });
   scene.add(flock.mesh);
+  // la lumière dans la brume : rayons volumétriques, poussières dans les rayons
+  const rays = await makeLight({ land, trees: life.trees, size: 340, isMobile, uniforms: TU });
+  rays.setDpr(dpr);
+  scene.add(rays.sky, rays.motes);
+  let volOn = 1;
+  const VOL_BOOST = +(location.search.match(/[?&]rays=([\d.]+)/)?.[1] || 1);
 
   // La sphère orange : le repère « vous êtes ici », posé sur la terrasse du palier en cours.
   // Au pied de page, elle devient le point du « i ».
@@ -560,6 +569,9 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   // un clic (ou un toucher) sur le paysage : une onde de vent part du point touché,
   // les lucioles s'éparpillent, les oiseaux proches s'envolent
   const clickPt = new Vector3();
+  // gauche/droite d'un point de la scène à l'écran (pour placer le son)
+  const panV = new Vector3();
+  const panOf = (p) => (p ? clamp(panV.copy(p).project(camera).x, -1, 1) : 0);
   const clickNdc = new Vector2();
   window.addEventListener('click', (e) => {
     if (!state.worldLive || reducedMotion || cur.word > 0.5 || intro < 1) return;
@@ -569,8 +581,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     raycaster.setFromCamera(clickNdc, camera);
     if (!hitGround(raycaster.ray, clickPt)) return;
     life.burst(clickPt);
-    if (flock.startle(camera, clickPt, 26)) state.sfx?.flutter();
-    state.sfx?.gust();
+    if (flock.startle(camera, clickPt, 26)) state.sfx?.flutter(panOf(flock.spot));
+    state.sfx?.gust(clickNdc.x);
   });
 
   const update = (dt) => {
@@ -655,7 +667,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     touchedNow = bumpTarget === 1;
     if (touchedNow) {
       life.touch(hitPoint, dt);
-      if (flock.startle(camera, hitPoint, 9)) state.sfx?.flutter();
+      if (flock.startle(camera, hitPoint, 9)) state.sfx?.flutter(panOf(flock.spot));
     }
     bump += (bumpTarget - bump) * (1 - Math.exp(-dt * 3));
     terrainMat.uniforms.uMouse.value.copy(mouseXZ);
@@ -781,7 +793,10 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     const wind = 0.3 + 0.12 * Math.sin(time * 0.13) + 0.25 * clamp(lv / 6, 0, 1) + scrollVel * 0.9;
     life.update({ dt, time, camera, wind, night, reduced: reducedMotion });
     flock.update({ dt, time, camera, color: birdCol, ready: intro >= 1 && cur.word < 0.1 });
+    rays.update({ dt, time, camera, intensity: at(VOL, lv) * smoothstep(intro, 0.5, 1) * volOn * (1 - cur.word) * VOL_BOOST, shMix: TU.uShMix.value, wind });
     state.rustle = life.rustle;
+    state.rustlePan = smoothPointer.x;
+    state.wind = wind;
   };
 
   // Qualité adaptative : si les images ralentissent durablement, on baisse la
@@ -791,7 +806,10 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   let frames = 0;
   let warm = 0;
   let slow = 0;
+  // essai sans adaptation (adresse + « ?hq ») : qualité maximale quoi qu'il arrive
+  const fixedQuality = /[?&]hq\b/.test(location.search);
   const adapt = (dtMs) => {
+    if (fixedQuality) return;
     if ((warm += dtMs) < 2500) return; // on laisse la scène s'installer
     acc += dtMs;
     frames++;
@@ -808,10 +826,12 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       TU.uDpr.value = dpr;
       land.stars.material.uniforms.uDpr.value = dpr;
       life.setDpr(dpr);
+      rays.setDpr(dpr);
     } else if (renderer.shadowMap.enabled) {
       renderer.shadowMap.enabled = false;
       scene.traverse((o) => o.material && (o.material.needsUpdate = true));
-    } else life.lower();
+    } else if (volOn) volOn = 0;
+    else life.lower();
   };
 
   // une seule horloge pour tout le site : la caméra suit le défilement image par image
@@ -857,6 +877,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     if (!state.worldLive) state.worldLive = true;
     adapt(dtMs);
     renderer.render(scene, camera);
+    rays.render(renderer, camera);
     state.drawBackdrop?.();
   };
 
@@ -893,7 +914,23 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     gsap.ticker.add(tick);
   }
 
-  if (/[?&]debug\b/.test(location.search)) window.__world = { renderer, scene, camera, life, flock, land };
+  if (/[?&]debug\b/.test(location.search)) window.__world = { renderer, scene, camera, life, flock, land, rays, TU };
+  // le grain de pellicule : une petite texture de bruit, dessinée ici (rien à télécharger)
+  try {
+    const g = document.createElement('canvas');
+    g.width = g.height = 160;
+    const gc = g.getContext('2d');
+    const img = gc.createImageData(160, 160);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 128 + (Math.random() + Math.random() + Math.random() - 1.5) * 120;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    gc.putImageData(img, 0, 0);
+    document.documentElement.style.setProperty('--grain', `url(${g.toDataURL()})`);
+  } catch {
+    /* pas de grain */
+  }
   document.documentElement.classList.add('has-world');
   return { scene, camera };
 }

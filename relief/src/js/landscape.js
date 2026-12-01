@@ -30,6 +30,7 @@ import LandWorker from './landscape.worker.js?worker&inline';
 import { buildLandscape } from './landscape-gen.js';
 import { GLSL_SKY, sunDir, SUN_AZ, LOW_EL, HIGH_EL } from './sky.js';
 import { GLSL_NOISE, GLSL_MEADOW, GLSL_BUMP } from './nature.js';
+import { glslShafts } from './light.js';
 
 const SIZE = 340;
 
@@ -123,6 +124,8 @@ export async function makeLandscape({ peak, isMobile }) {
       uDpr: { value: 1 },
       uFog: { value: 215 },
       uHaze: { value: 1 },
+      uShadowH: { value: null },
+      uVol: { value: 0 },
     },
     vertexShader: /* glsl */ `
       attribute float aHeight;
@@ -180,6 +183,7 @@ export async function makeLandscape({ peak, isMobile }) {
       uniform float uTime;
       uniform float uFog;
       uniform float uHaze;
+      uniform float uShMix;
       uniform float uDpr;
       uniform vec3 uLampPos;
       uniform float uLamp;
@@ -193,6 +197,7 @@ export async function makeLandscape({ peak, isMobile }) {
       varying float vCloud;
       ${GLSL_SKY}
       ${GLSL_NOISE}
+      ${glslShafts(0, SIZE)}
       ${GLSL_MEADOW}
       ${GLSL_BUMP}
       float iso(float f, float px) {
@@ -283,7 +288,8 @@ export async function makeLandscape({ peak, isMobile }) {
 
         // perspective atmosphérique : les plans lointains se fondent dans le ciel
         float fog = 1.0 - exp(-pow(dist * uHaze / uFog, 2.2));
-        gl_FragColor = vec4(mix(col, air, fog), 1.0);
+        // et les rayons du soleil dans la brume
+        gl_FragColor = vec4(mix(col, air, fog) + shafts(vW, dist), 1.0);
         #include <colorspace_fragment>
         // tramage invisible : aucun dégradé en escalier
         gl_FragColor.rgb += (hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;

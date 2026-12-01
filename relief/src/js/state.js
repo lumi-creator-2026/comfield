@@ -11,5 +11,7 @@ export const state = {
   worldLive: false, // la scène 3D anime le ciel image par image
   drawBackdrop: null, // peint le fond (fourni par levels.js)
   rustle: 0, // la main frôle les herbes (0 … 1), pour le son
+  rustlePan: 0, // et à quel endroit de l'écran (−1 gauche … 1 droite)
+  wind: 0, // force du vent sur la lande (rafales comprises)
   sfx: null, // bruitages ponctuels (fournis par sound.js)
 };

@@ -37,6 +37,7 @@ import {
 } from 'three';
 import { GLSL_SKY } from './sky.js';
 import { GLSL_NOISE, GLSL_MEADOW } from './nature.js';
+import { glslShafts } from './light.js';
 
 /* ───────────────────────── Hasard et bruit (déterministes) ───────────────────────── */
 
@@ -155,9 +156,10 @@ float driftAt(vec2 xz) {
 }
 `;
 
-const FRAG = /* glsl */ `
+const fragChunk = (steps) => /* glsl */ `
 ${GLSL_SKY}
 ${GLSL_NOISE}
+${glslShafts(steps, 340)}
 // brume de vallée + perspective atmosphérique : identiques au sol
 vec3 atmosphere(vec3 col, vec3 W, float drift) {
   vec3 toCam = cameraPosition - W;
@@ -170,7 +172,7 @@ vec3 atmosphere(vec3 col, vec3 W, float drift) {
   float mist = 1.0 - exp(-max(layer, 0.0) * 0.024 * mix(0.15, 1.8, drift) * uHaze);
   col = mix(col, air, mist * 0.85);
   float fog = 1.0 - exp(-pow(dist * uHaze / uFog, 2.2));
-  return mix(col, air, fog);
+  return mix(col, air, fog) + shafts(W, dist);
 }
 float lampAt(vec3 W) {
   vec3 dm = W - uLampPos;
@@ -406,11 +408,13 @@ function grassClump(blades) {
 export async function makeLife({ land, peak, isMobile, uniforms: TU, keepClear = () => false, close = [] }) {
   const group = new Group();
   const { ground, shadeAt } = land;
+  // les rayons de soleil : moins d'échantillons sur l'herbe et les arbres (ils se superposent)
+  const FRAG_C = fragChunk(0);
   const yieldNow = slicer();
 
   // uniformes partagés avec le sol (mêmes objets : tout reste synchrone)
   const shared = {};
-  for (const k of ['uBase', 'uLine', 'uHorizon', 'uSunCol', 'uSunDir', 'uSkySun', 'uGlow', 'uSunInt', 'uAmb', 'uExpo', 'uShMix', 'uTime', 'uLamp', 'uCloud', 'uFog', 'uHaze', 'uLampPos']) {
+  for (const k of ['uBase', 'uLine', 'uHorizon', 'uSunCol', 'uSunDir', 'uSkySun', 'uGlow', 'uSunInt', 'uAmb', 'uExpo', 'uShMix', 'uTime', 'uLamp', 'uCloud', 'uFog', 'uHaze', 'uLampPos', 'uShadowH', 'uVol']) {
     shared[k] = TU[k];
   }
   const windDir = new Vector2(0.82, -0.57).normalize();
@@ -599,7 +603,7 @@ export async function makeLife({ land, peak, isMobile, uniforms: TU, keepClear =
       }`,
     fragmentShader: /* glsl */ `
       ${COMMON}
-      ${FRAG}
+      ${FRAG_C}
       uniform sampler2D uNeedles;
       uniform vec2 uTexSize;
       varying vec2 vUv;
@@ -781,7 +785,7 @@ export async function makeLife({ land, peak, isMobile, uniforms: TU, keepClear =
       }`,
     fragmentShader: /* glsl */ `
       ${COMMON}
-      ${FRAG}
+      ${FRAG_C}
       ${GLSL_MEADOW}
       varying vec3 vW;
       varying vec3 vN;

@@ -25,7 +25,7 @@ export const SUN_INT = [2.4, 2.1, 1.7, 1.25, 0.95, 0.7, 0.55, 2.4];
 export const AMB = [0.85, 0.88, 0.9, 0.92, 0.95, 0.97, 1, 0.85];
 
 // le soleil se lève à droite de la montagne, face au plan d'ouverture : la lande est à contre-jour
-export const SUN_AZ = 182;
+export const SUN_AZ = 192;
 // les ombres portées sont précalculées pour ces deux hauteurs, puis fondues
 export const LOW_EL = 7;
 export const HIGH_EL = 34;
