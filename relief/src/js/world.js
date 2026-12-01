@@ -67,6 +67,8 @@ const FOV = 34; // champ de vision au repos (il s'ouvre un peu avec la vitesse)
 
 const { clamp, lerp, smoothstep, degToRad } = MathUtils;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+// laisse le navigateur afficher une image entre deux étapes lourdes de préparation
+const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 /* ───────────────────────── Géométries ───────────────────────── */
 
@@ -151,7 +153,7 @@ function wordGeometry(radial) {
  */
 const SHOTS = [
   // départ au pied de la montagne, dans la vallée : on lève les yeux vers le sommet…
-  { sel: '[data-hero]', az: 24, el: -8, mel: -3, dist: 88, sx: 0.22, sy: 0.04, msy: -0.16, spread: 0 },
+  { sel: '[data-hero]', az: 24, maz: 17, el: -8, mel: -3, dist: 88, sx: 0.22, sy: 0.04, msy: -0.16, spread: 0 },
   { sel: '.ridge', az: 46, el: -5, mel: -1, dist: 86, sx: 0.22, sy: 0.2, msy: 0.2, spread: 0.3 },
   // … puis on monte vraiment, palier après palier, jusqu'au-dessus du sommet
   { sel: '.manifesto', az: 92, el: -1, dist: 74, sx: 0.28, sy: 0.1, msy: 0.2, spread: 1.25 },
@@ -198,6 +200,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
 
   const scene = new Scene();
   scene.fog = new Fog(DARK.clone(), 120, 420);
+  await breathe();
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.45;
@@ -228,6 +231,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   scene.add(rim);
 
   /* ── Le relief : 6 terrasses ── */
+  await breathe();
   const relief = new Group();
   const slabs = PALETTE.map((col, k) => {
     const size = (615 - 82 * k) * U;
@@ -323,6 +327,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   scene.add(dot);
 
   /* ── Le mot « relief » en 3D, extrudé en couches ── */
+  await breathe();
   const word = new Group();
   word.position.copy(WORD_POS);
   const wordGeo = wordGeometry(isMobile ? 16 : 28);
@@ -376,6 +381,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
         shot.sx = s.msx ?? 0;
         shot.sy = shot.msy ?? shot.sy;
         shot.el = s.mel ?? s.el;
+        shot.az = s.maz ?? s.az;
       }
       anchors.push({ y: Math.min(y, max), shot });
     });
@@ -529,7 +535,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     // intro : vue de dessus (la carte, le logo au centre) → plongée vers la vallée
     const ie = ease(intro);
     // la caméra respire (lent balancement) sans jamais perdre la composition du plan
-    const az = lerp(0, cur.az + smoothPointer.x * pAz, ie) + (reducedMotion ? 0 : Math.sin(time * 0.055) * 6 * (1 - cur.word));
+    const az = lerp(0, cur.az + smoothPointer.x * pAz, ie) + (reducedMotion ? 0 : Math.sin(time * 0.055) * (isMobile ? 3 : 6) * (1 - cur.word));
     const el = lerp(89, cur.el + smoothPointer.y * pEl, ie);
     const dist = lerp(isMobile ? 120 : 70, cur.dist, ie);
     const sx = lerp(0, cur.sx, ie);
@@ -681,6 +687,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     TU.uExpo.value = 1 / (light.amb * 0.9 + Math.max(0.2, Math.sin(degToRad(light.el)) + 0.2) / 1.2 * light.int);
     TU.uTime.value = time;
     sky.glow = light.glow;
+    // le disque n'apparaît qu'une fois la caméra posée (il ne traverse jamais le titre pendant la plongée)
+    sky.disc = smoothstep(intro, 0.82, 1);
     TU.uSunCol.value.toArray(sky.sunCol);
     TU.uHorizon.value.toArray(sky.hor);
     scene.fog.color.copy(TU.uHorizon.value);
@@ -763,7 +771,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     // 3D figée : une image du plan d'ouverture, re-rendue au redimensionnement
     canvas.classList.add('world--static');
     const still = () => {
-      Object.assign(cur, { az: 24, el: isMobile ? -3 : -8, dist: isMobile ? 141 : 88, sx: isMobile ? 0 : 0.22, sy: isMobile ? -0.16 : 0.04 });
+      Object.assign(cur, { az: isMobile ? 17 : 24, el: isMobile ? -3 : -8, dist: isMobile ? 141 : 88, sx: isMobile ? 0 : 0.22, sy: isMobile ? -0.16 : 0.04 });
       update(0);
       renderer.render(scene, camera);
       state.drawBackdrop?.();
@@ -774,6 +782,15 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       still();
     });
   } else {
+    // les matériaux sont compilés avant la première image (sinon la 1re image fige l'écran)
+    update(0);
+    try {
+      if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera);
+      else renderer.compile(scene, camera);
+    } catch {
+      /* compilation à la volée */
+    }
+    await breathe();
     state.worldLive = true;
     gsap.ticker.add(tick);
   }

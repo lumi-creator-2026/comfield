@@ -24,7 +24,8 @@ runPreloader().then(() => {
   initReveals();
   deployLogo($('.nav .logo'));
   ScrollTrigger.refresh();
-  startWorld();
+  // le titre apparaît d'abord, en entier et sans à-coups ; la scène se prépare ensuite
+  setTimeout(startWorld, reducedMotion ? 0 : 1700);
   hintSound();
 });
 
@@ -35,10 +36,15 @@ runPreloader().then(() => {
  */
 function startWorld() {
   const canvas = $('[data-world]');
-  if (!canvas) return;
+  const noWorld = () => document.documentElement.classList.add('no-world');
+  if (!canvas) return noWorld();
   import('./js/world.js')
     .then(({ initWorld }) => initWorld({ canvas, reducedMotion, isMobile, ScrollTrigger }))
-    .catch((err) => console.warn('[Relief] Scène 3D indisponible, repli statique.', err));
+    .then((world) => world || noWorld())
+    .catch((err) => {
+      noWorld();
+      console.warn('[Relief] Scène 3D indisponible, repli statique.', err);
+    });
 }
 
 // Recalcule les positions une fois les polices chargées (hauteurs de titres).

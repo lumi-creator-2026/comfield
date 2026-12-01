@@ -659,7 +659,8 @@ html[data-nav-at='4'] .nav .btn--primary { background: var(--bg); color: var(--t
   transform: translateY(-50%) rotate(-6deg);
   filter: drop-shadow(18px 22px 0 rgba(122, 42, 12, 0.6));
 }
-.has-world .hero__fallback { display: none; }
+/* sans JavaScript ou sans 3D seulement : jamais pendant le chargement de la scène */
+.js:not(.no-world) .hero__fallback { display: none; }
 .hero__route {
   position: relative;
   z-index: 2;
