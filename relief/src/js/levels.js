@@ -90,6 +90,8 @@ export function initLevels() {
     lastY = y;
     force = false;
     const H = innerHeight;
+    // tout en bas, l'altimètre s'efface : il laisse la place aux mentions du pied de page
+    root.classList.toggle('at-end', y > document.documentElement.scrollHeight - H - 160);
 
     /* ── fond : bandes de palier (et ciel peint, quand la scène 3D tourne) ── */
     if (terrain) {

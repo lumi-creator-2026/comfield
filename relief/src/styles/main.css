@@ -1473,7 +1473,8 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
   font-size: 0.875rem;
   color: var(--muted);
 }
-@media (min-width: 900px) { .footer__bottom { padding-bottom: 36px; } }
+/* sur grand écran, les liens s'arrêtent avant le bouton WhatsApp (fixe, en bas à droite) */
+@media (min-width: 900px) { .footer__bottom { padding-bottom: 36px; padding-right: max(var(--gutter, 0px), 84px); } }
 .footer__legal { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .footer__legal a:hover { color: var(--text); }
 
@@ -1641,6 +1642,8 @@ main, .footer { position: relative; z-index: 1; }
   border-radius: 12px;
   background: color-mix(in srgb, var(--bg-now, #0a0a0c) 80%, transparent);
 }
+.hud__alt { transition: opacity 0.4s var(--ease); }
+.at-end .hud__alt { opacity: 0; }
 .hud__label { opacity: 0.7; }
 .hud__value { font-size: 1.125rem; font-weight: 600; letter-spacing: 0; min-width: 3ch; text-align: right; }
 .hud__unit { opacity: 0.7; }
