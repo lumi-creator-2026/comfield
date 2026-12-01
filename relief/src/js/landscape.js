@@ -39,7 +39,7 @@ async function runSliced(opts) {
     const t0 = performance.now();
     let s;
     do s = it.next();
-    while (!s.done && performance.now() - t0 < 8);
+    while (!s.done && performance.now() - t0 < 6);
     if (s.done) return s.value;
     await new Promise((r) => setTimeout(r, 0));
   }
@@ -85,7 +85,8 @@ const hash = (x, y) => {
 export async function makeLandscape({ peak, isMobile }) {
   const STEP = peak / 6;
   const N = isMobile ? 220 : 420;
-  const data = await compute({ N, size: SIZE, peak, suns: [sunDir(SUN_AZ, LOW_EL), sunDir(SUN_AZ, HIGH_EL)] });
+  const suns = isMobile ? [sunDir(SUN_AZ, LOW_EL)] : [sunDir(SUN_AZ, LOW_EL), sunDir(SUN_AZ, HIGH_EL)];
+  const data = await compute({ N, size: SIZE, peak, suns });
 
   /* ── géométrie ── */
   const geo = new PlaneGeometry(SIZE, SIZE, N, N);

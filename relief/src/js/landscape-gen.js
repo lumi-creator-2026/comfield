@@ -186,7 +186,7 @@ export function* buildLandscape({ N, size, peak, suns }) {
     shadows.push(shadow);
   }
 
-  return { y, raw, occ, shadowLo: shadows[0], shadowHi: shadows[1] };
+  return { y, raw, occ, shadowLo: shadows[0], shadowHi: shadows[1] || shadows[0] };
 }
 
 /** Exécution d'une traite (dans le worker). */

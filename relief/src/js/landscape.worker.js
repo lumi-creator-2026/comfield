@@ -3,5 +3,6 @@ import { generateLandscape } from './landscape-gen.js';
 
 self.onmessage = (e) => {
   const out = generateLandscape(e.data);
-  self.postMessage(out, [out.y.buffer, out.raw.buffer, out.occ.buffer, out.shadowLo.buffer, out.shadowHi.buffer]);
+  const buffers = new Set([out.y.buffer, out.raw.buffer, out.occ.buffer, out.shadowLo.buffer, out.shadowHi.buffer]);
+  self.postMessage(out, [...buffers]);
 };

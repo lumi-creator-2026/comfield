@@ -10,6 +10,7 @@
  *    de courbes de niveau qui annoncent la couche suivante.
  */
 import { GLSL_SKY } from './sky.js';
+import { viewport, onViewportResize, finePointer, fitCanvas } from './env.js';
 
 const VERT = `#version 300 es
 in vec2 p;
@@ -154,13 +155,15 @@ export function createTerrain(canvas) {
 
   let dpr = 1;
   const resize = () => {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(innerWidth * dpr);
-    canvas.height = Math.round(innerHeight * dpr);
+    const { w, h } = viewport();
+    dpr = Math.min(window.devicePixelRatio || 1, finePointer ? 2 : 1.5);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    fitCanvas(canvas, h);
     gl.viewport(0, 0, canvas.width, canvas.height);
   };
   resize();
-  window.addEventListener('resize', resize);
+  onViewportResize(resize);
 
   return {
     /**

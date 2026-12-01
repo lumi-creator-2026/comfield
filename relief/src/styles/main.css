@@ -765,6 +765,8 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
   color: #0a0a0c;
 }
 .stratum:last-child { margin-bottom: 0; }
+/* la carte sert d'étalon : son titre se règle sur sa propre largeur (jamais de mot coupé) */
+.stratum { container-type: inline-size; }
 .stratum:nth-child(1) { background: #5a1c07; color: #f4f1ec; }
 .stratum:nth-child(2) { background: #d9481a; }
 .stratum:nth-child(3) { background: #ff5a1f; }
@@ -773,7 +775,8 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
 .stratum__title {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: clamp(2.3rem, 5vw, 4.6rem);
+  font-size: clamp(1.6rem, 4.2vw, 3.6rem);
+  font-size: clamp(1.1rem, 7.8cqi, 4.6rem);
   letter-spacing: -0.045em;
   line-height: 0.92;
 }
@@ -1667,7 +1670,8 @@ main, .footer { position: relative; z-index: 1; }
   .hero__inner { justify-content: flex-start; }
   .hero__foot { margin-top: 34vh; }
   .has-world .world { transition: opacity 0.8s var(--ease); }
-  html.has-world:not([data-at='0']):not(.world-word) .world { opacity: 0.28; }
+  /* entre l'ouverture et le pied de page, la 3D s'efface (et se met en pause) derrière le texte */
+  html.has-world:not([data-at='0']):not(.world-word) .world { opacity: 0; }
 }
 @media (max-width: 719px) {
   .hud__alt { display: none; }
@@ -1689,6 +1693,11 @@ main, .footer { position: relative; z-index: 1; }
   display: none;
 }
 .has-terrain .terrain { display: block; }
+/* Téléphones : les toiles gardent la plus grande hauteur d'écran (la barre d'adresse ne les fait pas sauter) */
+@media (hover: none), (pointer: coarse) {
+  .terrain,
+  .world { bottom: auto; height: 100vh; height: 100lvh; }
+}
 .has-terrain .backdrop { display: none; }
 
 /* Les grands titres sortent de l'écran : extrusion aux couleurs du palier */
@@ -1853,12 +1862,12 @@ html, body { overflow-x: clip; }
   .work__viewport { overflow: hidden; padding-bottom: 32px; margin-bottom: -32px; }
 }
 .services__grid > *, .work__head > *, .contact__grid > *, .offers__more > * { min-width: 0; }
-.section-title, .manifesto__title, .stratum__title, .peak__summit { overflow-wrap: break-word; }
+.section-title, .manifesto__title, .peak__summit { overflow-wrap: break-word; }
 .level-mark { flex-wrap: wrap; row-gap: 6px; }
 @media (max-width: 420px) {
   .section-title { font-size: clamp(1.9rem, 9.2vw, 2.4rem); }
   .manifesto__title { font-size: clamp(2rem, 9.6vw, 2.6rem); }
-  .stratum__title { font-size: clamp(1.9rem, 9.4vw, 2.4rem); }
+  .footer__mail { font-size: clamp(1.05rem, 5.8vw, 1.5rem); }
   .level-mark i { flex-basis: 28px; }
   .peak__summit { font-size: clamp(1.8rem, 9.6vw, 2.3rem); }
   .peak__body { padding-inline: 16px; }

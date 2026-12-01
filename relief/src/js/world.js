@@ -47,6 +47,7 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { state } from './state.js';
+import { viewport, onViewportResize, fitCanvas } from './env.js';
 import { gsap } from './scroll.js';
 import { makeLandscape } from './landscape.js';
 import { makeBirds } from './birds.js';
@@ -150,8 +151,8 @@ function wordGeometry(radial) {
  */
 const SHOTS = [
   // départ au pied de la montagne, dans la vallée : on lève les yeux vers le sommet…
-  { sel: '[data-hero]', az: 24, el: -8, dist: 88, sx: 0.22, sy: 0.04, msy: -0.16, spread: 0 },
-  { sel: '.ridge', az: 46, el: -5, dist: 86, sx: 0.22, sy: 0.2, msy: 0.2, spread: 0.3 },
+  { sel: '[data-hero]', az: 24, el: -8, mel: -3, dist: 88, sx: 0.22, sy: 0.04, msy: -0.16, spread: 0 },
+  { sel: '.ridge', az: 46, el: -5, mel: -1, dist: 86, sx: 0.22, sy: 0.2, msy: 0.2, spread: 0.3 },
   // … puis on monte vraiment, palier après palier, jusqu'au-dessus du sommet
   { sel: '.manifesto', az: 92, el: -1, dist: 74, sx: 0.28, sy: 0.1, msy: 0.2, spread: 1.25 },
   { sel: '#services', az: 148, el: 5, dist: 62, sx: -0.28, sy: -0.16, msy: 0.2, spread: 0.7 },
@@ -183,7 +184,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   }
 
   // netteté : on rend à la densité réelle de l'écran (jusqu'à 2x, au-delà l'œil ne voit plus la différence)
-  const maxDpr = Math.min(window.devicePixelRatio || 1, 2);
+  const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+  const minDpr = isMobile ? 1 : 1.25;
   let dpr = maxDpr;
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -201,7 +203,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   scene.environmentIntensity = 0.45;
   pmrem.dispose();
 
-  const camera = new PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 900);
+  let { w: W, h: H } = viewport();
+  const camera = new PerspectiveCamera(FOV, W / H, 0.1, 900);
 
   // Lumières
   scene.add(new HemisphereLight(0xfff3ea, 0x2a0f05, 0.9));
@@ -356,15 +359,15 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
         // cadre le mot 3D exactement sur l'emplacement du mot géant du pied de page
         const top = rect.top + scrollY - max;
         const svgW = el.querySelector('svg')?.getBoundingClientRect().width || rect.width;
-        const frac = Math.min(0.94, svgW / innerWidth);
+        const frac = Math.min(0.94, svgW / W);
         const t = Math.tan(degToRad(FOV / 2));
-        shot.dist = WORD_W / (frac * 2 * t * (innerWidth / innerHeight));
+        shot.dist = WORD_W / (frac * 2 * t * (W / H));
         const svg = el.querySelector('svg');
         const sr = svg ? svg.getBoundingClientRect() : rect;
         // sans la translation de l'animation d'apparition du SVG
         const ty = svg ? new DOMMatrix(getComputedStyle(svg).transform).m42 : 0;
         const cy = sr.top - ty + scrollY - max + sr.height / 2;
-        shot.sy = 0.5 - cy / innerHeight;
+        shot.sy = 0.5 - cy / H;
         shot.msy = shot.sy;
         shot.top = top;
       }
@@ -372,6 +375,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
         shot.dist = s.footer ? shot.dist : s.dist * 1.6;
         shot.sx = s.msx ?? 0;
         shot.sy = shot.msy ?? shot.sy;
+        shot.el = s.mel ?? s.el;
       }
       anchors.push({ y: Math.min(y, max), shot });
     });
@@ -402,7 +406,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   window.addEventListener(
     'pointermove',
     (e) => {
-      pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      pointer.set((e.clientX / W) * 2 - 1, -(e.clientY / H) * 2 + 1);
       pointerActive = e.pointerType === 'mouse';
     },
     { passive: true }
@@ -428,12 +432,24 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
 
   /* ── Dimensionnement ── */
   const resize = () => {
-    renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight;
+    ({ w: W, h: H } = viewport());
+    renderer.setSize(W, H, false);
+    if (!canvas.classList.contains('world--static')) fitCanvas(canvas, H);
+    camera.aspect = W / H;
     camera.updateProjectionMatrix();
     computeAnchors();
   };
-  window.addEventListener('resize', resize);
+  onViewportResize(resize);
+  // la longueur de la page peut changer avec la hauteur visible : on recale les plans (sans toucher à la toile)
+  let anchorsQueued = false;
+  window.addEventListener('resize', () => {
+    if (anchorsQueued) return;
+    anchorsQueued = true;
+    requestAnimationFrame(() => {
+      anchorsQueued = false;
+      computeAnchors();
+    });
+  });
   ScrollTrigger.addEventListener('refresh', computeAnchors);
   resize();
 
@@ -462,8 +478,9 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   const fogTarget = new Color('#0a0a0c');
   const lineTarget = new Color('#ff5a1f');
   const hitPoint = new Vector3();
-  let lastSY = scrollY;
+  let lastAz = cur.az;
   let speed = 0;
+  let floorS = null;
   // point du relief sous la souris (marche le long du rayon, puis dichotomie)
   const hitGround = (ray, out) => {
     const o = ray.origin;
@@ -505,22 +522,23 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     }
     const k = reducedMotion ? 1 : 1 - Math.exp(-dt * 3.4);
     for (const key of KEYS) cur[key] += (target[key] - cur[key]) * k;
-    smoothPointer.lerp(pointer, 1 - Math.exp(-dt * 2.5));
+    smoothPointer.lerp(pointer, 1 - Math.exp(-dt * (isMobile ? 1.1 : 2.5)));
+    const pAz = isMobile ? 3 : 5;
+    const pEl = isMobile ? 1.2 : 3;
 
     // intro : vue de dessus (la carte, le logo au centre) → plongée vers la vallée
     const ie = ease(intro);
     // la caméra respire (lent balancement) sans jamais perdre la composition du plan
-    const az = lerp(0, cur.az + smoothPointer.x * 5, ie) + (reducedMotion ? 0 : Math.sin(time * 0.055) * 6 * (1 - cur.word));
-    const el = lerp(89, cur.el + smoothPointer.y * 3, ie);
+    const az = lerp(0, cur.az + smoothPointer.x * pAz, ie) + (reducedMotion ? 0 : Math.sin(time * 0.055) * 6 * (1 - cur.word));
+    const el = lerp(89, cur.el + smoothPointer.y * pEl, ie);
     const dist = lerp(isMobile ? 120 : 70, cur.dist, ie);
     const sx = lerp(0, cur.sx, ie);
     const sy = lerp(0, cur.sy, ie);
 
     // vitesse de défilement : le champ s'ouvre et la caméra s'incline, comme un drone en vol
-    const sY = scrollY;
-    const v = dt > 0 ? (sY - lastSY) / dt : 0;
-    lastSY = sY;
-    if (!reducedMotion) speed += (clamp(v / 2400, -1, 1) - speed) * (1 - Math.exp(-dt * 2.6));
+    const azVel = dt > 0 ? (cur.az - lastAz) / dt : 0;
+    lastAz = cur.az;
+    if (!reducedMotion && !isMobile) speed += (clamp(azVel / 80, -1, 1) - speed) * (1 - Math.exp(-dt * 3));
     const calm = 1 - cur.word;
 
     // la cible glisse du relief vers le mot du pied de page
@@ -532,13 +550,15 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       tgt.y + dist * Math.sin(elr),
       tgt.z + dist * Math.cos(elr) * Math.cos(azr)
     );
-    // le relief est solide : la caméra passe toujours au-dessus du sol
+    // le relief est solide : la caméra glisse au-dessus du sol (en douceur, sans suivre chaque bosse)
     const floor = land.ground(camera.position.x, camera.position.z) + 3.2;
-    if (camera.position.y < floor) camera.position.y = floor;
+    floorS = floorS === null || dt === 0 ? floor : floorS + (floor - floorS) * (1 - Math.exp(-dt * 2));
+    const minY = Math.max(floor - 1.5, floorS);
+    if (camera.position.y < minY) camera.position.y = minY;
     camera.lookAt(tgt);
     camera.rotateZ(-speed * 0.05 * calm);
     camera.fov = FOV + Math.abs(speed) * 7 * calm;
-    camera.setViewOffset(innerWidth, innerHeight, -sx * innerWidth, sy * innerHeight, innerWidth, innerHeight);
+    camera.setViewOffset(W, H, -sx * W, sy * H, W, H);
     camera.updateMatrixWorld();
     const me = camera.matrixWorld.elements;
     sky.right[0] = me[0]; sky.right[1] = me[1]; sky.right[2] = me[2];
@@ -699,10 +719,10 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     slow = avg > 24 ? slow + 1 : 0;
     if (slow < 2) return;
     slow = 0;
-    if (dpr > 1.25) {
-      dpr = Math.max(1.25, dpr - 0.25);
+    if (dpr > minDpr) {
+      dpr = Math.max(minDpr, dpr - 0.25);
       renderer.setPixelRatio(dpr);
-      renderer.setSize(innerWidth, innerHeight, false);
+      renderer.setSize(W, H, false);
       TU.uDpr.value = dpr;
       land.stars.material.uniforms.uDpr.value = dpr;
     } else if (renderer.shadowMap.enabled) {
@@ -712,13 +732,26 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   };
 
   // une seule horloge pour tout le site : la caméra suit le défilement image par image
+  const root = document.documentElement;
+  const narrow = window.matchMedia('(max-width: 959px)');
+  let hiddenFor = 0;
   const tick = (_t, dtMs) => {
     if (!running) return;
     const dt = Math.min(dtMs / 1000, 0.1);
+    // sur petit écran, la 3D s'efface entre l'ouverture et le pied de page : on cesse alors de la dessiner
+    const hide = narrow.matches && root.dataset.at !== '0' && !root.classList.contains('world-word');
+    hiddenFor = hide ? hiddenFor + dt : 0;
+    const paused = hiddenFor > 1;
     update(dt);
+    if (paused) {
+      // le fond reprend la main (il ne se redessine qu'au défilement)
+      if (state.worldLive) state.worldLive = false;
+      return;
+    }
+    if (!state.worldLive) state.worldLive = true;
+    adapt(dtMs);
     renderer.render(scene, camera);
     state.drawBackdrop?.();
-    adapt(dtMs);
   };
 
   document.addEventListener('visibilitychange', () => {
@@ -730,13 +763,16 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     // 3D figée : une image du plan d'ouverture, re-rendue au redimensionnement
     canvas.classList.add('world--static');
     const still = () => {
-      Object.assign(cur, { az: 24, el: 5, dist: isMobile ? 100 : 62, sx: isMobile ? 0 : 0.22, sy: isMobile ? -0.2 : 0.02 });
+      Object.assign(cur, { az: 24, el: isMobile ? -3 : -8, dist: isMobile ? 141 : 88, sx: isMobile ? 0 : 0.22, sy: isMobile ? -0.16 : 0.04 });
       update(0);
       renderer.render(scene, camera);
       state.drawBackdrop?.();
     };
     still();
-    window.addEventListener('resize', still);
+    onViewportResize(() => {
+      resize();
+      still();
+    });
   } else {
     state.worldLive = true;
     gsap.ticker.add(tick);
