@@ -1,7 +1,6 @@
 import { gsap, ScrollTrigger, lenis } from './scroll.js';
-import { $, $$, clamp, finePointer, reducedMotion } from './env.js';
+import { $, $$, clamp, reducedMotion } from './env.js';
 import { state } from './state.js';
-import { deployLogo } from './logo.js';
 
 /* ───────────── Découpage en mots (masque + translation) ───────────── */
 export function splitWords(el) {
@@ -38,15 +37,19 @@ export function heroIntro() {
   gsap
     .timeline({ defaults: { ease: 'power4.out' } })
     .to(fades[0], { opacity: 1, y: 0, duration: 0.8 }, 0)
-    .to(inners, {
-      y: 0,
-      duration: 1.1,
-      stagger: 0.06,
-      onComplete: () => $$('.word', title).forEach((w) => w.classList.add('is-open')),
-    }, 0.05)
+    .to(
+      inners,
+      {
+        y: 0,
+        duration: 1.1,
+        stagger: 0.06,
+        onComplete: () => $$('.word', title).forEach((w) => w.classList.add('is-open')),
+      },
+      0.05
+    )
     .to(fades.slice(1), { opacity: 1, y: 0, duration: 0.9, stagger: 0.1 }, 0.55);
 
-  // extrusion qui respire au défilement : plus profonde quand on commence à scroller
+  // extrusion qui respire au défilement (mise à jour par paliers : peu de repeints)
   ScrollTrigger.create({
     trigger: '[data-hero]',
     start: 'top top',
@@ -74,40 +77,41 @@ export function initReveals() {
   });
 }
 
-/* ───────────── Bandeau défilant : accélère avec la vitesse de défilement ───────────── */
-export function initMarquee() {
-  const track = $('[data-marquee-track]');
-  if (!track) return;
-  const group = $('.marquee__group', track);
-  // assez de copies pour couvrir les très grands écrans
-  const copies = Math.max(2, Math.ceil((innerWidth * 1.6) / group.offsetWidth) + 1);
-  for (let i = 1; i < copies; i++) {
-    const clone = group.cloneNode(true);
-    clone.setAttribute('aria-hidden', 'true');
-    track.append(clone);
-  }
+/* ───────────── Ligne de crête : les mots suivent le relief et accélèrent avec le défilement ───────────── */
+export function initRidge() {
+  const tp = $('[data-ridge-text]');
+  if (!tp) return;
+  const base = tp.textContent;
+  const svg = tp.ownerSVGElement;
+
+  // longueur d'une répétition du texte, mesurée une seule fois
+  const probe = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  probe.setAttribute('class', 'ridge__text');
+  probe.textContent = base;
+  svg.append(probe);
+  const one = probe.getComputedTextLength() || 4000;
+  probe.remove();
+  tp.textContent = base.repeat(3);
   if (reducedMotion) return;
 
   let x = 0;
-  let w = group.offsetWidth; // mis en cache : aucune lecture de mise en page à chaque image
-  new ResizeObserver(() => (w = group.offsetWidth)).observe(group);
   let boost = 0;
   let dir = 1;
-  const base = 70; // px / s
-  const setX = gsap.quickSetter(track, 'x', 'px');
+  let visible = true;
+  new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(svg);
   gsap.ticker.add((_, dtMs) => {
+    if (!visible) return;
     const dt = dtMs / 1000;
     const v = lenis ? lenis.velocity : 0;
     if (Math.abs(v) > 0.5) dir = v > 0 ? 1 : -1;
-    boost += (Math.min(Math.abs(v) * 0.9, 40) - boost) * Math.min(1, dt * 6);
-    x -= dir * base * (1 + boost) * dt;
-    if (x <= -w) x += w;
-    if (x > 0) x -= w;
-    setX(x);
+    boost += (Math.min(Math.abs(v) * 0.9, 30) - boost) * Math.min(1, dt * 6);
+    x = (x + dir * 90 * (1 + boost) * dt) % one;
+    if (x < 0) x += one;
+    tp.setAttribute('startOffset', (-x).toFixed(1));
   });
 }
 
-/* ───────────── Manifeste : chaque mot passe du gris au blanc ───────────── */
+/* ───────────── Manifeste : chaque mot se colore au fil du défilement ───────────── */
 export function initManifesto() {
   const el = $('[data-scrub-words]');
   if (!el) return;
@@ -115,56 +119,41 @@ export function initManifesto() {
   el.setAttribute('aria-label', el.textContent.trim());
   el.innerHTML = words.map((w) => `<span class="w" aria-hidden="true">${w}</span>`).join(' ');
   if (reducedMotion) return;
-  const spans = $$('.w', el);
-  gsap.to(spans, {
-    color: '#F4F1EC',
+  gsap.to($$('.w', el), {
+    opacity: 1,
     ease: 'none',
     stagger: 0.1,
     scrollTrigger: { trigger: el, start: 'top 80%', end: 'bottom 45%', scrub: 0.4 },
   });
 }
 
-/* ───────────── Services : inclinaison 3D + halo qui suit le curseur ───────────── */
-export function initTilt() {
-  if (!finePointer || reducedMotion) return;
-  $$('[data-tilt]').forEach((card) => {
-    let raf = 0;
-    card.addEventListener('pointermove', (e) => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const r = card.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width;
-        const py = (e.clientY - r.top) / r.height;
-        card.style.setProperty('--mx', `${px * 100}%`);
-        card.style.setProperty('--my', `${py * 100}%`);
-        card.style.setProperty('--ry', `${(px - 0.5) * 14}deg`);
-        card.style.setProperty('--rx', `${(0.5 - py) * 12}deg`);
-      });
-    });
-    card.addEventListener('pointerleave', () => {
-      cancelAnimationFrame(raf);
-      gsap.to(card, { '--rx': '0deg', '--ry': '0deg', duration: 0.6, ease: 'power3.out' });
-    });
-  });
-}
-
-/* ───────────── Méthode : section épinglée, ligne qui se dessine, étapes qui s'allument ───────────── */
+/* ───────────── Méthode : le sentier se trace, chaque étape s'allume à son passage ───────────── */
 export function initMethod() {
   const section = $('[data-method]');
   if (!section) return;
-  const steps = $$('[data-step]', section);
-  const line = $('[data-method-line]', section);
-  if (reducedMotion) {
-    state.methodProgress = 1;
-    steps.forEach((s) => s.classList.add('is-active'));
-    line.parentElement.style.setProperty('--p', 1);
-    return;
-  }
+  const path = $('#trail-path', section);
+  const walk = $('[data-trail-walk]', section);
+  const stops = $$('[data-step]', section);
+
+  // place chaque étape sur le sentier (coordonnées en % de la zone du sentier)
+  const vb = path.ownerSVGElement.viewBox.baseVal;
+  const L = path.getTotalLength();
+  stops.forEach((s) => {
+    const pt = path.getPointAtLength(+s.dataset.at * L);
+    s.style.setProperty('--x', `${(pt.x / vb.width) * 100}%`);
+    s.style.setProperty('--y', `${(pt.y / vb.height) * 100}%`);
+    if (pt.x / vb.width > 0.72) s.classList.add('is-left');
+  });
+
   const light = (p) => {
     state.methodProgress = p;
-    line.style.setProperty('--p', p.toFixed(4));
-    steps.forEach((s, i) => s.classList.toggle('is-active', p >= i / steps.length + 0.02 || (i === 0 && p > 0.001)));
+    walk.style.strokeDashoffset = String(1 - p);
+    stops.forEach((s) => s.classList.toggle('is-active', p >= +s.dataset.at - 0.03));
   };
+  if (reducedMotion) {
+    light(1);
+    return;
+  }
 
   gsap.matchMedia().add(
     {
@@ -176,16 +165,15 @@ export function initMethod() {
         ScrollTrigger.create({
           trigger: section,
           start: 'top top',
-          end: '+=140%',
+          end: '+=160%',
           pin: $('.method__pin', section),
           scrub: 0.5,
           anticipatePin: 1,
-          onUpdate: (s) => light(clamp(s.progress * 1.08, 0, 1)),
+          onUpdate: (s) => light(clamp(s.progress * 1.06, 0, 1)),
         });
       } else {
-        // sur mobile : pas d'épinglage, la ligne suit simplement le défilement
         ScrollTrigger.create({
-          trigger: $('.method__track', section),
+          trigger: $('.trail', section),
           start: 'top 75%',
           end: 'bottom 55%',
           scrub: 0.4,
@@ -196,7 +184,7 @@ export function initMethod() {
   );
 }
 
-/* ───────────── Réalisations : aperçu vidéo au survol ───────────── */
+/* ───────────── Réalisations : galerie à l'horizontale + aperçu vidéo au survol ───────────── */
 export function initWork() {
   $$('[data-project]').forEach((card) => {
     const src = card.dataset.video;
@@ -210,13 +198,6 @@ export function initWork() {
       img.decoding = 'async';
       media.prepend(img);
     }
-    if (card.getAttribute('href') === '#') {
-      card.addEventListener('click', (e) => e.preventDefault());
-      card.setAttribute('aria-disabled', 'true');
-    }
-    // survol : les couches de l'icône se déploient
-    const icon = $('.logo--icon', card);
-    if (icon) card.addEventListener('pointerenter', () => deployLogo(icon));
     if (!src || reducedMotion) return;
     let video = null;
     card.addEventListener('pointerenter', () => {
@@ -231,6 +212,27 @@ export function initWork() {
     card.addEventListener('pointerleave', () => {
       card.classList.remove('is-playing');
       video?.pause();
+    });
+  });
+
+  const section = $('[data-work]');
+  const track = $('[data-work-track]');
+  if (!section || !track || reducedMotion) return;
+  // sur grand écran : la section s'épingle et la galerie défile à l'horizontale
+  gsap.matchMedia().add('(min-width: 960px) and (min-height: 620px)', () => {
+    const distance = () => Math.max(0, track.scrollWidth - track.parentElement.clientWidth);
+    gsap.to(track, {
+      x: () => -distance(),
+      ease: 'none',
+      scrollTrigger: {
+        trigger: section,
+        start: 'top top',
+        end: () => `+=${distance()}`,
+        pin: $('.work__pin', section),
+        scrub: 0.6,
+        anticipatePin: 1,
+        invalidateOnRefresh: true,
+      },
     });
   });
 }

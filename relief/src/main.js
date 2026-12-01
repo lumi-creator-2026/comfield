@@ -1,17 +1,18 @@
 import { initCommon, curtainIn, deployLogo, $ } from './js/common.js';
 import { runPreloader } from './js/preloader.js';
-import { heroIntro, initReveals, initMarquee, initManifesto, initTilt, initMethod, initWork } from './js/sections.js';
+import { heroIntro, initReveals, initRidge, initManifesto, initMethod, initWork } from './js/sections.js';
+import { initLevels } from './js/levels.js';
 import { initForm } from './js/form.js';
 import { ScrollTrigger } from './js/scroll.js';
 import { reducedMotion, isMobile } from './js/env.js';
 
 initCommon();
-initMarquee();
+initRidge();
 initManifesto();
-initTilt();
 initMethod();
 initWork();
 initForm();
+initLevels();
 
 runPreloader().then(() => {
   curtainIn();
@@ -29,10 +30,9 @@ runPreloader().then(() => {
  */
 function startWorld() {
   const canvas = $('[data-world]');
-  const backdrop = $('[data-backdrop]');
   if (!canvas) return;
   import('./js/world.js')
-    .then(({ initWorld }) => initWorld({ canvas, backdrop, reducedMotion, isMobile, ScrollTrigger }))
+    .then(({ initWorld }) => initWorld({ canvas, reducedMotion, isMobile, ScrollTrigger }))
     .catch((err) => console.warn('[Relief] Scène 3D indisponible, repli statique.', err));
 }
 

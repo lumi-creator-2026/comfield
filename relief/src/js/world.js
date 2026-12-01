@@ -19,7 +19,6 @@ import {
   Float32BufferAttribute,
   PointsMaterial,
   MeshPhysicalMaterial,
-  MeshBasicMaterial,
   ShaderMaterial,
   ShadowMaterial,
   ExtrudeGeometry,
@@ -29,8 +28,6 @@ import {
   TubeGeometry,
   LineCurve3,
   CatmullRomCurve3,
-  InstancedMesh,
-  Object3D,
   Vector2,
   Vector3,
   Color,
@@ -44,7 +41,6 @@ import {
   PointLight,
   PCFShadowMap,
   MathUtils,
-  DoubleSide,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -52,7 +48,6 @@ import { state } from './state.js';
 
 const PALETTE = ['#5A1C07', '#9A3510', '#D9481A', '#FF5A1F', '#FFB08A', '#F4F1EC'];
 const DARK = new Color('#0A0A0C');
-const LIGHT = new Color('#F4F1EC');
 const U = 0.01; // 1 unité du logo (viewBox) = 0,01 unité 3D
 const SLAB_H = 0.42; // épaisseur d'une terrasse
 const HALF = 3.075; // demi-côté de la plus grande couche
@@ -176,14 +171,14 @@ const groundMaterial = () =>
  * m* = variantes mobile.
  */
 const SHOTS = [
-  { sel: '[data-hero]', az: 36, el: 27, dist: 19, sx: 0.27, sy: 0.0, msy: -0.3, spread: 0 },
-  { sel: '.marquee', az: 62, el: 20, dist: 17, sx: 0.27, sy: 0.02, msy: -0.26, spread: 0.55 },
-  { sel: '.manifesto', az: 104, el: 16, dist: 16.5, sx: 0.3, sy: -0.04, msy: -0.32, spread: 1.25 },
-  { sel: '#services', az: 160, el: 52, dist: 38, sx: 0.4, sy: 0.36, msy: -0.36, spread: 0.6 },
-  { sel: '#methode', az: 214, el: 30, dist: 14.5, sx: 0.27, sy: -0.02, msy: -0.25, spread: 0, build: true },
-  { sel: '#realisations', az: 262, el: 24, dist: 32, sx: 0.34, sy: 0.3, msy: -0.36, spread: 0 },
-  { sel: '#offres', az: 320, el: 42, dist: 42, sx: 0.41, sy: 0.38, msy: -0.36, spread: 0.3 },
-  { sel: '#contact', az: 360, el: 86, dist: 38, sx: 0.41, sy: 0.36, msx: 0, msy: -0.36, spread: 0 },
+  { sel: '[data-hero]', az: 36, el: 24, dist: 19, sx: 0.32, sy: 0.02, msy: -0.08, spread: 0 },
+  { sel: '.ridge', az: 58, el: 16, dist: 28, sx: 0.36, sy: 0.4, msy: 0.3, spread: 0.4 },
+  { sel: '.manifesto', az: 100, el: 18, dist: 19, sx: 0.3, sy: 0.14, msy: 0.3, spread: 1.25 },
+  { sel: '#services', az: 150, el: 36, dist: 30, sx: -0.3, sy: -0.32, msy: 0.3, spread: 0.7 },
+  { sel: '#methode', az: 214, el: 30, dist: 30, sx: 0.4, sy: -0.32, msy: 0.3, spread: 0, build: true },
+  { sel: '#realisations', az: 262, el: 24, dist: 46, sx: 0.4, sy: 0.42, msy: 0.3, spread: 0 },
+  { sel: '#offres', az: 320, el: 40, dist: 60, sx: 0.44, sy: 0.44, msy: 0.3, spread: 0.3 },
+  { sel: '#contact', az: 360, el: 86, dist: 50, sx: 0.42, sy: 0.42, msx: 0, msy: 0.3, spread: 0 },
   { sel: '[data-giant]', footer: true, az: 360, el: 6, dist: 18, sx: 0, sy: 0, spread: 0 },
 ];
 
@@ -310,26 +305,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   );
   scene.add(dust);
 
-  // Anneau orbital en pointillés + sphère orange (le point du « i »)
-  const ring = new Group();
-  ring.position.set(0, 1.3, 0);
-  ring.rotation.set(1.22, 0, 0.28);
-  const ringDots = isMobile ? 80 : 140;
-  const R_RING = 4.9;
-  const dotsMesh = new InstancedMesh(
-    new SphereGeometry(0.028, 6, 4),
-    new MeshBasicMaterial({ color: 0xff5a1f, toneMapped: false, transparent: true }),
-    ringDots
-  );
-  const tmp = new Object3D();
-  for (let i = 0; i < ringDots; i++) {
-    const a = (i / ringDots) * Math.PI * 2;
-    tmp.position.set(Math.cos(a) * R_RING, Math.sin(a) * R_RING, 0);
-    tmp.updateMatrix();
-    dotsMesh.setMatrixAt(i, tmp.matrix);
-  }
-  ring.add(dotsMesh);
-  scene.add(ring);
+  // La sphère orange : le repère « vous êtes ici », posé sur la terrasse du palier en cours.
+  // Au pied de page, elle devient le point du « i ».
 
   const dot = new Mesh(
     new SphereGeometry(0.37, isMobile ? 32 : 64, isMobile ? 24 : 48),
@@ -369,15 +346,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   /* ───────────────────── Mise en scène au défilement ───────────────────── */
 
   const anchors = [];
-  const method = { top: 0, bottom: 0 };
   const computeAnchors = () => {
     anchors.length = 0;
-    const mEl = document.querySelector('#methode');
-    if (mEl) {
-      const r = mEl.getBoundingClientRect();
-      method.top = r.top + scrollY;
-      method.bottom = r.bottom + scrollY;
-    }
     const max = document.documentElement.scrollHeight - innerHeight;
     SHOTS.forEach((s, i) => {
       const el = document.querySelector(s.sel);
@@ -414,7 +384,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
 
   const target = {};
   const cur = {
-    az: 36, el: 27, dist: 19, sx: 0.27, sy: 0, spread: 0, build: 1, word: 0, light: 0,
+    az: 36, el: 24, dist: 19, sx: 0.32, sy: 0, spread: 0, build: 1, word: 0, light: 0,
   };
   const shotValue = (s, k) => (k === 'build' ? (s.build ? state.methodProgress : 1) : k === 'word' ? (s.footer ? 1 : 0) : s[k]);
   const KEYS = ['az', 'el', 'dist', 'sx', 'sy', 'spread', 'build', 'word'];
@@ -427,10 +397,8 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     const b = anchors[Math.min(i + 1, anchors.length - 1)];
     const t = a === b ? 0 : ease(clamp((y - a.y) / (b.y - a.y), 0, 1));
     for (const k of KEYS) target[k] = lerp(shotValue(a.shot, k), shotValue(b.shot, k), t);
-    // la section Méthode est claire : le fond passe au blanc cassé
-    const mTop = method.top - y;
-    const mBottom = method.bottom - y;
-    target.light = method.bottom ? clamp(Math.min((innerHeight * 0.6 - mTop) / (innerHeight * 0.25), (mBottom - innerHeight * 0.4) / (innerHeight * 0.25)), 0, 1) : 0;
+    // encre du palier en cours (lignes de niveau claires ou foncées)
+    target.light = state.inkDark;
   };
 
   /* ── Entrées : souris, survol des couches, gyroscope ── */
@@ -462,7 +430,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   const raycaster = new Raycaster();
   let hovered = -1;
   let wasHover = false;
-  let lightClass = false;
+  let atWord = false;
 
   /* ── Dimensionnement ── */
   const resize = () => {
@@ -481,10 +449,11 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   let last = performance.now();
   let running = true;
   const tgt = new Vector3();
-  const ringWorld = new Vector3();
+  const markerTarget = new Vector3();
+  const markerPos = new Vector3(0, 1, 0);
+  const corner = new Vector3();
   const dotTarget = new Vector3();
-  const bg = new Color();
-  let lastLight = -1;
+  let lastBg = '';
 
   const update = (dt) => {
     time += dt;
@@ -540,19 +509,32 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       m.material.emissiveIntensity = m.userData.lift * 0.35;
     });
     relief.position.y = -cur.word * 2;
-    relief.visible = ring.visible = cur.word < 0.97;
+    relief.visible = cur.word < 0.97;
     word.visible = cur.word > 0.02;
+    if ((cur.word > 0.25) !== atWord) {
+      atWord = cur.word > 0.25;
+      document.documentElement.classList.toggle('world-word', atWord);
+    }
 
-    // anneau et sphère
-    ring.rotation.z += dt * 0.08;
-    dotsMesh.material.opacity = 1 - cur.word;
-    const a = time * 0.45;
-    ringWorld.set(Math.cos(a) * R_RING, Math.sin(a) * R_RING, 0);
-    ring.localToWorld(ringWorld);
+    // repère « vous êtes ici » : il saute de terrasse en terrasse au fil des paliers
+    const lf = clamp(state.level, 0, 5);
+    const i0 = Math.floor(lf);
+    const i1 = Math.min(5, i0 + 1);
+    const f = lf - i0;
+    const onSlab = (i, out) => {
+      const m = slabs[i];
+      const size = (615 - 82 * i) * U;
+      const inset = i === 5 ? size / 2 : 0.42;
+      return out.set(-HALF + size - inset, m.position.y + SLAB_H * m.scale.y + 0.37, -HALF + size - inset);
+    };
+    onSlab(i0, markerTarget);
+    if (f > 0) markerTarget.lerp(onSlab(i1, corner), f).y += Math.sin(Math.PI * f) * 1.4;
+    markerTarget.y += relief.position.y;
+    markerPos.lerp(markerTarget, 1 - Math.exp(-dt * 6));
     word.localToWorld(dotTarget.copy(iDotLocal));
     const w = smoothstep(cur.word, 0.15, 1);
-    dot.position.lerpVectors(ringWorld, dotTarget, w);
-    dot.position.y += Math.sin(Math.PI * w) * 5 + (w > 0.98 ? 0 : Math.sin(time * 1.4) * 0.12 * (1 - w));
+    dot.position.lerpVectors(markerPos, dotTarget, w);
+    dot.position.y += Math.sin(Math.PI * w) * 5 + (w > 0.98 ? 0 : Math.sin(time * 2) * 0.05 * (1 - w));
 
     // le mot : il monte du sol et ses couches s'écartent
     word.position.y = WORD_POS.y - (1 - smoothstep(cur.word, 0.4, 1)) * 7;
@@ -571,16 +553,11 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     g.uFocus.value.set(tgt.x, tgt.z);
     dust.rotation.y = time * 0.01;
     dust.position.y = Math.sin(time * 0.2) * 0.3;
-    dust.material.color.setHex(cur.light > 0.5 ? 0x9a3510 : 0xff7a45);
-    if (Math.abs(cur.light - lastLight) > 0.002) {
-      lastLight = cur.light;
-      bg.copy(DARK).lerp(LIGHT, cur.light);
-      scene.fog.color.copy(bg);
-      backdrop.style.backgroundColor = `#${bg.getHexString()}`;
-      if ((cur.light > 0.5) !== lightClass) {
-        lightClass = cur.light > 0.5;
-        document.documentElement.classList.toggle('world-light', lightClass);
-      }
+    dust.material.color.setHex(cur.light > 0.5 ? 0x5a1c07 : 0xff7a45);
+    // le brouillard prend la couleur du palier (fond calculé par levels.js)
+    if (state.bgHex !== lastBg) {
+      lastBg = state.bgHex;
+      scene.fog.color.set(state.bgHex);
     }
   };
 
@@ -631,7 +608,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     // 3D figée : une image du plan d'ouverture, re-rendue au redimensionnement
     canvas.classList.add('world--static');
     const still = () => {
-      Object.assign(cur, { az: 36, el: 27, dist: isMobile ? 29 : 19, sx: isMobile ? 0 : 0.27, sy: isMobile ? -0.24 : 0 });
+      Object.assign(cur, { az: 36, el: 24, dist: isMobile ? 32 : 19, sx: isMobile ? 0 : 0.32, sy: isMobile ? -0.08 : 0 });
       update(0);
       renderer.render(scene, camera);
     };
