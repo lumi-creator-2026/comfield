@@ -97,11 +97,14 @@ export function* buildLandscape({ N, size, peak, suns }) {
     h *= 1 - sstep(size * 0.36, size * 0.48, Math.max(Math.abs(x), Math.abs(z)));
     return Math.max(h, 0);
   };
-  const terrace = (h) => {
-    const s = h / STEP;
+  // des strates naturelles : leurs lignes ondulent, leur marche varie, et le sommet reste exact
+  const terrace = (h, x, z) => {
+    const o = (fbm(x * 0.022 + 3.3, z * 0.022 - 1.7, 2) - 0.5) * 0.7;
+    const s = h / STEP + o;
     const kk = Math.floor(s);
-    const q = (kk + sstep(0.18, 0.82, s - kk)) * STEP;
-    return h + (q - h) * 0.72;
+    const q = (kk + sstep(0.2, 0.8, s - kk) - o) * STEP;
+    const k = (0.45 + 0.3 * fbm(x * 0.04 - 5.1, z * 0.04 + 8.3, 2)) * sstep(6, 11, Math.hypot(x, z));
+    return h + (q - h) * k;
   };
 
   const y = new Float32Array(count);
@@ -112,7 +115,7 @@ export function* buildLandscape({ N, size, peak, suns }) {
       const x = -half + i * cell;
       const h = heightAt(x, z);
       raw[j * row + i] = h;
-      y[j * row + i] = terrace(h);
+      y[j * row + i] = terrace(h, x, z);
     }
     if (j % 8 === 0) yield;
   }

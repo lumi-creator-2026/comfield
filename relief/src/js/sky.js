@@ -11,9 +11,9 @@
 // couleur du haut du ciel = couleur du palier (voir levels.js)
 export const SKY_TOP = ['#0a0a0c', '#5a1c07', '#9a3510', '#d9481a', '#ff5a1f', '#ffb08a', '#f4f1ec', '#0a0a0c'];
 // bande lumineuse de l'horizon
-export const HORIZON = ['#2c0f06', '#83320f', '#b04617', '#e86e3e', '#ff8b52', '#ffcbb0', '#fff8f0', '#2c0f06'];
+export const HORIZON = ['#34180f', '#86452a', '#ad643f', '#d68d63', '#eeb087', '#f6d3b9', '#fbf0e4', '#34180f'];
 // couleur du soleil (disque, halo, lumière)
-export const SUN_COL = ['#ff6d30', '#ff8646', '#ffa36c', '#ffc59c', '#ffdcc2', '#fff0e4', '#fffaf5', '#ff6d30'];
+export const SUN_COL = ['#ff7d40', '#ff9458', '#ffae7a', '#ffc9a2', '#ffdfc6', '#fff0e3', '#fffaf4', '#ff7d40'];
 // hauteur de la lumière (degrés) : les ombres raccourcissent à mesure qu'on monte
 export const LIGHT_EL = [7, 9, 12, 16, 21, 27, 34, 7];
 // hauteur du disque dans le ciel (degrés) : posé sur l'horizon au départ
@@ -24,8 +24,8 @@ export const GLOW = [1, 0.9, 0.7, 0.55, 0.45, 0.4, 0.35, 1];
 export const SUN_INT = [2.4, 2.1, 1.7, 1.25, 0.95, 0.7, 0.55, 2.4];
 export const AMB = [0.85, 0.88, 0.9, 0.92, 0.95, 0.97, 1, 0.85];
 
-// le soleil se lève derrière la montagne, face au plan d'ouverture
-export const SUN_AZ = 195;
+// le soleil se lève à droite de la montagne, face au plan d'ouverture : la lande est à contre-jour
+export const SUN_AZ = 182;
 // les ombres portées sont précalculées pour ces deux hauteurs, puis fondues
 export const LOW_EL = 7;
 export const HIGH_EL = 34;

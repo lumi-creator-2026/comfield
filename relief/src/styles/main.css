@@ -1549,6 +1549,22 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
 }
 .has-world .world { opacity: 1; }
 .world--static { position: absolute; height: 100svh; }
+/* Un voile de la couleur du palier, côté texte : le paysage reste réel, le texte reste lisible */
+.world-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s var(--ease);
+  background: linear-gradient(100deg,
+    color-mix(in srgb, var(--bg-now, #0a0a0c) 84%, transparent) 0%,
+    color-mix(in srgb, var(--bg-now, #0a0a0c) 62%, transparent) 34%,
+    color-mix(in srgb, var(--bg-now, #0a0a0c) 18%, transparent) 58%,
+    transparent 74%);
+}
+html.has-world:not([data-at='0']):not(.world-word) .world-veil { opacity: 1; }
+@media (max-width: 959px) { .world-veil { display: none; } }
 main, .footer { position: relative; z-index: 1; }
 .world-hover .cursor__ring::before { transform: scale(1.7); border-color: var(--accent); background: rgba(255, 90, 31, 0.12); }
 

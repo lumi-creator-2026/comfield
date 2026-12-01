@@ -3,7 +3,9 @@
  *
  * Tout est synthétisé en direct (Web Audio), aucun fichier audio :
  *  - un vent (bruit brun filtré) qui forcit et s'éclaircit avec l'altitude ;
- *  - une note cristalline à chaque nouveau palier, plus aiguë en montant.
+ *  - une note cristalline à chaque nouveau palier, plus aiguë en montant ;
+ *  - le bruissement des herbes sous la souris, les ailes d'une volée qui
+ *    s'envole, la rafale d'un clic sur le paysage.
  */
 import { gsap } from './scroll.js';
 import { $ } from './env.js';
@@ -47,6 +49,8 @@ export function initSound() {
   let windFilter;
   let gustGain;
   let delay;
+  let white;
+  let rustleGain;
   let on = false;
   let lastLevel = -1;
 
@@ -94,6 +98,58 @@ export function initSound() {
     wet.gain.value = 0.35;
     delay.connect(fb).connect(delay);
     delay.connect(wet).connect(master);
+
+    // bruit blanc partagé : herbes, ailes, rafales
+    white = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const wd = white.getChannelData(0);
+    for (let i = 0; i < wd.length; i++) wd[i] = Math.random() * 2 - 1;
+    // le bruissement des herbes : un souffle aigu, discret, qui suit la main
+    const rs = ctx.createBufferSource();
+    rs.buffer = white;
+    rs.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 3800;
+    bp.Q.value = 0.7;
+    rustleGain = ctx.createGain();
+    rustleGain.gain.value = 0;
+    rs.connect(bp).connect(rustleGain).connect(master);
+    rs.start();
+  };
+
+  // une rafale de bruit filtré (ailes, vent du clic)
+  const noiseBurst = ({ at = 0, dur, f0, f1, q = 0.8, gain, type = 'bandpass' }) => {
+    const t = ctx.currentTime + at;
+    const src = ctx.createBufferSource();
+    src.buffer = white;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + Math.min(0.03, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(master);
+    src.start(t, Math.random());
+    src.stop(t + dur + 0.05);
+  };
+
+  state.sfx = {
+    // une volée s'envole : une vingtaine de battements serrés qui s'éloignent
+    flutter() {
+      if (!ctx || !on) return;
+      for (let i = 0; i < 22; i++) {
+        const at = i * 0.045 + Math.random() * 0.03;
+        noiseBurst({ at, dur: 0.07, f0: 1400 + Math.random() * 900, f1: 700, q: 1.2, gain: 0.16 * (1 - i / 26) });
+      }
+    },
+    // un clic sur le paysage : une rafale qui passe
+    gust() {
+      if (!ctx || !on) return;
+      noiseBurst({ dur: 1.3, f0: 380, f1: 1600, q: 0.6, gain: 0.22, type: 'lowpass' });
+    },
   };
 
   const chime = (level) => {
@@ -152,6 +208,7 @@ export function initSound() {
     if (!ctx || !on) return;
     const lv = Math.min(state.level, 7);
     const t = ctx.currentTime;
+    rustleGain.gain.setTargetAtTime(Math.min(1, state.rustle || 0) * 0.12, t, 0.08);
     windFilter.frequency.setTargetAtTime(260 + lv * 150 + speed * 950, t, 0.25);
     windGain.gain.setTargetAtTime(0.35 + lv * 0.09 + speed * 0.5, t, 0.25);
     gustGain.gain.setTargetAtTime(120 + lv * 40, t, 0.6);

@@ -1,13 +1,15 @@
 /**
  * LE MONDE RELIEF — une seule scène 3D, fixe derrière tout le site.
  *
- * Un paysage en terrasses, façon maquette topographique : une montagne dont
- * les couches sont les paliers du site, avec les courbes de niveau tracées
- * dessus. Le logo-relief trône au sommet. Au fil du défilement, la caméra
- * part de la vallée (de nuit) et monte en spirale jusqu'au sommet ; le
- * paysage prend la couleur de chaque palier. Le terrain se soulève sous la
- * souris. Au pied de page, la caméra s'élève vers le mot « relief » sculpté
- * en 3D, où la sphère orange vient se poser comme point du « i ».
+ * Une vraie lande d'altitude à l'aube (Hautes Fagnes) : une colline en
+ * strates de roche, couverte d'herbe dorée, des forêts d'épicéas, la brume
+ * dans les vallées. Le logo-relief trône au sommet. Au fil du défilement, la
+ * caméra part de la lande, à hauteur d'homme, et monte jusqu'au-dessus du
+ * sommet pendant que le jour se lève. La souris est une lampe : elle couche
+ * l'herbe, fait plier les arbres, dérange les corneilles, attire les
+ * lucioles et révèle le relevé topographique du sol. Au pied de page, la
+ * caméra s'élève vers le mot « relief » sculpté en 3D, où la sphère orange
+ * vient se poser comme point du « i ».
  */
 import {
   WebGLRenderer,
@@ -15,12 +17,7 @@ import {
   PerspectiveCamera,
   Group,
   Mesh,
-  Points,
-  BufferGeometry,
-  Float32BufferAttribute,
-  PointsMaterial,
   MeshPhysicalMaterial,
-  ShaderMaterial,
   ShadowMaterial,
   ExtrudeGeometry,
   Shape,
@@ -34,7 +31,6 @@ import {
   Color,
   Fog,
   Raycaster,
-  CanvasTexture,
   SRGBColorSpace,
   NeutralToneMapping,
   PMREMGenerator,
@@ -51,6 +47,8 @@ import { viewport, onViewportResize, fitCanvas } from './env.js';
 import { gsap } from './scroll.js';
 import { makeLandscape } from './landscape.js';
 import { makeBirds } from './birds.js';
+import { makeLife } from './life.js';
+import { makeFlock } from './flock.js';
 import { HORIZON, SUN_COL, LIGHT_EL, SKY_EL, GLOW, SUN_INT, AMB, SUN_AZ, LOW_EL, HIGH_EL, at, sunDir } from './sky.js';
 
 const PALETTE = ['#5A1C07', '#9A3510', '#D9481A', '#FF5A1F', '#FFB08A', '#F4F1EC'];
@@ -64,6 +62,8 @@ const SUMMIT = new Vector3(0, PEAK, 0);
 const WORD_POS = new Vector3(0, PEAK + 9, -12); // le mot « relief » du pied de page
 const WORD_W = 12.4; // largeur du mot avec son extrusion
 const FOV = 34; // champ de vision au repos (il s'ouvre un peu avec la vitesse)
+// brume du matin, par palier : légère à l'aube, plus dense à mi-parcours, levée au sommet
+const HAZE = [1, 1.35, 1.6, 1.6, 1.45, 1.3, 1.15, 1];
 
 const { clamp, lerp, smoothstep, degToRad } = MathUtils;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -71,22 +71,6 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 /* ───────────────────────── Géométries ───────────────────────── */
-
-/** Petit disque aux bords doux : les particules sont rondes, jamais carrées. */
-function roundSprite() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.55, 'rgba(255,255,255,0.9)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 64, 64);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
-}
 
 function roundedSquare(size, r) {
   const s = new Shape();
@@ -153,17 +137,17 @@ function wordGeometry(radial) {
  */
 const SHOTS = [
   // départ au pied de la montagne, dans la vallée : on lève les yeux vers le sommet…
-  { sel: '[data-hero]', az: 24, maz: 17, el: -8, mel: -3, dist: 88, sx: 0.22, sy: 0.04, msy: -0.16, spread: 0 },
+  { sel: '[data-hero]', az: 24, maz: 17, el: -13, mel: -3, dist: 88, sx: 0.22, sy: 0.04, msy: -0.16, spread: 0 },
   { sel: '.ridge', az: 46, el: -5, mel: -1, dist: 86, sx: 0.22, sy: 0.2, msy: 0.2, spread: 0.3 },
   // … puis on monte vraiment, palier après palier, jusqu'au-dessus du sommet
   { sel: '.manifesto', az: 92, el: -1, dist: 74, sx: 0.28, sy: 0.1, msy: 0.2, spread: 1.25 },
   { sel: '#services', az: 148, el: 5, dist: 62, sx: -0.28, sy: -0.16, msy: 0.2, spread: 0.7 },
-  { sel: '#methode', az: 208, el: 13, dist: 50, sx: 0.32, sy: -0.2, msy: 0.2, spread: 0, build: true },
-  { sel: '#realisations', az: 262, el: 22, dist: 48, sx: 0.38, sy: 0.38, msy: 0.2, spread: 0 },
-  { sel: '#offres', az: 316, el: 32, dist: 44, sx: 0.4, sy: 0.4, msy: 0.2, spread: 0.3 },
-  { sel: '#contact', az: 360, el: 58, dist: 38, sx: 0.38, sy: 0.36, msx: 0, msy: 0.2, spread: 0 },
+  { sel: '#methode', az: 208, el: 10, dist: 50, sx: 0.32, sy: -0.2, msy: 0.2, spread: 0, build: true },
+  { sel: '#realisations', az: 262, el: 13, dist: 48, sx: 0.38, sy: 0.38, msy: 0.2, spread: 0 },
+  { sel: '#offres', az: 316, el: 17, dist: 46, sx: 0.4, sy: 0.4, msy: 0.2, spread: 0.3 },
+  { sel: '#contact', az: 360, el: 21, dist: 44, sx: 0.38, sy: 0.36, msx: 0, msy: 0.2, spread: 0 },
   // la caméra ne s'élève vers le mot qu'à l'arrivée du pied de page
-  { sel: '.footer', az: 360, el: 58, dist: 38, sx: 0.38, sy: 0.36, msx: 0, msy: 0.2, spread: 0 },
+  { sel: '.footer', az: 360, el: 21, dist: 44, sx: 0.38, sy: 0.36, msx: 0, msy: 0.2, spread: 0 },
   { sel: '[data-giant]', footer: true, az: 360, el: 6, dist: 18, sx: 0, sy: 0, spread: 0 },
 ];
 
@@ -286,27 +270,79 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   scene.add(land.plain, land.terrain, land.stars);
 
   // des rapaces tournent haut dans le ciel, du côté du soleil, portés par l'air chaud
-  const birdsAt = new Vector3(Math.sin(degToRad(198)) * 180, PEAK + 52, Math.cos(degToRad(198)) * 180);
+  const birdsAt = new Vector3(Math.sin(degToRad(SUN_AZ + 3)) * 180, PEAK + 52, Math.cos(degToRad(SUN_AZ + 3)) * 180);
   const birds = makeBirds({ center: birdsAt, count: isMobile ? 4 : 5 });
   scene.add(birds.mesh);
   const birdCol = new Color();
   const birdDark = new Color('#0b0503');
 
-  // Poussière en suspension
-  const dustCount = isMobile ? 300 : 900;
-  const dustPos = new Float32Array(dustCount * 3);
-  for (let i = 0; i < dustCount; i++) {
-    dustPos[i * 3] = (Math.random() - 0.5) * 160;
-    dustPos[i * 3 + 1] = 2 + Math.random() * (PEAK + 26);
-    dustPos[i * 3 + 2] = (Math.random() - 0.5) * 160;
+  // la vie du sol : herbes, arbres en couches, lucioles, et une volée d'oiseaux posée dans une clairière
+  await breathe();
+  // Les arbres ne bouchent jamais la vue : ni sur le trajet de la caméra, ni entre elle et le sommet,
+  // ni (sur grand écran) derrière le texte et les boutons du plan d'ouverture.
+  const poses = [];
+  {
+    const path = SHOTS.filter((sh) => !sh.footer).map((sh) => ({
+      az: isMobile ? sh.maz ?? sh.az : sh.az,
+      el: isMobile ? sh.mel ?? sh.el : sh.el,
+      dist: isMobile ? sh.dist * 1.6 : sh.dist,
+    }));
+    for (let i = 0; i < path.length; i++) {
+      const a = path[i];
+      const b = path[Math.min(i + 1, path.length - 1)];
+      for (let k = 0; k < 6; k++) {
+        const t = k / 6;
+        for (const sway of [-12, -6, 0, 6, 12]) {
+          const az = degToRad(lerp(a.az, b.az, t) + sway);
+          const el = degToRad(lerp(a.el, b.el, t));
+          const d = lerp(a.dist, b.dist, t);
+          const v = new Vector3(d * Math.cos(el) * Math.sin(az), PEAK + 1.1 + d * Math.sin(el), d * Math.cos(el) * Math.cos(az));
+          v.y = Math.max(v.y, land.ground(v.x, v.z) + 3.2);
+          poses.push(v);
+        }
+      }
+    }
   }
-  const dustGeo = new BufferGeometry();
-  dustGeo.setAttribute('position', new Float32BufferAttribute(dustPos, 3));
-  const dust = new Points(
-    dustGeo,
-    new PointsMaterial({ color: 0xff7a45, size: 0.18, map: roundSprite(), alphaTest: 0.02, transparent: true, opacity: 0.6, depthWrite: false, sizeAttenuation: true })
-  );
-  scene.add(dust);
+  const heroCam = new PerspectiveCamera(FOV, 1.6, 0.1, 900);
+  heroCam.position.copy(poses[1]);
+  heroCam.lookAt(0, PEAK + 1.1, 0);
+  heroCam.setViewOffset(1600, 1000, -SHOTS[0].sx * 1600, SHOTS[0].sy * 1000, 1600, 1000);
+  heroCam.updateMatrixWorld();
+  const probe = new Vector3();
+  const keepClear = (x, y, z, h, r) => {
+    for (const P of poses) {
+      const dx = x - P.x;
+      const dz = z - P.z;
+      const dd = Math.hypot(dx, dz);
+      if (dd < r + 7 && y + h > P.y - 3) return true;
+      // un arbre proche ne se dresse jamais devant la montagne (il peut cadrer l'image sur les bords)
+      if (dd < 0.55 * Math.hypot(P.x, P.z) && y + h > P.y - 14) {
+        const cos = (dx * -P.x + dz * -P.z) / (dd * Math.hypot(P.x, P.z) + 1e-6);
+        if (cos > Math.cos(degToRad(30))) return true;
+      }
+      // le regard vers le sommet passe-t-il dans la couronne ?
+      const sx = -P.x;
+      const sz = -P.z;
+      const u = clamp((dx * sx + dz * sz) / (sx * sx + sz * sz), 0, 1);
+      const qy = P.y + (PEAK + 2 - P.y) * u;
+      if (Math.hypot(P.x + sx * u - x, P.z + sz * u - z) < r + 1.5 && qy < y + h && qy > y) return true;
+    }
+    if (isMobile) return false;
+    for (const f of [0.1, 0.5, 1]) {
+      probe.set(x, y + h * f, z);
+      if (probe.distanceTo(heroCam.position) > 110) continue;
+      probe.project(heroCam);
+      if (probe.z < 1 && probe.x < 0.32 && probe.y < -0.25) return true;
+    }
+    return false;
+  };
+  // premier plan du plan d'ouverture : à une trentaine de mètres devant la caméra
+  const closeUp = poses[2].clone().multiplyScalar(0.62);
+  const life = await makeLife({ land, peak: PEAK, isMobile, uniforms: TU, keepClear, close: [closeUp] });
+  life.setDpr(dpr);
+  scene.add(life.group);
+  const flock = makeFlock({ land, trees: life.trees, count: isMobile ? 8 : 12, isMobile, uniforms: TU });
+  scene.add(flock.mesh);
 
   // La sphère orange : le repère « vous êtes ici », posé sur la terrasse du palier en cours.
   // Au pied de page, elle devient le point du « i ».
@@ -476,7 +512,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   const SUN_C = SUN_COL.map((h) => new Color(h));
   const horTarget = new Color();
   const sunTarget = new Color();
-  const light = { el: LIGHT_EL[0], sky: SKY_EL[0], glow: GLOW[0], int: SUN_INT[0], amb: AMB[0] };
+  const light = { el: LIGHT_EL[0], sky: SKY_EL[0], glow: GLOW[0], int: SUN_INT[0], amb: AMB[0], haze: 1 };
   const dir3 = [0, 0, 0];
   // le ciel du fond est peint avec la même caméra (voir terrain.js)
   const sky = { amount: 1, right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], tan: [1, 1], off: [0, 0], sun: [0, 0, -1], sunCol: [1, 0.4, 0.1], hor: [0.02, 0.005, 0.002], glow: 1, disc: 1 };
@@ -517,6 +553,25 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   let bumpTarget = 0;
   let lastMove = 0;
   window.addEventListener('pointermove', () => (lastMove = time), { passive: true });
+  let touchedNow = false;
+  let scrollVel = 0;
+  let lastScroll = scrollY;
+
+  // un clic (ou un toucher) sur le paysage : une onde de vent part du point touché,
+  // les lucioles s'éparpillent, les oiseaux proches s'envolent
+  const clickPt = new Vector3();
+  const clickNdc = new Vector2();
+  window.addEventListener('click', (e) => {
+    if (!state.worldLive || reducedMotion || cur.word > 0.5 || intro < 1) return;
+    if (e.target.closest?.('a, button, input, textarea, select, label, summary, form, [role="button"], [contenteditable]')) return;
+    if (String(window.getSelection?.() || '')) return;
+    clickNdc.set((e.clientX / W) * 2 - 1, -(e.clientY / H) * 2 + 1);
+    raycaster.setFromCamera(clickNdc, camera);
+    if (!hitGround(raycaster.ray, clickPt)) return;
+    life.burst(clickPt);
+    if (flock.startle(camera, clickPt, 26)) state.sfx?.flutter();
+    state.sfx?.gust();
+  });
 
   const update = (dt) => {
     time += dt;
@@ -596,9 +651,15 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       } else bumpTarget = 0;
       if (time - lastMove > 2.5) bumpTarget = 0;
     } else bumpTarget = 0;
+    // la main frôle le sol : sillage dans l'herbe, arbres poussés, oiseaux dérangés
+    touchedNow = bumpTarget === 1;
+    if (touchedNow) {
+      life.touch(hitPoint, dt);
+      if (flock.startle(camera, hitPoint, 9)) state.sfx?.flutter();
+    }
     bump += (bumpTarget - bump) * (1 - Math.exp(-dt * 3));
     terrainMat.uniforms.uMouse.value.copy(mouseXZ);
-    terrainMat.uniforms.uBump.value = bump;
+    terrainMat.uniforms.uBump.value = 0;
 
     // terrasses : montée d'intro, écartement, reconstruction, survol
     slabs.forEach((m, i) => {
@@ -649,8 +710,6 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     });
 
     // poussière, couleurs du paysage (palier en cours, calculé par levels.js)
-    dust.rotation.y = time * 0.012;
-    dust.position.y = Math.sin(time * 0.2) * 0.4;
     if (state.bgHex !== lastBg || state.lineHex !== lastLine) {
       lastBg = state.bgHex;
       lastLine = state.lineHex;
@@ -660,7 +719,6 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     const kc = reducedMotion ? 1 : 1 - Math.exp(-dt * 2.5);
     TU.uBase.value.lerp(fogTarget, kc);
     TU.uLine.value.lerp(lineTarget, kc);
-    dust.material.color.copy(TU.uLine.value);
 
     // heure du jour : l'aube au départ, le plein jour au sommet, la nuit au pied de page
     const lv = clamp(state.skyLevel, 0, 7);
@@ -683,8 +741,15 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     TU.uGlow.value = light.glow;
     TU.uSunInt.value = light.int;
     TU.uAmb.value = light.amb;
+    light.haze += (at(HAZE, lv) - light.haze) * kc;
+    TU.uHaze.value = light.haze;
     // exposition : un replat au soleil garde la valeur de la couleur du palier
-    TU.uExpo.value = 1 / (light.amb * 0.9 + Math.max(0.2, Math.sin(degToRad(light.el)) + 0.2) / 1.2 * light.int);
+    // exposition : comme un photographe, on expose pour la lumière du moment (soleil + ciel)
+    const hc = TU.uHorizon.value;
+    const sc = TU.uSunCol.value;
+    const bc = TU.uBase.value;
+    const ambLum = (0.2126 * (hc.r * 1.2 + sc.r * 0.12 + bc.r * 0.2) + 0.7152 * (hc.g * 1.2 + sc.g * 0.12 + bc.g * 0.2) + 0.0722 * (hc.b * 1.2 + sc.b * 0.12 + bc.b * 0.2)) * light.amb * 1.7;
+    TU.uExpo.value = clamp(0.62 / (light.int * Math.max(0.08, Math.sin(degToRad(light.el))) * 0.7 + ambLum), 0.4, 2.6);
     TU.uTime.value = time;
     sky.glow = light.glow;
     // le disque n'apparaît qu'une fois la caméra posée (il ne traverse jamais le titre pendant la plongée)
@@ -699,7 +764,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     // la lampe de la souris : vive la nuit, discrète en plein jour
     TU.uLamp.value = bump * (0.35 + 0.65 * night);
     // de nuit, la lampe suffit ; de jour, le relief se soulève sous la souris
-    TU.uBump.value = bump * (1 - 0.85 * night);
+    TU.uBump.value = 0;
     // les oiseaux : silhouettes sombres, adoucies par la distance (perspective atmosphérique)
     birds.update(time);
     birdCol.copy(birdDark).lerp(TU.uHorizon.value, 0.12 + 0.35 * (1 - night));
@@ -708,6 +773,15 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     su.uOpacity.value = 0.85 * night;
     su.uTime.value = time;
     land.stars.visible = night > 0.02;
+
+    // le vent : une brise qui respire, plus forte en altitude, en rafale quand on défile vite
+    const sv = dt > 0 ? Math.min(1, Math.abs(scrollY - lastScroll) / dt / 2400) : 0;
+    lastScroll = scrollY;
+    scrollVel += (sv - scrollVel) * (1 - Math.exp(-dt * 3));
+    const wind = 0.3 + 0.12 * Math.sin(time * 0.13) + 0.25 * clamp(lv / 6, 0, 1) + scrollVel * 0.9;
+    life.update({ dt, time, camera, wind, night, reduced: reducedMotion });
+    flock.update({ dt, time, camera, color: birdCol, ready: intro >= 1 && cur.word < 0.1 });
+    state.rustle = life.rustle;
   };
 
   // Qualité adaptative : si les images ralentissent durablement, on baisse la
@@ -733,10 +807,11 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       renderer.setSize(W, H, false);
       TU.uDpr.value = dpr;
       land.stars.material.uniforms.uDpr.value = dpr;
+      life.setDpr(dpr);
     } else if (renderer.shadowMap.enabled) {
       renderer.shadowMap.enabled = false;
       scene.traverse((o) => o.material && (o.material.needsUpdate = true));
-    }
+    } else life.lower();
   };
 
   // une seule horloge pour tout le site : la caméra suit le défilement image par image
@@ -794,7 +869,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     // 3D figée : une image du plan d'ouverture, re-rendue au redimensionnement
     canvas.classList.add('world--static');
     const still = () => {
-      Object.assign(cur, { az: isMobile ? 17 : 24, el: isMobile ? -3 : -8, dist: isMobile ? 141 : 88, sx: isMobile ? 0 : 0.22, sy: isMobile ? -0.16 : 0.04 });
+      Object.assign(cur, { az: isMobile ? 17 : 24, el: isMobile ? -3 : -13, dist: isMobile ? 141 : 88, sx: isMobile ? 0 : 0.22, sy: isMobile ? -0.16 : 0.04 });
       update(0);
       renderer.render(scene, camera);
       state.drawBackdrop?.();
@@ -818,6 +893,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     gsap.ticker.add(tick);
   }
 
+  if (/[?&]debug\b/.test(location.search)) window.__world = { renderer, scene, camera, life, flock, land };
   document.documentElement.classList.add('has-world');
   return { scene, camera };
 }

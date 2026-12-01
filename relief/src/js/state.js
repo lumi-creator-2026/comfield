@@ -10,4 +10,6 @@ export const state = {
   sky: null, // caméra et soleil de la scène 3D, pour peindre le ciel du fond
   worldLive: false, // la scène 3D anime le ciel image par image
   drawBackdrop: null, // peint le fond (fourni par levels.js)
+  rustle: 0, // la main frôle les herbes (0 … 1), pour le son
+  sfx: null, // bruitages ponctuels (fournis par sound.js)
 };

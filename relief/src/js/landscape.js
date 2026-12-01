@@ -29,6 +29,7 @@ import {
 import LandWorker from './landscape.worker.js?worker&inline';
 import { buildLandscape } from './landscape-gen.js';
 import { GLSL_SKY, sunDir, SUN_AZ, LOW_EL, HIGH_EL } from './sky.js';
+import { GLSL_NOISE, GLSL_MEADOW, GLSL_BUMP } from './nature.js';
 
 const SIZE = 340;
 
@@ -121,6 +122,7 @@ export async function makeLandscape({ peak, isMobile }) {
       uCloud: { value: 0.6 },
       uDpr: { value: 1 },
       uFog: { value: 215 },
+      uHaze: { value: 1 },
     },
     vertexShader: /* glsl */ `
       attribute float aHeight;
@@ -177,6 +179,7 @@ export async function makeLandscape({ peak, isMobile }) {
       uniform float uExpo;
       uniform float uTime;
       uniform float uFog;
+      uniform float uHaze;
       uniform float uDpr;
       uniform vec3 uLampPos;
       uniform float uLamp;
@@ -189,54 +192,83 @@ export async function makeLandscape({ peak, isMobile }) {
       varying float vDrift;
       varying float vCloud;
       ${GLSL_SKY}
-      float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      ${GLSL_NOISE}
+      ${GLSL_MEADOW}
+      ${GLSL_BUMP}
       float iso(float f, float px) {
         float w = max(fwidth(f), 1e-4);
         float g = abs(fract(f - 0.5) - 0.5) / (w * px * uDpr);
-        // au loin, les lignes se resserrent : on les efface au lieu de les laisser scintiller
         return (1.0 - min(g, 1.0)) * (1.0 - smoothstep(0.12, 0.45, w * uDpr));
       }
       void main() {
-        vec3 n = normalize(vN);
+        vec3 n0 = normalize(vN);
         vec3 toCam = cameraPosition - vW;
         float dist = length(toCam);
         vec3 V = toCam / dist;
         vec3 rd = -V;
-        float alt = clamp(vW.y / ${peak.toFixed(1)}, 0.0, 1.0);
+        float fp = max(length(fwidth(vW)), 1e-4);
+        vec2 xz = vW.xz;
+        float m1 = fbmAA(xz * 0.016, fp * 0.016, 3);
+        float m2 = fbmAA(xz * 0.06 + 13.1, fp * 0.06, 3);
+        float m3 = fbmAA(xz * 0.42 - 4.7, fp * 0.42, 3);
+        float m4 = fbmAA(xz * 2.3 + 2.2, fp * 2.3, ${isMobile ? 1 : 2});
+        float slope = 1.0 - n0.y;
 
-        // pigment : la matière varie un peu, comme une couche peinte à la main
-        vec3 albedo = mix(uBase, uLine, 0.05 + 0.1 * alt + (vPig - 0.5) * 0.06);
+        // la lande : herbe dorée, creux plus verts, fougères rousses, bruyère
+        vec3 meadow = meadowColor(m1, m2, m3 + m4 * 0.5);
+        float gh = m3 * 0.5 + m4 * 0.6;
 
-        // lumière : ciel (plus forte sur les replats) + soleil (ombres portées précalculées)
-        float ndl = clamp((dot(n, uSunDir) + 0.2) / 1.2, 0.0, 1.0);
+        // la roche des ressauts : des lits horizontaux (grès, schiste), joints et fissures
+        // la roche : des lits doux (couleur qui varie d'une strate à l'autre), des arêtes, des coulures
+        float sy = vW.y * 0.72 + m1 * 2.2 + m2 * 1.1 + m3 * 0.3;
+        float lh = vnoise(vec2(sy * 1.3, 2.7)) + 0.5;
+        vec3 rock = mix(srgb(vec3(0.47, 0.45, 0.42)), srgb(vec3(0.58, 0.51, 0.42)), lh);
+        float ridge = 1.0 - abs(fbmAA(xz * 0.55 + vec2(vW.y * 0.4, 0.0), fp * 0.55, 3) * 2.0);
+        rock *= 0.7 + 0.35 * ridge + 0.4 * m4;
+        float streak = vnoise(vec2((xz.x + xz.y) * 0.9, vW.y * 0.12 + sy * 0.2));
+        rock *= 0.86 + 0.32 * streak;
+        rock = mix(rock, srgb(vec3(0.34, 0.29, 0.24)), smoothstep(0.1, 0.35, m2 + m4 * 0.4) * 0.3);
+        // lichens pâles
+        rock = mix(rock, srgb(vec3(0.68, 0.65, 0.55)), smoothstep(0.24, 0.4, m3 + m2 * 0.5) * 0.26);
+        float rh = ridge * 0.7 + m4 * 0.45 + streak * 0.2;
+
+        // la roche affleure par endroits ; ailleurs, les pentes sont couvertes d'herbe rase
+        float rockW = smoothstep(0.22, 0.38, slope + m2 * 0.18 + m3 * 0.06) * smoothstep(-0.12, 0.1, m2 + m3 * 0.6 + slope * 0.4 - 0.12);
+        float soilW = smoothstep(0.08, 0.2, slope + m3 * 0.12) * (1.0 - rockW);
+        vec3 soil = srgb(vec3(0.42, 0.33, 0.25)) * (0.85 + 0.3 * (m4 + 0.5));
+        vec3 albedo = mix(meadow, soil, soilW * 0.7);
+        albedo = mix(albedo, rock, rockW);
+        float hgt = mix(gh, rh, rockW);
+
+        // relief fin, seulement de près (au loin il ne ferait que scintiller)
+        float near = 1.0 - smoothstep(40.0, 150.0, dist);
+        vec3 n = bumpNormal(n0, vW, hgt, mix(0.3, 1.6, rockW) * near);
+
+        // lumière : soleil (ombres du relief et des arbres, précalculées), ciel, rebond
+        float ndl = max(dot(n, uSunDir), 0.0);
         float sun = ndl * vSh * (1.0 - vCloud * uCloud);
-        float skyL = 0.62 + 0.38 * n.y;
-        // ombres d'un peintre : chaudes (pêche, brique), jamais grises
-        vec3 tint = mix(vec3(1.0, 0.68, 0.56), vec3(1.0), clamp(sun * 2.2, 0.0, 1.0));
-        vec3 col = albedo * (uAmb * skyL * mix(0.7, 1.0, vOcc) * tint + uSunCol * sun * uSunInt) * uExpo;
-
-        // liseré de lumière sur les crêtes, quand on regarde vers le soleil
+        vec3 skyAmb = uHorizon * 1.2 + uSunCol * 0.12 + uBase * 0.2;
+        skyAmb = mix(vec3(dot(skyAmb, vec3(0.2126, 0.7152, 0.0722))), skyAmb, 0.45);
+        float ao = mix(0.5, 1.0, vOcc) * (0.75 + 0.5 * clamp(hgt + 0.5, 0.0, 1.0));
+        vec3 bounce = albedo * uSunCol * 0.1 * uSunInt;
+        vec3 amb = mix(bounce, skyAmb, 0.5 + 0.5 * n.y) * ao * uAmb;
+        vec3 col = albedo * (uSunCol * uSunInt * sun + amb * 1.7);
+        // à contre-jour, la lande s'allume (la lumière traverse les herbes)
         float back = max(dot(rd, uSkySun), 0.0);
-        float rim = pow(1.0 - max(dot(n, V), 0.0), 6.0) * back * back * smoothstep(0.985, 0.75, n.y);
-        col += uSunCol * rim * 0.3 * (1.0 - smoothstep(60.0, 160.0, dist));
+        col += meadow * uSunCol * pow(back, 6.0) * (1.0 - rockW) * vSh * uSunInt * 0.3 * n0.y;
+        col *= uExpo;
+        // hautes lumières adoucies, comme sur une pellicule
+        col = col / (1.0 + max(col - vec3(0.75), vec3(0.0)) * 0.9);
 
-        // courbes de niveau éclairées (Tanaka) : plus vives face au soleil, plus sourdes à l'ombre
-        vec2 g = n.xz;
-        float gl = length(g);
-        vec2 sxz = normalize(uSunDir.xz);
-        float face = gl > 0.02 ? dot(g / gl, sxz) : 0.0;
-        float lit = smoothstep(-0.6, 0.6, face) * mix(0.35, 1.0, vSh);
-        vec3 lineCol = mix(uLine * 0.68, mix(uLine, uSunCol, 0.2) * 1.18, lit);
-        float fade = 1.0 - smoothstep(70.0, 190.0, dist);
-        float major = iso(vW.y / ${STEP.toFixed(2)} + 0.5, 1.3);
-        float minor = iso(vW.y / ${(STEP / 2).toFixed(2)} + 0.25, 0.85);
-        // la souris est une lampe : elle réchauffe le sol et révèle les courbes autour d'elle
+        // la souris est une lampe : une lumière chaude sur le sol, et le relevé topographique qui apparaît dessous
         vec3 dm = vW - uLampPos;
         float lamp = exp(-dot(dm, dm) / 70.0) * uLamp;
+        col += albedo * vec3(1.0, 0.6, 0.32) * lamp * 1.1;
+        float major = iso(vW.y / ${STEP.toFixed(2)} + 0.5, 1.3);
+        float minor = iso(vW.y / ${(STEP / 2).toFixed(2)} + 0.25, 0.85);
         float fine = iso(vW.y / ${(STEP / 4).toFixed(2)} + 0.125, 0.7);
-        col += uLine * lamp * 0.28;
-        lineCol = mix(lineCol, mix(uLine, vec3(1.0, 0.8, 0.6), 0.28) * 1.3, lamp);
-        col = mix(col, lineCol, clamp((minor * (0.12 + 0.5 * lamp) + major * 0.8 + fine * 0.28 * lamp) * fade, 0.0, 1.0));
+        vec3 lineCol = mix(uLine, vec3(1.0, 0.8, 0.6), 0.3) * 1.3;
+        col = mix(col, lineCol, clamp((major * 0.9 + minor * 0.55 + fine * 0.35) * smoothstep(0.06, 0.5, lamp), 0.0, 1.0));
 
         // couleur de l'air dans cette direction (identique au ciel peint à l'horizon)
         vec3 air = uHorizon + skyGlow(rd, uSkySun, uSunCol, uGlow);
@@ -246,15 +278,15 @@ export async function makeLandscape({ peak, isMobile }) {
         float ey = exp(-b * max(vW.y, 0.0));
         float ry = rd.y;
         float layer = abs(ry) > 0.01 ? (ey - exp(-b * cameraPosition.y)) / (b * -ry) : dist * ey;
-        float mist = 1.0 - exp(-max(layer, 0.0) * 0.024 * mix(0.15, 1.8, vDrift));
+        float mist = 1.0 - exp(-max(layer, 0.0) * 0.024 * mix(0.15, 1.8, vDrift) * uHaze);
         col = mix(col, air, mist * 0.85);
 
         // perspective atmosphérique : les plans lointains se fondent dans le ciel
-        float fog = 1.0 - exp(-pow(dist / uFog, 2.2));
+        float fog = 1.0 - exp(-pow(dist * uHaze / uFog, 2.2));
         gl_FragColor = vec4(mix(col, air, fog), 1.0);
         #include <colorspace_fragment>
         // tramage invisible : aucun dégradé en escalier
-        gl_FragColor.rgb += (h2(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
+        gl_FragColor.rgb += (hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
       }`,
   });
 
@@ -327,21 +359,73 @@ export async function makeLandscape({ peak, isMobile }) {
   const row = N + 1;
   const cell = SIZE / N;
   const half = SIZE / 2;
-  const hy = data.y;
-  const ground = (x, z) => {
+  const sample = (arr, x, z, out = 0) => {
     const gx = (x + half) / cell;
     const gz = (z + half) / cell;
-    if (gx < 0 || gz < 0 || gx >= N || gz >= N) return 0;
+    if (gx < 0 || gz < 0 || gx >= N || gz >= N) return out;
     const i = Math.floor(gx);
     const j = Math.floor(gz);
     const fx = gx - i;
     const fz = gz - j;
-    const a = hy[j * row + i];
-    const b = hy[j * row + i + 1];
-    const c = hy[(j + 1) * row + i];
-    const d = hy[(j + 1) * row + i + 1];
+    const a = arr[j * row + i];
+    const b = arr[j * row + i + 1];
+    const c = arr[(j + 1) * row + i];
+    const d = arr[(j + 1) * row + i + 1];
     return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
   };
+  const ground = (x, z) => sample(data.y, x, z);
+  // ce que la vie du sol doit savoir : ensoleillement et creux, à n'importe quel endroit
+  const shadeAt = (x, z) => [sample(data.shadowLo, x, z, 1), sample(data.shadowHi, x, z, 1), sample(data.occ, x, z, 1)];
 
-  return { terrain, plain, material, stars, ground };
+  /**
+   * Ombres portées des arbres (soleil bas : elles s'allongent loin sur la lande).
+   * Chaque arbre est un cône (hauteur h, rayon r de la couronne) : un point du sol est
+   * à l'ombre si le rayon qui le relie au soleil traverse ce cône.
+   */
+  const bakeShadows = async (trees) => {
+    const stamp = new Int32Array(row * row).fill(-1);
+    const sets = data.shadowHi === data.shadowLo ? [[data.shadowLo, LOW_EL]] : [[data.shadowLo, LOW_EL], [data.shadowHi, HIGH_EL]];
+    let job = 0;
+    for (const [arr, el] of sets) {
+      const d = sunDir(SUN_AZ, el);
+      const sxz = Math.hypot(d[0], d[2]);
+      const ax = -d[0] / sxz;
+      const az = -d[2] / sxz;
+      const tanEl = d[1] / sxz;
+      for (let k = 0; k < trees.length; k++) {
+        const t = trees[k];
+        const L = Math.min(150, t.h / tanEl);
+        const id0 = ++job;
+        for (let a = -t.r; a < L + t.r; a += cell * 0.7) {
+          for (let l = -t.r; l <= t.r; l += cell * 0.7) {
+            const x = t.x + ax * a - az * l;
+            const z = t.z + az * a + ax * l;
+            const gi = Math.round((x + half) / cell);
+            const gj = Math.round((z + half) / cell);
+            if (gi < 0 || gj < 0 || gi > N || gj > N) continue;
+            const id = gj * row + gi;
+            if (stamp[id] === id0) continue;
+            stamp[id] = id0;
+            // position exacte du sommet de la grille, puis hauteur du rayon solaire à l'aplomb de l'arbre
+            const px = -half + gi * cell - t.x;
+            const pz = -half + gj * cell - t.z;
+            const along = px * ax + pz * az;
+            const lat = Math.abs(-px * az + pz * ax);
+            const hr = along * tanEl + data.y[id] - t.y;
+            if (hr < t.h * 0.08 || hr > t.h) continue;
+            const cr = t.r * Math.pow(1 - hr / t.h, 0.9) + 0.15;
+            if (lat > cr) continue;
+            // les aiguilles laissent passer un peu de jour ; bord adouci
+            const o = 0.82 * (1 - Math.max(0, (lat - cr * 0.55) / (cr * 0.45)));
+            arr[id] *= 1 - o;
+          }
+        }
+        if (k % 120 === 119) await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+    geo.attributes.aShLo.needsUpdate = true;
+    geo.attributes.aShHi.needsUpdate = true;
+  };
+
+  return { terrain, plain, material, stars, ground, shadeAt, bakeShadows };
 }
