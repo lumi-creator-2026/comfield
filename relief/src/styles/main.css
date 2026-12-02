@@ -49,6 +49,7 @@
   --dur-fast: 0.45s;
   --dur: 0.8s;
   --dur-slow: 1.15s;
+  --ease-soft: cubic-bezier(0.215, 0.61, 0.355, 1); /* power3.out */
   --nav-h: 76px;
 }
 
@@ -155,7 +156,7 @@ address { font-style: normal; }
   .section-head--split { grid-template-columns: 1fr minmax(0, 360px); }
 }
 .section-head__aside { color: var(--muted); max-width: 46ch; }
-.section-head__aside a { color: var(--text); border-bottom: 1px solid var(--accent); }
+.section-head__aside a { color: var(--text); }
 
 .section-title,
 .hero__title,
@@ -258,6 +259,62 @@ address { font-style: normal; }
 .btn:hover .btn__arrow { transform: translateX(4px); }
 .btn[disabled] { opacity: 0.6; cursor: progress; }
 
+/*
+ * Remplissage liquide : une goutte part du point d'entrée du curseur, s'étale
+ * en ondulant et se retire vers le point de sortie (coordonnées --fx / --fy
+ * posées par src/js/editorial.js). Au clavier, elle part du centre.
+ */
+.btn { isolation: isolate; overflow: hidden; --fill: var(--text); --fill-ink: var(--bg); }
+.btn::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: var(--fx, 50%);
+  top: var(--fy, 50%);
+  width: max(240%, 9em);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 46% 54% 50% 50% / 55% 45% 55% 45%;
+  background: var(--fill);
+  scale: 0;
+  rotate: -50deg;
+  pointer-events: none;
+  transition: scale var(--dur) var(--ease-soft), rotate var(--dur) var(--ease-soft);
+}
+.btn--primary { --fill: #f4f1ec; --fill-ink: #0a0a0c; }
+.btn--ghost, .btn--dark { --fill: var(--accent); --fill-ink: #0a0a0c; }
+@media (hover: hover) {
+  .btn:hover::before { scale: 1; rotate: 0deg; animation: liquid 2.4s linear infinite; }
+  .btn:hover { color: var(--fill-ink); }
+}
+.btn:focus-visible::before { left: 50%; top: 50%; scale: 1; rotate: 0deg; }
+.btn:focus-visible { color: var(--fill-ink); }
+@keyframes liquid {
+  0%, 100% { border-radius: 46% 54% 50% 50% / 55% 45% 55% 45%; }
+  33% { border-radius: 54% 46% 44% 56% / 46% 54% 46% 54%; }
+  66% { border-radius: 50% 50% 56% 44% / 52% 48% 50% 50%; }
+}
+.reduced .btn::before { transition: none; animation: none; }
+
+/* ---------- Compteurs mécaniques ---------- */
+.odo { display: inline-flex; align-items: baseline; white-space: nowrap; }
+.odo__d {
+  display: inline-block;
+  height: 1.1em;
+  line-height: 1.1;
+  overflow: hidden;
+  vertical-align: bottom;
+  /* les colonnes ont la largeur de leur chiffre le plus large : rien ne bouge latéralement */
+  font-variant-numeric: tabular-nums;
+}
+.odo__strip {
+  display: block;
+  white-space: pre;
+  transform: translateY(calc(var(--v, 0) * -10%));
+  transition: transform var(--dur-slow) var(--ease-out) calc(var(--i, 0) * 0.045s);
+}
+.odo__c { display: inline-block; white-space: pre; }
+
 /* ---------- Grain animé ---------- */
 .grain {
   position: fixed;
@@ -338,7 +395,14 @@ address { font-style: normal; }
 }
 .cursor.is-view .cursor__label { opacity: 1; transform: scale(1); }
 .cursor.is-hidden { opacity: 0; }
-.cursor.is-light .cursor__ring::before { border-color: rgba(10, 10, 12, 0.5); }
+/* sur le texte, l'anneau se resserre en un fin trait de lecture */
+.cursor.is-text .cursor__ring::before {
+  transform: scale(0.1, 0.78);
+  border-color: transparent;
+  background: var(--accent);
+}
+.cursor.is-text .cursor__dot { opacity: 0; }
+.cursor__dot { transition: opacity 0.2s; }
 
 /* ---------- Rideau de transition entre pages ---------- */
 .curtain {
@@ -1407,7 +1471,7 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
 .contact { padding-block: clamp(90px, 12vw, 160px); }
 .contact__head { margin-bottom: clamp(40px, 6vw, 72px); }
 .contact__aside { max-width: 46ch; margin-top: 20px; color: var(--ink-soft); }
-.contact__aside a { color: var(--ink); border-bottom: 2px solid var(--accent); }
+.contact__aside a { color: var(--ink); }
 .contact .form {
   padding: 0;
   border: 0;
@@ -1777,36 +1841,41 @@ main, .footer { position: relative; z-index: 1; }
    ========================================================================== */
 
 
-/* Les grands titres sortent de l'écran : extrusion aux couleurs du palier */
-@property --e { syntax: '<number>'; inherits: true; initial-value: 0; }
-[data-level] { --ex-a: #ff5a1f; --ex-b: #9a3510; }
-[data-level='1'] { --ex-a: #ff5a1f; --ex-b: #2a0c03; }
-[data-level='2'] { --ex-a: #d9481a; --ex-b: #3a1205; }
-[data-level='3'] { --ex-a: #9a3510; --ex-b: #5a1c07; }
-[data-level='4'] { --ex-a: #d9481a; --ex-b: #7a2a0c; }
-[data-level='5'] { --ex-a: #ff7a45; --ex-b: #d9481a; }
-[data-level='6'] { --ex-a: #ffb08a; --ex-b: #ff5a1f; }
+/*
+ * RELIEF — les grands titres sont six couches posées l'une derrière l'autre,
+ * du corail (juste sous la face) au brun le plus profond. Au défilement, les
+ * couches glissent comme des plans à des profondeurs différentes : un titre
+ * qui entre par le bas montre une tranche presque horizontale, elle s'ouvre
+ * en diagonale au centre et plonge en sortant par le haut (src/js/editorial.js).
+ */
 .section-title,
 .manifesto__title,
 .project__cta-title {
-  --e: 0;
-  /* décalages en pixels entiers au repos : une extrusion au contour net, jamais floue */
+  --ex: 1;
+  --ey: 1;
+  /* une couche ≈ 1 px à 88 px de corps ; proportionnel sur mobile */
+  --u: 0.0115em;
   text-shadow:
-    calc(var(--e) * 1px) calc(var(--e) * 1px) 0 var(--ex-a),
-    calc(var(--e) * 2px) calc(var(--e) * 2px) 0 var(--ex-a),
-    calc(var(--e) * 3px) calc(var(--e) * 3px) 0 var(--ex-a),
-    calc(var(--e) * 4px) calc(var(--e) * 4px) 0 var(--ex-b),
-    calc(var(--e) * 5px) calc(var(--e) * 5px) 0 var(--ex-b),
-    calc(var(--e) * 6px) calc(var(--e) * 6px) 0 var(--ex-b);
-  transition: --e 1.3s var(--ease-out) 0.2s;
+    calc(var(--ex) * var(--u) * 1) calc(var(--ey) * var(--u) * 1) 0 #ff7a45,
+    calc(var(--ex) * var(--u) * 2.1) calc(var(--ey) * var(--u) * 2.1) 0 #ff5a1f,
+    calc(var(--ex) * var(--u) * 3.3) calc(var(--ey) * var(--u) * 3.3) 0 #d9481a,
+    calc(var(--ex) * var(--u) * 4.6) calc(var(--ey) * var(--u) * 4.6) 0 #9a3510,
+    calc(var(--ex) * var(--u) * 6) calc(var(--ey) * var(--u) * 6) 0 #7a2a0c,
+    calc(var(--ex) * var(--u) * 7.5) calc(var(--ey) * var(--u) * 7.5) 0 #5a1c07;
 }
-.section-title.is-in,
-.manifesto__title,
-.project__cta-title,
-.method .section-title,
-.reduced .section-title,
-html:not(.js) .section-title { --e: 1; }
-.section-title:hover { --e: 2; transition-delay: 0s; }
+
+/* ---------- Titres révélés ligne par ligne (même masque que le hero) ---------- */
+.lines-ready .hl-mask {
+  /* place pour les jambages et pour la tranche en relief pendant la montée */
+  padding: 0.04em 0.16em 0.16em 0;
+  margin: -0.04em -0.16em -0.16em 0;
+}
+.lines-ready.lines-done .hl-mask { overflow: visible; }
+.lines-ready .hl-mask { display: block; }
+.js:not(.reduced) :is(.section-title, .manifesto__title, .stratum__title, .stop__title, .offers__subtitle, .footer__signature):not(.lines-ready) {
+  visibility: hidden;
+  animation: title-failsafe 0s 4s forwards;
+}
 
 /* Services : la couche recouverte recule et s'assombrit */
 .stratum { transform-origin: 0 0; }
@@ -1951,3 +2020,46 @@ html, body { overflow-x: clip; }
 }
 /* champ anti-robots : invisible et hors du flux, sans être rejeté hors de l'écran */
 .form__trap { left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Liens : soulignement animé ---------- */
+/* liens « discrets » : le trait se dessine depuis la gauche, se retire vers la droite */
+.footer__contact a,
+.footer__legal a,
+.estimate__direct a {
+  background: linear-gradient(currentColor, currentColor) 100% 100% / 0 1px no-repeat;
+  padding-bottom: 2px;
+  transition: background-size var(--dur-fast) var(--ease-out), color 0.25s;
+}
+.footer__contact a:hover,
+.footer__legal a:hover,
+.estimate__direct a:hover,
+.footer__contact a:focus-visible,
+.footer__legal a:focus-visible,
+.estimate__direct a:focus-visible { background-position: 0 100%; background-size: 100% 1px; }
+.footer__mail { background-position: 100% 100%; transition: background-size var(--dur) var(--ease-out); }
+.footer__mail:hover, .footer__mail:focus-visible { background-position: 0 100%; }
+.nav__link::after { transition: transform var(--dur-fast) var(--ease-out); }
+/* liens dans le texte (soulignés au repos) : le trait file vers la droite et revient par la gauche */
+.contact__aside a,
+.section-head__aside a,
+.form__legal a,
+.form__status a,
+.legal a {
+  border-bottom: 0;
+  text-decoration: none;
+  background: linear-gradient(var(--accent), var(--accent)) 0 100% / 100% var(--ul, 1px) no-repeat;
+  padding-bottom: 2px;
+}
+.contact__aside a { --ul: 2px; }
+.contact__aside a:hover,
+.section-head__aside a:hover,
+.form__legal a:hover,
+.form__status a:hover,
+.legal a:hover { animation: underline-swap var(--dur) var(--ease-in-out); }
+@keyframes underline-swap {
+  0% { background-position: 100% 100%; background-size: 100% var(--ul, 1px); }
+  50% { background-position: 100% 100%; background-size: 0 var(--ul, 1px); }
+  50.01% { background-position: 0 100%; background-size: 0 var(--ul, 1px); }
+  100% { background-position: 0 100%; background-size: 100% var(--ul, 1px); }
+}
+.reduced :is(.contact__aside, .section-head__aside, .form__legal, .form__status, .legal) a:hover { animation: none; }

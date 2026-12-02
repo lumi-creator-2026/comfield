@@ -5,6 +5,7 @@ import { initCursor, initMagnetic } from './cursor.js';
 import { initLogoHover, deployLogo } from './logo.js';
 import { curtainIn, initPageTransitions } from './transitions.js';
 import { initFooter } from './sections.js';
+import { initLiquidButtons } from './editorial.js';
 import { $ } from './env.js';
 
 export function initCommon() {
@@ -13,6 +14,7 @@ export function initCommon() {
   initNav();
   initCursor();
   initMagnetic();
+  initLiquidButtons();
   initLogoHover();
   initPageTransitions();
   initFooter();

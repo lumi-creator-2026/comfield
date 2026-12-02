@@ -2,6 +2,7 @@ import { initCommon, curtainIn, deployLogo, $ } from './js/common.js';
 import { runPreloader, createProgress } from './js/preloader.js';
 import { heroIntro, initReveals, initRidge, initManifesto, initMethod, initWork, initStrata, initPeaks } from './js/sections.js';
 import { initLevels } from './js/levels.js';
+import { initLineReveals, initReliefTitles } from './js/editorial.js';
 import { initSound, hintSound } from './js/sound.js';
 import { initForm } from './js/form.js';
 import { gsap, ScrollTrigger } from './js/scroll.js';
@@ -85,6 +86,8 @@ pre.gone.then(async () => {
   // l'objet arrive : chute des dalles à la première visite, simple apparition ensuite
   const intro = pre.played && !reducedMotion;
   heroIntro({ delay: intro ? 0.35 : 0.05 });
+  initLineReveals();
+  initReliefTitles();
   initReveals();
   deployLogo($('.nav .logo'));
   ScrollTrigger.refresh();

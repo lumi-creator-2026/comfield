@@ -3,7 +3,8 @@ import { $, $$, finePointer, reducedMotion } from './env.js';
 
 /**
  * Curseur : un point précis + un cercle qui suit avec retard.
- * Grossit sur les liens, devient une pastille « Voir » en relief sur les projets.
+ * Grossit sur les liens, devient une pastille « Voir » en relief sur les
+ * projets, se resserre en un fin trait de lecture sur le texte.
  * Désactivé sur écrans tactiles et en mouvement réduit.
  */
 export function initCursor() {
@@ -50,12 +51,15 @@ export function initCursor() {
   });
 
   // États
-  const linkSel = 'a, button, label, select, input[type="checkbox"], [data-tilt]';
+  const linkSel = 'a, button, label, select, summary, input[type="checkbox"], input[type="radio"], [data-tilt]';
+  const textSel = 'p, li, h1, h2, h3, blockquote, dd, dt, address, figcaption';
   document.addEventListener('pointerover', (e) => {
-    const view = e.target.closest('[data-project]');
-    cursor.classList.toggle('is-view', !!view);
-    cursor.classList.toggle('is-link', !view && !!e.target.closest(linkSel));
-    cursor.classList.toggle('is-light', !!e.target.closest('.method, .estimate__card'));
+    const t = e.target;
+    const view = !!t.closest('[data-project]');
+    const link = !view && !!t.closest(linkSel);
+    cursor.classList.toggle('is-view', view);
+    cursor.classList.toggle('is-link', link);
+    cursor.classList.toggle('is-text', !view && !link && !!t.closest(textSel));
   });
   $$('input[type="text"], input[type="email"], input[type="tel"], input[type="url"], textarea').forEach((el) => {
     el.addEventListener('pointerenter', () => cursor.classList.add('is-hidden'));
