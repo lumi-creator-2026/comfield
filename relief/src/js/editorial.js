@@ -161,14 +161,17 @@ export function initLiquidButtons() {
 
 /**
  * Un nombre affiché en colonnes de chiffres qui roulent (comme un compteur
- * mécanique). Le texte complet reste lisible (aria-label) ; les colonnes
- * sont décoratives.
+ * mécanique). Le texte réel reste dans la page pour les lecteurs d'écran ;
+ * les colonnes sont décoratives.
  */
 export function odometer(el) {
   let cols = [];
   let text = '';
+  const sr = document.createElement('span');
+  sr.className = 'sr-only';
   const build = (str) => {
     el.textContent = '';
+    el.append(sr);
     cols = [...str].map((ch, i) => {
       const box = document.createElement('span');
       box.setAttribute('aria-hidden', 'true');
@@ -177,7 +180,7 @@ export function odometer(el) {
         const strip = document.createElement('span');
         strip.className = 'odo__strip';
         strip.textContent = '0\n1\n2\n3\n4\n5\n6\n7\n8\n9';
-        strip.style.setProperty('--i', String(str.length - i));
+        strip.style.setProperty('--i', String(i));
         box.append(strip);
         el.append(box);
         return { strip, digit: true };
@@ -200,14 +203,17 @@ export function odometer(el) {
         cols.forEach((c) => c.digit && (c.strip.style.transition = ''));
       }
       text = str;
-      el.setAttribute('aria-label', str);
+      sr.textContent = str;
       el.classList.add('odo');
       [...str].forEach((ch, i) => {
         const c = cols[i];
         if (!c?.digit) return;
-        if (instant || reducedMotion) c.strip.style.transition = 'none';
+        c.strip.style.transition = instant || reducedMotion ? 'none' : '';
         c.strip.style.setProperty('--v', ch);
       });
+    },
+    get text() {
+      return text;
     },
   };
 }

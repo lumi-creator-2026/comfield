@@ -349,39 +349,6 @@ export function initStrata() {
   });
 }
 
-/* ───────────── Offres : les montagnes poussent du sol, les prix défilent ───────────── */
-export function initPeaks() {
-  const peaks = $('.peaks');
-  if (!peaks || reducedMotion) return;
-  const mounts = $$('.peak__mount', peaks);
-  const nums = $$('[data-count]', peaks);
-  const nf = new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 });
-  const fmt = (n) => `${nf.format(Math.round(n)).replace(/\s/g, ' ')} €`;
-  gsap.set(mounts.flatMap((m) => [...m.children]), { scaleY: 0 });
-  ScrollTrigger.create({
-    trigger: peaks,
-    start: 'top 75%',
-    once: true,
-    onEnter: () => {
-      mounts.forEach((m, i) => {
-        gsap.to([...m.children], { scaleY: 1, duration: 0.9, ease: 'back.out(1.6)', stagger: 0.12, delay: i * 0.15 });
-      });
-      nums.forEach((el, i) => {
-        const target = +el.dataset.count;
-        const o = { v: 0 };
-        gsap.to(o, {
-          v: target,
-          duration: 1.4,
-          delay: 0.2 + i * 0.15,
-          ease: 'power3.out',
-          onUpdate: () => (el.textContent = fmt(o.v)),
-          onComplete: () => (el.textContent = fmt(target)),
-        });
-      });
-    },
-  });
-}
-
 /* ───────────── Pied de page : « relief » géant qui sort de l'écran ───────────── */
 export function initFooter() {
   const giant = $('[data-giant]');

@@ -367,10 +367,13 @@
             </div>
 
             <div class="form__success" data-success hidden tabindex="-1">
-              <svg class="success__check" viewBox="0 0 80 80" aria-hidden="true">
-                <circle cx="40" cy="40" r="36" pathLength="1"/>
-                <path d="M24 41l11 11 21-23" pathLength="1"/>
-              </svg>
+              <div class="success__stack" aria-hidden="true">
+                <svg class="success__check" viewBox="0 0 80 80">
+                  <circle cx="40" cy="40" r="36" pathLength="1"/>
+                  <path d="M24 41l11 11 21-23" pathLength="1"/>
+                </svg>
+                <i style="--k:5"></i><i style="--k:4"></i><i style="--k:3"></i><i style="--k:2"></i><i style="--k:1"></i><i style="--k:0"></i>
+              </div>
               <p class="success__title">Merci, c'est bien reçu.</p>
               <p class="success__text">Je reviens vers vous très vite.</p>
             </div>
@@ -378,7 +381,10 @@
 
           <aside class="estimate" aria-label="Estimation de votre projet" data-estimate>
             <div class="estimate__card">
-              <p class="estimate__label mono">Votre estimation</p>
+              <div class="estimate__head">
+                <p class="estimate__label mono">Votre estimation</p>
+                <div class="estimate__stack" aria-hidden="true" data-estimate-stack></div>
+              </div>
               <p class="estimate__total" aria-live="polite" data-estimate-total>Choisissez une formule</p>
               <ul class="estimate__lines" data-estimate-lines></ul>
               <p class="estimate__note">Estimation indicative, devis définitif après notre appel. Prix hors TVA.</p>

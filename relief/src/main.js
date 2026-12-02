@@ -1,6 +1,7 @@
 import { initCommon, curtainIn, deployLogo, $ } from './js/common.js';
 import { runPreloader, createProgress } from './js/preloader.js';
-import { heroIntro, initReveals, initRidge, initManifesto, initMethod, initWork, initStrata, initPeaks } from './js/sections.js';
+import { heroIntro, initReveals, initRidge, initManifesto, initMethod, initWork, initStrata } from './js/sections.js';
+import { initOffers } from './js/offers.js';
 import { initLevels } from './js/levels.js';
 import { initLineReveals, initReliefTitles } from './js/editorial.js';
 import { initSound, hintSound } from './js/sound.js';
@@ -14,7 +15,7 @@ initManifesto();
 initMethod();
 initWork();
 initStrata();
-initPeaks();
+initOffers();
 initForm();
 initLevels();
 initSound();

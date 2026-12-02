@@ -2,6 +2,7 @@ import { formules, options } from '../data/offres.js';
 import { euros } from '../data/format.js';
 import { scrollToTarget } from './scroll.js';
 import { $, $$, reducedMotion } from './env.js';
+import { odometer } from './editorial.js';
 
 /**
  * Formulaire de demande de site :
@@ -85,11 +86,57 @@ export function computeEstimate(formuleId, optionIds) {
   return { unique, monthly, from: f.aPartirDe, lines };
 }
 
+// couleurs des dalles de l'estimation, de la base (la formule) au sommet
+const SLABS = ['#9a3510', '#d9481a', '#ff5a1f', '#ff7a45', '#ffb08a'];
+
 function initEstimate(form) {
   const total = $('[data-estimate-total]');
   const list = $('[data-estimate-lines]');
+  const stack = $('[data-estimate-stack]');
   const card = $('.estimate__card');
+  const head = $('.estimate__head');
   if (!total) return () => {};
+
+  let odoMain = null;
+  let odoMonth = null;
+  let prev = null; // dernière estimation affichée (pour l'écart qui s'envole)
+  let prevLabels = [];
+
+  // rejoue une animation CSS sur un élément
+  const replay = (el, cls) => {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  };
+
+  // la pile : une dalle par ligne (formule + options) ; les nouvelles tombent, les retirées s'envolent
+  const pile = (n) => {
+    if (!stack) return;
+    const live = $$('i:not(.is-out)', stack);
+    for (let k = live.length; k < n; k++) {
+      const i = document.createElement('i');
+      i.style.setProperty('--c', SLABS[Math.min(k, SLABS.length - 1)]);
+      i.style.width = `${100 - k * 12}%`;
+      if (!reducedMotion) i.className = 'is-new';
+      stack.append(i);
+    }
+    live.slice(n).forEach((i) => {
+      if (reducedMotion) return i.remove();
+      i.className = 'is-out';
+      i.addEventListener('animationend', () => i.remove(), { once: true });
+    });
+  };
+
+  // l'écart (« +90 € ») monte et s'efface au-dessus du total
+  const delta = (txt, minus) => {
+    if (reducedMotion) return;
+    const d = document.createElement('span');
+    d.className = `estimate__delta${minus ? ' is-minus' : ''}`;
+    d.setAttribute('aria-hidden', 'true');
+    d.textContent = txt;
+    (head || total).append(d);
+    d.addEventListener('animationend', () => d.remove(), { once: true });
+  };
 
   const render = () => {
     const formule = form.elements.formule.value;
@@ -97,23 +144,51 @@ function initEstimate(form) {
     const est = computeEstimate(formule, opts);
     total.classList.toggle('is-empty', !est);
     if (!est) {
+      odoMain = odoMonth = null;
+      prev = null;
+      prevLabels = [];
       total.innerHTML =
         formule === 'a-definir'
           ? 'On en parle ensemble<small>Je vous propose la formule adaptée après notre appel.</small>'
           : 'Choisissez une formule<small>L’estimation se calcule en direct.</small>';
       list.innerHTML = '';
+      pile(0);
       return;
     }
-    const main = `${est.from ? 'dès ' : ''}${euros(est.unique)}`;
-    total.innerHTML = `Estimation : ${main}${est.monthly ? ` + ${euros(est.monthly)}/mois` : ''}`;
-    list.innerHTML = est.lines
-      .map((l) => `<li><span>${l.label}</span><span>${l.from ? 'dès ' : ''}${euros(l.value)}${l.monthly ? '/mois' : ''}</span></li>`)
-      .join('');
-    if (!reducedMotion) {
-      card.classList.remove('is-bump');
-      void card.offsetWidth;
-      card.classList.add('is-bump');
+    if (!odoMain) {
+      total.innerHTML =
+        '<span class="estimate__from" data-from>dès </span><span data-odo-main></span><span class="estimate__month" data-month> + <span data-odo-month></span>/mois</span>';
+      odoMain = odometer($('[data-odo-main]', total));
+      odoMonth = odometer($('[data-odo-month]', total));
+      // première estimation : le montant roule depuis zéro
+      odoMain.set(euros(est.unique).replace(/\d/g, '0'), { instant: true });
+      if (est.monthly) odoMonth.set(euros(est.monthly).replace(/\d/g, '0'), { instant: true });
     }
+    $('[data-from]', total).hidden = !est.from;
+    $('[data-month]', total).hidden = !est.monthly;
+    // un tour d'affichage avant de rouler : les colonnes neuves partent bien de zéro
+    requestAnimationFrame(() => {
+      odoMain?.set(euros(est.unique));
+      if (est.monthly) odoMonth?.set(euros(est.monthly));
+    });
+
+    if (prev) {
+      const du = est.unique - prev.unique;
+      const dm = est.monthly - prev.monthly;
+      if (du) delta(`${du > 0 ? '+' : '−'}${euros(Math.abs(du))}`, du < 0);
+      else if (dm) delta(`${dm > 0 ? '+' : '−'}${euros(Math.abs(dm))}/mois`, dm < 0);
+    }
+    prev = est;
+
+    list.innerHTML = est.lines
+      .map((l) => {
+        const fresh = !reducedMotion && prevLabels.length && !prevLabels.includes(l.label);
+        return `<li${fresh ? ' class="is-new"' : ''}><span>${l.label}</span><span>${l.from ? 'dès ' : ''}${euros(l.value)}${l.monthly ? '/mois' : ''}</span></li>`;
+      })
+      .join('');
+    prevLabels = est.lines.map((l) => l.label);
+    pile(est.lines.length);
+    if (!reducedMotion) replay(card, 'is-press');
   };
   form.addEventListener('change', render);
   render();

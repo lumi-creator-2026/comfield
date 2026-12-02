@@ -51,7 +51,7 @@ export function initCursor() {
   });
 
   // États
-  const linkSel = 'a, button, label, select, summary, input[type="checkbox"], input[type="radio"], [data-tilt]';
+  const linkSel = 'a, button, label, select, summary, input[type="checkbox"], input[type="radio"]';
   const textSel = 'p, li, h1, h2, h3, blockquote, dd, dt, address, figcaption';
   document.addEventListener('pointerover', (e) => {
     const t = e.target;
