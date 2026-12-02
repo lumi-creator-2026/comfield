@@ -228,19 +228,19 @@ export function chamberAt(dM) {
 const BOUNDS = [14, 40, 60, 80, 100, 117];
 const STRATA = [
   // surface : terre et racines
-  { a: '#2b1c13', b: '#3a281b', acc: '#ff7a45', key: '#ffd2a8', keyAmt: 0.2, veins: 0, mica: 0, glow: 0 },
+  { a: '#2b1c13', b: '#3a281b', acc: '#ff7a45', key: '#ffd2a8', keyAmt: 0.25, veins: 0, mica: 0, glow: 0 },
   // manifeste : grès chaud, sous le dernier jour
-  { a: '#6a4c38', b: '#8a6448', acc: '#ff8a50', key: '#ffd8b0', keyAmt: 0.42, veins: 0.35, mica: 0.15, glow: 0.2 },
+  { a: '#6a4c38', b: '#8a6448', acc: '#ff8a50', key: '#ffd8b0', keyAmt: 0.45, veins: 0.35, mica: 0.15, glow: 0.2 },
   // services : schiste sombre, mica ; quatre lits aux couleurs du relief
-  { a: '#2a140c', b: '#3e1d11', acc: '#ffc9a6', key: '#ffb48a', keyAmt: 0.34, veins: 0.25, mica: 1, glow: 0.25 },
+  { a: '#2a140c', b: '#3e1d11', acc: '#ffc9a6', key: '#ffb48a', keyAmt: 0.42, veins: 0.25, mica: 1, glow: 0.25 },
   // méthode : roche rouille, résine
-  { a: '#4a1e0d', b: '#6a2c12', acc: '#ff6a1f', key: '#ff8a50', keyAmt: 0.26, veins: 0.7, mica: 0.2, glow: 0.4 },
+  { a: '#4a1e0d', b: '#6a2c12', acc: '#ff6a1f', key: '#ff8a50', keyAmt: 0.36, veins: 0.7, mica: 0.2, glow: 0.4 },
   // réalisations : roche orangée
-  { a: '#3a1a10', b: '#552616', acc: '#ff5a1f', key: '#ff9a6a', keyAmt: 0.15, veins: 0.45, mica: 0.2, glow: 0.3 },
+  { a: '#3a1a10', b: '#552616', acc: '#ff5a1f', key: '#ff9a6a', keyAmt: 0.22, veins: 0.45, mica: 0.2, glow: 0.3 },
   // offres : la géode, sombre, pour que les cristaux brillent
-  { a: '#241008', b: '#3a160b', acc: '#ff5a1f', key: '#ff7a3a', keyAmt: 0.3, veins: 0.6, mica: 0.25, glow: 0.5 },
+  { a: '#241008', b: '#3a160b', acc: '#ff5a1f', key: '#ff7a3a', keyAmt: 0.4, veins: 0.6, mica: 0.25, glow: 0.5 },
   // contact : la chaleur du noyau
-  { a: '#2a0904', b: '#4a1205', acc: '#ff6a2a', key: '#ff5a1f', keyAmt: 0.42, veins: 0.35, mica: 0.1, glow: 0.5 },
+  { a: '#2a0904', b: '#4a1205', acc: '#ff6a2a', key: '#ff5a1f', keyAmt: 0.46, veins: 0.35, mica: 0.1, glow: 0.5 },
 ];
 const lin = (hex) => new Color(hex);
 const v3 = (c) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
@@ -327,7 +327,7 @@ void main() {
   col *= 0.84 + 0.16 * smoothstep(0.2, 0.8, streak);
   // l'ombre des creux, la lumière sur les arêtes qui avancent
   float cavv = clamp(vCav, -1.0, 1.0);
-  col *= (1.0 - 0.55 * smoothstep(0.0, 0.9, cavv)) * (1.0 + 0.12 * smoothstep(0.0, 0.8, -cavv));
+  col *= (1.0 - 0.45 * smoothstep(0.0, 0.9, cavv)) * (1.0 + 0.15 * smoothstep(0.0, 0.8, -cavv));
   // une vraie pierre n'est pas un aplat de couleur : moins saturée, certains bancs plus gris
   float bedGrey = hash12(vec2(floor(lay * 0.5), 9.1));
   col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.66 + 0.24 * bedGrey);
@@ -362,7 +362,7 @@ void main() {
   float day = exp(-dM * 0.085) * uDay;
   float fromTop = 0.45 + 0.55 * clamp(N.y + 0.3, 0.0, 1.0);
   float heat = smoothstep(110.0, 134.0, dM) * (0.8 + 0.4 * uPulse);
-  vec3 amb = mix(vec3(0.03, 0.02, 0.016), vec3(0.09, 0.03, 0.012), smoothstep(40.0, 120.0, dM));
+  vec3 amb = mix(vec3(0.04, 0.027, 0.021), vec3(0.1, 0.036, 0.015), smoothstep(40.0, 120.0, dM));
   vec3 L = uLampPos - vW;
   float ld = length(L);
   L /= max(ld, 1e-3);
@@ -370,7 +370,8 @@ void main() {
   float react = uLamp * exp(-ld * ld / 22.0);
   // la lumière de la salle : douce, venue d'en haut et un peu de côté (elle sculpte les lits)
   // (plus directionnelle qu'enveloppante : le dessous des bancs tombe dans l'ombre, le relief se lit)
-  float keyWrap = 0.2 + 0.8 * pow(clamp(dot(N, normalize(vec3(0.3, 0.8, 0.2))) * 0.5 + 0.5, 0.0, 1.0), 2.2);
+  // (même lumière moyenne qu'avant, mais les faces tournées vers le haut en reçoivent plus que les dessous)
+  float keyWrap = 0.3 + 1.05 * pow(clamp(dot(N, normalize(vec3(0.3, 0.8, 0.2))) * 0.5 + 0.5, 0.0, 1.0), 1.6);
   vec3 light = amb
     + keyCol * keyWrap * (0.6 + 0.4 * g)
     + uSunCol * day * fromTop * 0.7
@@ -443,7 +444,7 @@ void main() {
     float bd = dM + wav * 0.35 - BOUND[k];
     float lw = max(0.06, fwidth(dM) * 1.5);
     float line = exp(-bd * bd / (lw * lw)) * (0.06 / lw);
-    c += mix(SACC[k], vec3(1.0, 0.55, 0.25), 0.3) * line * (0.32 + react * 1.6 + 0.12 * sin(uTime * 0.9 + ang * 2.0));
+    c += mix(SACC[k], vec3(1.0, 0.55, 0.25), 0.3) * line * (0.42 + react * 1.6 + 0.12 * sin(uTime * 0.9 + ang * 2.0));
   }
 
   // contact : la roche se fend, la chaleur passe
