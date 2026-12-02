@@ -60,6 +60,7 @@ import { makeMonolith, BOX } from './monolith.js';
 import { makeFracture } from './fracture.js';
 import { makeStrata } from './strata.js';
 import { makeVitrines } from './vitrines.js';
+import { makeCore } from './core.js';
 import { releaseWork } from '../sections.js';
 import { state } from '../state.js';
 
@@ -224,6 +225,14 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
   }
   const vPos = new Vector3();
   const vLook = new Vector3();
+
+  /* ── Le noyau, et le mot « relief » du pied de page ── */
+  const core = await step('noyau', () => makeCore({ isMobile, uniforms: TU, strata }));
+  scene.add(core.group);
+  const contactEl = document.querySelector('#contact');
+  const giantEl = document.querySelector('.footer__giant .giant');
+  const bPos = new Vector3();
+  const aim = { x: 0, y: 0 };
   scene.add(strata.group);
   const surfaceParts = [land.terrain, land.plain, land.stars, life.group, rays.sky, rays.motes, birds.mesh, monolith.group];
 
@@ -520,6 +529,30 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
       camLook.lerp(vLook, e);
     }
     const plunging = vit ? vit.plunging : 0;
+    // le fond : au formulaire puis au pied de page, la caméra s'approche du noyau et le regarde
+    let bottom = 0;
+    if (contactEl && into > 0 && !reducedMotion) {
+      const start = contactEl.getBoundingClientRect().top + scrollY - H * 0.6;
+      const end = document.documentElement.scrollHeight - H;
+      bottom = clamp((scrollY - start) / Math.max(1, end - start), 0, 1);
+    }
+    // le cadrage du fond : un objectif décentré place le cœur dans l'image (sans pencher la caméra).
+    // Au formulaire, il monte du bas de l'écran, à droite ; au pied de page, il se loge derrière le mot.
+    const gR = bottom > 0 && giantEl ? giantEl.getBoundingClientRect() : null;
+    const wordNY = gR ? 1 - ((gR.top + gR.height / 2) / H) * 2 : -3;
+    const wF = ss(wordNY, -1.7, -0.15);
+    const eB = ss(bottom, 0, 0.45);
+    if (bottom > 0) {
+      const th = 6.95 + bottom * 0.45;
+      const r = (isMobile ? 21 : 19) - bottom * 1.5;
+      bPos.set(Math.cos(th) * r, H0 - (118 + bottom * 8) * 1.25, Math.sin(th) * r);
+      camPos.lerp(bPos, eB);
+      camLook.lerp(core.center, eB);
+      const cx = isMobile ? 0.05 : 0.4;
+      const cy = isMobile ? -0.92 : -0.8;
+      aim.x = cx + (0 - cx) * wF;
+      aim.y = cy + (Math.min(wordNY * 0.95, isMobile ? 0.7 : 0.82) - cy) * wF;
+    }
     // la main déplace un peu le point de vue (lourdement), surtout à la surface
     smoothP.lerp(pointer, 1 - Math.exp(-dt * (isMobile ? 1.2 : 2.2)));
     const surf = 1 - ss(p, 0.5, 0.75);
@@ -549,7 +582,9 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     // l'objectif décalé du plan d'ouverture revient au centre pour la plongée ; dans les salles,
     // il se décale à nouveau : le texte à gauche, la paroi à regarder à droite
     const shift = Math.max(1 - ss(p, 0.05, 0.4), chamber * 0.85 * (1 - vw), vw * 0.75) * (1 - plunging);
-    camera.setViewOffset(W, H, -shiftX * shift * W, shiftY * shift * H, W, H);
+    const ox = -shiftX * shift * W;
+    const oy = shiftY * shift * H;
+    camera.setViewOffset(W, H, ox + (-aim.x * 0.5 * W - ox) * eB, oy + (aim.y * 0.5 * H - oy) * eB, W, H);
     camera.updateMatrixWorld();
 
     // vitesse de la caméra : aberration chromatique pendant les mouvements rapides
@@ -600,6 +635,15 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
       visible: broken || below,
     });
     vit?.update({ dt, camera, lampOn: moved && !reducedMotion });
+    core.update({
+      dt,
+      time,
+      camera,
+      dpr,
+      pointer: smoothP,
+      wordRect: wF > 0 ? gR : null,
+      visible: camera.position.y < H0 - 90,
+    });
     // assez profond, la surface n'est plus visible : on ne la dessine plus
     const deep = camera.position.y < H0 - 16;
     if (deep !== wasDeep) {
@@ -615,8 +659,9 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     // mise au point : le monolithe, puis ce qu'on regarde dans le puits
     if (fx.dof) {
       const fd = below ? Math.max(4, camera.position.distanceTo(camLook) * (vw > 0.5 ? 1 : 0.85)) : camera.position.distanceTo(tmp.set(0, H0 + 7, 0));
-      fx.dof.cocMaterial.focusDistance = fd;
-      fx.dof.cocMaterial.focusRange = below ? 14 : 16;
+      // au pied de page, le mot « relief » est net (le cœur, derrière, reste doux)
+      fx.dof.cocMaterial.focusDistance = fd + (15.5 - fd) * wF;
+      fx.dof.cocMaterial.focusRange = (below ? 14 : 16) + 8 * wF;
     }
     // ouverture au noir (seulement quand la valeur change)
     const cv = Math.round(intro.cover * 1000) / 1000;

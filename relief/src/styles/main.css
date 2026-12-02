@@ -2291,3 +2291,18 @@ html.world-view .cursor .cursor__ring::before {
 html.world-view .cursor .cursor__dot { opacity: 0; }
 html.world-view .cursor .cursor__label { opacity: 1; transform: scale(1); }
 html.world-view .work { cursor: none; }
+
+/* ---------- Le noyau : le mot « relief » du pied de page est en 3D ---------- */
+.has-stage:not(.reduced) .footer__giant .giant { visibility: hidden; }
+.has-stage .footer__signature { text-shadow: 0 2px 18px rgba(8, 5, 4, 0.8); }
+.has-stage .contact .form .field label,
+.has-stage .contact .field legend,
+.has-stage .form__legal { text-shadow: 0 1px 10px rgba(8, 5, 4, 0.9); }
+/* le formulaire reste un formulaire : des champs sombres, posés sur la lueur du noyau */
+.has-stage .contact .field input,
+.has-stage .contact .field select,
+.has-stage .contact .field textarea,
+.has-stage .contact .field .check { background: rgba(10, 7, 6, 0.84); }
+.has-stage .contact .estimate__direct { background: rgba(10, 7, 6, 0.8); }
+.has-stage .footer__contact,
+.has-stage .footer__bottom { text-shadow: 0 1px 12px rgba(8, 5, 4, 0.95), 0 0 2px rgba(8, 5, 4, 0.8); }

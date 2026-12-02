@@ -58,7 +58,7 @@ import { GLSL_NOISE, GLSL_BUMP } from './nature.js';
 const { clamp, smoothstep } = MathUtils;
 /** Unités 3D par mètre de profondeur affiché par le profondimètre. */
 export const K = 1.25;
-export const SHAFT_DEPTH = 162; // unités
+export const SHAFT_DEPTH = 184; // unités (la cuvette du noyau se referme vers −146 m)
 /** Les salles : [profondeur (m), évasement] — une par chapitre. */
 const CHAMBERS = [
   [30, 1.8],
@@ -72,6 +72,8 @@ const CHAMBERS = [
 export function shaftF(dM) {
   let f = 1.04;
   for (const [d, w] of CHAMBERS) f += (w - 1.04) * Math.exp(-(((dM - d) / 7.5) ** 2));
+  // tout au fond, la cuvette du noyau se referme
+  if (dM > 130) f *= Math.sqrt(Math.max(0.0004, 1 - ((dM - 130) / 16) ** 2));
   return f;
 }
 /** Rayon moyen du puits à une profondeur (m). */
@@ -148,7 +150,7 @@ const STRATA = [
   // offres : la géode, sombre, pour que les cristaux brillent
   { a: '#241008', b: '#3a160b', acc: '#ff5a1f', key: '#ff7a3a', keyAmt: 0.3, veins: 0.6, mica: 0.25, glow: 0.5 },
   // contact : la chaleur du noyau
-  { a: '#2a0904', b: '#4a1205', acc: '#ffb08a', key: '#ff5a1f', keyAmt: 0.5, veins: 1, mica: 0.1, glow: 1 },
+  { a: '#2a0904', b: '#4a1205', acc: '#ff6a2a', key: '#ff5a1f', keyAmt: 0.42, veins: 0.35, mica: 0.1, glow: 0.5 },
 ];
 const lin = (hex) => new Color(hex);
 const v3 = (c) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
@@ -169,6 +171,7 @@ uniform vec3 uBeamD;
 uniform float uBeamLen;
 uniform float uBeam;
 uniform vec4 uVit[4];
+uniform float uPulse;
 varying vec3 vW;
 varying vec3 vN;
 ${GLSL_NOISE}
@@ -208,7 +211,7 @@ void main() {
   // les lits : ondulés, d'épaisseur variable ; chacun sa teinte
   // (coordonnées en mètres le long de la paroi : le grain de la pierre n'est jamais étiré)
   float rr = length(vW.xz);
-  vec2 q = vec2(ang * rr, vW.y);
+  vec2 q = vec2(ang * rr, vW.y - rr * 0.8); // (le fond de la cuvette, presque plat, n'est pas étiré)
   float wav = fbmAA(vec2(ang * 3.0, vW.y * 0.05), fp * 0.3, 3) * 1.8;
   float lay = vW.y * 0.85 + wav;
   float lf = fract(lay);
@@ -251,7 +254,7 @@ void main() {
   // lumière : le jour qui tombe de l'ouverture, la lueur du noyau qui monte, la lampe de la main
   float day = exp(-dM * 0.085) * uDay;
   float fromTop = 0.45 + 0.55 * clamp(N.y + 0.3, 0.0, 1.0);
-  float heat = smoothstep(104.0, 129.0, dM);
+  float heat = smoothstep(110.0, 134.0, dM) * (0.8 + 0.4 * uPulse);
   vec3 amb = mix(vec3(0.03, 0.02, 0.016), vec3(0.09, 0.03, 0.012), smoothstep(40.0, 120.0, dM));
   vec3 L = uLampPos - vW;
   float ld = length(L);
@@ -333,8 +336,10 @@ void main() {
 
   // contact : la roche se fend, la chaleur passe
   if (heat > 0.0) {
-    float cr = 1.0 - smoothstep(0.0, 0.012 + fp * 0.3, abs(fbmAA(q * 0.22 + 4.0, fp * 0.22, 4)));
-    c += vec3(1.0, 0.32, 0.06) * cr * heat * (0.7 + 0.3 * sin(uTime * 0.8 + ang * 3.0));
+    // quelques failles seulement, par plages, plus nombreuses près de la cuvette
+    float cr = 1.0 - smoothstep(0.0, 0.007 + fp * 0.3, abs(fbmAA(q * 0.2 + 4.0, fp * 0.2, 4)));
+    float spots = smoothstep(0.52, 0.7, vnoise(q * 0.045 + 11.0) + smoothstep(126.0, 140.0, dM) * 0.35);
+    c += vec3(1.0, 0.26, 0.04) * cr * spots * heat * 0.85 * (0.7 + 0.3 * sin(uTime * 0.8 + ang * 3.0));
   }
 
   // l'air du puits : chaud et sombre en profondeur
@@ -405,6 +410,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     uBeamD: { value: new Vector3(0, -1, 0) },
     uBeamLen: { value: 40 },
     uBeam: { value: 0 },
+    uPulse: { value: 0 },
     uVit: { value: [new Vector4(0, -999, 0, 0), new Vector4(0, -999, 0, 0), new Vector4(0, -999, 0, 0), new Vector4(0, -999, 0, 0)] },
   };
   const wall = new Mesh(
@@ -459,7 +465,8 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     })
   );
   floor.position.y = H0 - SHAFT_DEPTH + 0.5;
-  group.add(floor);
+  // (le noyau a remplacé cette lueur : le fond est désormais une cuvette fermée)
+  floor.visible = false;
 
   /* ── La géode des offres : des cristaux de verre orange ── */
   const prism = new CylinderGeometry(0.34, 0.42, 1, 6, 1);
