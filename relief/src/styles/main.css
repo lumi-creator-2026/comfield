@@ -2160,18 +2160,6 @@ html, body { overflow-x: clip; }
 }
 .reduced :is(.contact__aside, .section-head__aside, .form__legal, .form__status, .legal) a:hover { animation: none; }
 
-/* ---------- Réalisations en WebGL ---------- */
-/* la toile peint l'affiche et son relief exactement sous la carte : le HTML garde texte, lien et clavier */
-.has-gallery .project[data-poster] .project__media,
-.has-gallery .project[data-poster]:hover .project__media {
-  background: transparent;
-  box-shadow: none;
-  transform: none;
-  overflow: visible;
-}
-.has-gallery .project[data-poster] .project__media img,
-.has-gallery .project[data-poster] .project__media video { opacity: 0 !important; }
-.has-gallery .project[data-poster] .project__badge { translate: var(--g, 0 0); }
 /* l'affiche s'ouvre en plein écran : la toile passe devant la page */
 html.is-opening .world { z-index: 9994; }
 html.is-opening .cursor { opacity: 0; }
@@ -2192,7 +2180,7 @@ html.is-opening .cursor { opacity: 0; }
 .hero__eyebrow, .hero__lead { transition: opacity 1.2s var(--ease-out) 0.35s; }
 .intro-play .hero__eyebrow, .intro-play .hero__lead { opacity: 0; transition: none; }
 /* un voile sombre local derrière le bloc de texte (jamais un fond plein qui cacherait le monde) */
-.has-stage .hero__inner::before {
+.has-world .hero__inner::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -2202,27 +2190,27 @@ html.is-opening .cursor { opacity: 0; }
 }
 @media (max-width: 959px) {
   /* sur téléphone : un voile pour le titre (sur le ciel clair), un autre pour le texte du bas */
-  .has-stage .hero__inner::before {
+  .has-world .hero__inner::before {
     inset: -6% -20% -18% -20%;
     background:
       radial-gradient(ellipse 90% 34% at 40% 24%, rgba(8, 5, 4, 0.62), rgba(8, 5, 4, 0.24) 60%, transparent 85%),
       radial-gradient(ellipse 90% 30% at 50% 86%, rgba(8, 5, 4, 0.7), rgba(8, 5, 4, 0.3) 58%, transparent 85%);
   }
 }
-.has-stage .hero__cue { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6); }
+.has-world .hero__cue { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6); }
 
 /* ==========================================================================
    LES STRATES — le monde 3D reste visible derrière chaque chapitre
    ========================================================================== */
 /* plus aucun aplat pleine largeur : les sections sont posées sur le monde */
-.has-stage [data-level] { background: transparent; }
-.has-stage .footer { border-top-color: transparent; }
+.has-world [data-level] { background: transparent; }
+.has-world .footer { border-top-color: transparent; }
 /* un voile sombre local, derrière chaque bloc de texte (le contraste reste AA, le monde reste visible) */
-.has-stage :is(.manifesto .container, .services__intro, .method__head, .work__head, .offers__head, .contact__head, .offers__more, .footer__top) {
+.has-world :is(.manifesto .container, .services__intro, .method__head, .work__head, .offers__head, .contact__head, .offers__more, .footer__top) {
   position: relative;
   isolation: isolate;
 }
-.has-stage :is(.manifesto .container, .services__intro, .method__head, .work__head, .offers__head, .contact__head, .offers__more, .footer__top)::before {
+.has-world :is(.manifesto .container, .services__intro, .method__head, .work__head, .offers__head, .contact__head, .offers__more, .footer__top)::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -2230,14 +2218,14 @@ html.is-opening .cursor { opacity: 0; }
   pointer-events: none;
   background: radial-gradient(ellipse 72% 66% at 44% 52%, rgba(8, 5, 4, 0.72), rgba(8, 5, 4, 0.4) 55%, transparent 82%);
 }
-.has-stage .stop__title, .has-stage .stop__text, .has-stage .stop__alt { text-shadow: 0 1px 14px rgba(8, 5, 4, 0.9), 0 0 2px rgba(8, 5, 4, 0.8); }
+.has-world .stop__title, .has-world .stop__text, .has-world .stop__alt { text-shadow: 0 1px 14px rgba(8, 5, 4, 0.9), 0 0 2px rgba(8, 5, 4, 0.8); }
 /* les quatre métiers : des lames de pierre posées sur la paroi (opaques : elles s'empilent) */
-.has-stage .stratum { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4); }
+.has-world .stratum { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4); }
 /* les cartes d'offres : plus sombres que la géode, mais jamais opaques */
-.has-stage .offer__card { background: linear-gradient(160deg, rgba(31, 21, 15, 0.86), rgba(20, 14, 10, 0.8) 60%); }
-.has-stage .offer--featured .offer__card { background: linear-gradient(160deg, rgba(42, 23, 13, 0.88), rgba(23, 14, 9, 0.82) 65%); }
+.has-world .offer__card { background: linear-gradient(160deg, rgba(31, 21, 15, 0.86), rgba(20, 14, 10, 0.8) 60%); }
+.has-world .offer--featured .offer__card { background: linear-gradient(160deg, rgba(42, 23, 13, 0.88), rgba(23, 14, 9, 0.82) 65%); }
 /* le bandeau défilant devient une faille : son trait orange court sur la roche */
-.has-stage .ridge__text { paint-order: stroke; stroke: rgba(8, 5, 4, 0.55); stroke-width: 10px; }
+.has-world .ridge__text { paint-order: stroke; stroke: rgba(8, 5, 4, 0.55); stroke-width: 10px; }
 
 /* ---------- Réalisations : des vitrines dans la roche (le monde 3D les dessine) ---------- */
 /* la section s'épingle ; la caméra longe la paroi ; une légende par projet, en bas à gauche */
@@ -2293,16 +2281,30 @@ html.world-view .cursor .cursor__label { opacity: 1; transform: scale(1); }
 html.world-view .work { cursor: none; }
 
 /* ---------- Le noyau : le mot « relief » du pied de page est en 3D ---------- */
-.has-stage:not(.reduced) .footer__giant .giant { visibility: hidden; }
-.has-stage .footer__signature { text-shadow: 0 2px 18px rgba(8, 5, 4, 0.8); }
-.has-stage .contact .form .field label,
-.has-stage .contact .field legend,
-.has-stage .form__legal { text-shadow: 0 1px 10px rgba(8, 5, 4, 0.9); }
+.has-stage .footer__giant .giant { visibility: hidden; }
+.has-world .footer__signature { text-shadow: 0 2px 18px rgba(8, 5, 4, 0.8); }
+.has-world .contact .form .field label,
+.has-world .contact .field legend,
+.has-world .form__legal { text-shadow: 0 1px 10px rgba(8, 5, 4, 0.9); }
 /* le formulaire reste un formulaire : des champs sombres, posés sur la lueur du noyau */
-.has-stage .contact .field input,
-.has-stage .contact .field select,
-.has-stage .contact .field textarea,
-.has-stage .contact .field .check { background: rgba(10, 7, 6, 0.84); }
-.has-stage .contact .estimate__direct { background: rgba(10, 7, 6, 0.8); }
-.has-stage .footer__contact,
-.has-stage .footer__bottom { text-shadow: 0 1px 12px rgba(8, 5, 4, 0.95), 0 0 2px rgba(8, 5, 4, 0.8); }
+.has-world .contact .field input,
+.has-world .contact .field select,
+.has-world .contact .field textarea,
+.has-world .contact .field .check { background: rgba(10, 7, 6, 0.84); }
+.has-world .contact .estimate__direct { background: rgba(10, 7, 6, 0.8); }
+.has-world .footer__contact,
+.has-world .footer__bottom { text-shadow: 0 1px 12px rgba(8, 5, 4, 0.95), 0 0 2px rgba(8, 5, 4, 0.8); }
+
+/* ---------- La version fixe (sans 3D, ou « réduire les animations ») : six images du voyage ---------- */
+.stills { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.stills__img {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+  opacity: 0;
+  transition: opacity 1s var(--ease);
+}
+.stills__img.is-on { opacity: 1; }
+/* un voile léger : l'image reste une image, le texte reste lisible */
+.stills::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 5, 4, 0.2), rgba(8, 5, 4, 0.42)); }
+.has-stills .hero__fallback { display: none; }

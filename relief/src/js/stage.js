@@ -32,7 +32,7 @@ export function createStage({ canvas, isMobile }) {
     renderer.shadowMap.type = PCFShadowMap;
   }
 
-  const parts = { world: null, gallery: null };
+  const parts = { world: null };
   let running = !document.hidden;
   document.addEventListener('visibilitychange', () => (running = !document.hidden));
 
@@ -62,12 +62,6 @@ export function createStage({ canvas, isMobile }) {
   const loop = (_t, dtMs) => {
     if (!running) return;
     if (meter) meterTick(dtMs);
-    if (parts.gallery?.active()) {
-      drawn = 'galerie';
-      parts.gallery.frame(dtMs);
-      return;
-    }
-    parts.gallery?.rest();
     if (parts.world) {
       drawn = 'monde';
       parts.world.frame(dtMs);
@@ -80,9 +74,6 @@ export function createStage({ canvas, isMobile }) {
     gpu,
     setWorld(w) {
       parts.world = w;
-    },
-    setGallery(g) {
-      parts.gallery = g;
     },
   };
 }

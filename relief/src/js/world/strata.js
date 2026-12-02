@@ -25,7 +25,6 @@ import {
   BufferAttribute,
   CatmullRomCurve3,
   BufferGeometry,
-  CircleGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -435,38 +434,6 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   );
   wall.frustumCulled = false;
   group.add(wall);
-
-  /* ── Tout au fond : la lueur du noyau (sculpté plus tard) ── */
-  const floorGeo = new CircleGeometry(shaftR(128) * 1.1, 64);
-  floorGeo.rotateX(-Math.PI / 2);
-  const floor = new Mesh(
-    floorGeo,
-    new ShaderMaterial({
-      toneMapped: false,
-      uniforms: { uTime: TU.uTime },
-      vertexShader: /* glsl */ `
-        varying vec2 vP;
-        void main() {
-          vP = position.xz;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        varying vec2 vP;
-        ${GLSL_NOISE}
-        void main() {
-          float r = length(vP) / ${(shaftR(128) * 1.1).toFixed(1)};
-          float n = fbmAA(vP * 0.12 + vec2(uTime * 0.03, -uTime * 0.02), 0.0, 4);
-          float core = exp(-r * r * 3.0) * (0.75 + 0.5 * n);
-          vec3 col = mix(vec3(0.18, 0.03, 0.008), vec3(1.2, 0.4, 0.1), core);
-          gl_FragColor = vec4(col * (0.5 + 0.6 * core), 1.0);
-          #include <colorspace_fragment>
-        }`,
-    })
-  );
-  floor.position.y = H0 - SHAFT_DEPTH + 0.5;
-  // (le noyau a remplacé cette lueur : le fond est désormais une cuvette fermée)
-  floor.visible = false;
 
   /* ── La géode des offres : des cristaux de verre orange ── */
   const prism = new CylinderGeometry(0.34, 0.42, 1, 6, 1);

@@ -273,7 +273,7 @@ export function initWork() {
     (e) => {
       const card = e.target.closest('[data-project][data-poster]');
       const rootCls = document.documentElement.classList;
-      if (!card || e.defaultPrevented || rootCls.contains('has-gallery') || rootCls.contains('has-vitrines')) return;
+      if (!card || e.defaultPrevented || rootCls.contains('has-vitrines')) return;
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || card.target === '_blank') return;
       const img = $('.project__media img', card);
       if (!img) return;

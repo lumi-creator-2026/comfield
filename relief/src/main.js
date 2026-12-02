@@ -8,6 +8,7 @@ import { initSound, hintSound } from './js/sound.js';
 import { initForm } from './js/form.js';
 import { gsap, ScrollTrigger } from './js/scroll.js';
 import { reducedMotion, isMobile } from './js/env.js';
+import { initStills } from './js/stills.js';
 
 initCommon();
 // tests : accès au temps des animations (adresse + « ?debug »)
@@ -40,6 +41,7 @@ const canvas = $('[data-world]');
 const cover = $('[data-cover]');
 const noStage = () => {
   root.classList.add('no-stage');
+  initStills();
   progress.done('moteur');
   progress.done('scene');
 };
@@ -47,7 +49,8 @@ const noStage = () => {
 let hero = null;
 let stage = null;
 const heroReady = (async () => {
-  if (!canvas) return noStage();
+  // « réduire les animations » : la version fixe, en images du voyage (et sans calcul 3D)
+  if (!canvas || reducedMotion) return noStage();
   try {
     const [{ createStage }, { createJourney }, { LoadingManager }] = await Promise.all([
       import('./js/stage.js'),
@@ -81,7 +84,7 @@ const heroReady = (async () => {
       window.__hero = hero;
       import('./js/state.js').then((m) => (window.__state = m.state));
     }
-    root.classList.add('has-stage');
+    root.classList.add('has-stage', 'has-world');
     return hero;
   } catch (err) {
     console.warn('[Relief] Scène 3D indisponible, rendu statique.', err);
@@ -113,33 +116,6 @@ pre.gone.then(async () => {
   }
   hintSound();
 });
-
-/*
- * Les réalisations en WebGL : chargées quand le visiteur approche de la
- * section, dessinées par le même moteur et la même boucle que le hero.
- * Sans WebGL ou en mouvement réduit, les cartes HTML restent telles quelles.
- */
-// (phase 3 : les réalisations rejoindront le monde, incrustées dans la roche ; d'ici là, cartes HTML)
-const work = /[?&]gallery\b/.test(location.search) ? $('[data-work]') : null;
-if (work && !reducedMotion) {
-  const io = new IntersectionObserver(
-    async ([e]) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      await heroReady;
-      if (!stage) return;
-      try {
-        const { createGallery } = await import('./js/gallery.js');
-        const g = createGallery({ renderer: stage.renderer, gsap, isMobile });
-        if (g) stage.setGallery(g);
-      } catch (err) {
-        console.warn('[Relief] Galerie WebGL indisponible, cartes HTML.', err);
-      }
-    },
-    { rootMargin: '150% 0px' }
-  );
-  io.observe(work);
-}
 
 // Recalcule les positions une fois les polices chargées (hauteurs de titres).
 document.fonts?.ready.then(() => ScrollTrigger.refresh());
