@@ -1833,7 +1833,7 @@ main, .footer { position: relative; z-index: 1; }
 /* Mobile : le relief laisse la place au texte, l'altimètre se retire */
 @media (max-width: 959px) {
   .hero__inner { justify-content: flex-start; }
-  .hero__foot { margin-top: 30vh; gap: 20px; }
+  .hero__foot { margin-top: 25vh; gap: 20px; }
   .has-world .world { transition: opacity 0.8s var(--ease); }
   /* entre l'ouverture et le pied de page, la 3D s'efface (et se met en pause) derrière le texte */
   html.has-world:not([data-at='0']):not(.world-word) .world { opacity: 0; }
