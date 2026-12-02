@@ -551,7 +551,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
       const cx = isMobile ? 0.05 : 0.4;
       const cy = isMobile ? -0.92 : -0.8;
       aim.x = cx + (0 - cx) * wF;
-      aim.y = cy + (Math.min(wordNY * 0.95, isMobile ? 0.7 : 0.82) - cy) * wF;
+      aim.y = cy + (Math.min(wordNY * 0.95, isMobile ? 0.7 : 0.9) - cy) * wF;
     }
     // la main déplace un peu le point de vue (lourdement), surtout à la surface
     smoothP.lerp(pointer, 1 - Math.exp(-dt * (isMobile ? 1.2 : 2.2)));
@@ -642,7 +642,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
       dpr,
       pointer: smoothP,
       wordRect: wF > 0 ? gR : null,
-      visible: camera.position.y < H0 - 90,
+      visible: !reducedMotion,
     });
     // assez profond, la surface n'est plus visible : on ne la dessine plus
     const deep = camera.position.y < H0 - 16;

@@ -938,6 +938,7 @@ export async function makeLife({ land, peak, isMobile, uniforms: TU, keepClear =
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
+      premultipliedAlpha: true, // (alpha 0 : ajout pur, ONE + ONE)
       toneMapped: false,
       uniforms: fireUniforms,
       vertexShader: /* glsl */ `

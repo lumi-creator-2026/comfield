@@ -243,6 +243,7 @@ export async function makeLight({ land, trees, size, isMobile, uniforms: TU }) {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
+      premultipliedAlpha: true, // (alpha 0 : ajout pur, ONE + ONE)
       toneMapped: false,
       uniforms: moteUniforms,
       vertexShader: /* glsl */ `

@@ -77,7 +77,10 @@ const heroReady = (async () => {
     // le hero épinglé arrive après les autres déclencheurs : on les remet dans l'ordre de la page
     ScrollTrigger.sort();
     ScrollTrigger.refresh();
-    if (/[?&]debug\b/.test(location.search)) window.__hero = hero;
+    if (/[?&]debug\b/.test(location.search)) {
+      window.__hero = hero;
+      import('./js/state.js').then((m) => (window.__state = m.state));
+    }
     root.classList.add('has-stage');
     return hero;
   } catch (err) {

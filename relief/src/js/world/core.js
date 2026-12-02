@@ -36,6 +36,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { H0 } from './config.js';
 import { K } from './strata.js';
+import { state } from '../state.js';
 
 const { degToRad } = MathUtils;
 export const CORE_D = 136; // m
@@ -107,16 +108,20 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
   group.visible = false;
   const center = new Vector3(0, H0 - CORE_D * K, 0);
   const pulse = { value: 0 };
+  // uHeat : le cœur s'emballe (un choix dans le formulaire, l'envoi, la main qui s'approche)
+  const heatU = { value: 0 };
+  const visU = { value: 1 };
 
   /* ── Le cœur ── */
   const core = new Mesh(
     new IcosahedronGeometry(CORE_R, isMobile ? 5 : 6),
     new ShaderMaterial({
       toneMapped: false,
-      uniforms: { uTime: TU.uTime, uPulse: pulse },
+      uniforms: { uTime: TU.uTime, uPulse: pulse, uHeat: heatU, uVis: visU },
       vertexShader: /* glsl */ `
         uniform float uTime;
         uniform float uPulse;
+        uniform float uHeat;
         varying vec3 vW;
         varying vec3 vN;
         varying vec3 vP;
@@ -124,7 +129,7 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
         void main() {
           vec3 dir = normalize(position);
           float n = fbm3(dir * 2.2 + vec3(0.0, uTime * 0.05, 0.0));
-          vec3 p = position + normal * ((n - 0.5) * 0.42 + uPulse * 0.16);
+          vec3 p = position + normal * ((n - 0.5) * 0.42 + uPulse * 0.16 + uHeat * 0.12);
           vP = position;
           vec4 w = modelMatrix * vec4(p, 1.0);
           vW = w.xyz;
@@ -134,6 +139,8 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform float uPulse;
+        uniform float uHeat;
+        uniform float uVis;
         varying vec3 vW;
         varying vec3 vN;
         varying vec3 vP;
@@ -152,13 +159,17 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
           vec3 V = normalize(cameraPosition - vW);
           float ndv = max(dot(normalize(vN), V), 0.0);
           float rim = pow(1.0 - ndv, 3.0);
-          float beat = 0.75 + 0.5 * uPulse;
+          float beat = (0.75 + 0.5 * uPulse) * (1.0 + uHeat);
           // la croûte : du basalte presque noir, rougi de l'intérieur près des coutures
           vec3 col = vec3(0.05, 0.012, 0.006) * (0.6 + 0.8 * grain) + vec3(0.5, 0.07, 0.012) * glow * beat;
           // les coutures : jaune-orangé au centre, orange vif autour (sans brûler au blanc)
           col += mix(vec3(1.5, 0.32, 0.05), vec3(2.3, 0.95, 0.22), seam) * (seam * 0.85 + glow * 0.25) * beat;
           // le bord : la chaleur qui déborde de la sphère
           col += vec3(0.9, 0.2, 0.04) * rim * beat;
+          // l'air chaud du puits : de loin, le cœur se fond dans la brume ; il n'apparaît jamais d'un coup
+          float fogD = (1.0 - exp(-length(vW - cameraPosition) * 0.017)) * 0.5;
+          vec3 air = vec3(0.22, 0.06, 0.015);
+          col = mix(air, mix(col, air, fogD), uVis);
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -176,7 +187,7 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
       blending: AdditiveBlending,
       side: FrontSide,
       toneMapped: false,
-      uniforms: { uPulse: pulse, uC: { value: new Vector3() }, uR: { value: CORE_R } },
+      uniforms: { uPulse: pulse, uHeat: heatU, uVis: visU, uC: { value: new Vector3() }, uR: { value: CORE_R } },
       vertexShader: /* glsl */ `
         varying vec3 vW;
         void main() {
@@ -186,6 +197,8 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
         }`,
       fragmentShader: /* glsl */ `
         uniform float uPulse;
+        uniform float uHeat;
+        uniform float uVis;
         uniform vec3 uC;
         uniform float uR;
         varying vec3 vW;
@@ -197,6 +210,9 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
           float outside = smoothstep(0.92, 1.04, b) * smoothstep(3.0, 2.2, b);
           float a = exp(-(b - 1.0) * 2.4) * outside * 0.42 * (0.75 + 0.5 * uPulse);
           a += exp(-(b - 1.0) * 0.9) * outside * 0.08;
+          // l'air chaud du puits : de loin, le cœur se fond dans la brume ; il n'apparaît jamais d'un coup
+          float fogD = (1.0 - exp(-length(vW - cameraPosition) * 0.017)) * 0.5;
+          a *= (1.0 + uHeat * 1.2) * uVis * (1.0 - fogD);
           gl_FragColor = vec4(vec3(1.0, 0.33, 0.07) * a, a);
         }`,
     })
@@ -220,13 +236,14 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
   const eGeo = new BufferGeometry();
   eGeo.setAttribute('position', new BufferAttribute(new Float32Array(NE * 3), 3));
   eGeo.setAttribute('aSeed', new BufferAttribute(seeds, 4));
-  const embersU = { uTime: TU.uTime, uDpr: { value: 1 }, uBase: { value: center.y + CORE_R * 0.6 } };
+  const embersU = { uTime: TU.uTime, uDpr: { value: 1 }, uBase: { value: center.y + CORE_R * 0.6 }, uVis: visU };
   const embers = new Points(
     eGeo,
     new ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
+      premultipliedAlpha: true, // (alpha 0 : ajout pur, ONE + ONE)
       toneMapped: false,
       uniforms: embersU,
       vertexShader: /* glsl */ `
@@ -234,6 +251,7 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
         uniform float uTime;
         uniform float uDpr;
         uniform float uBase;
+        uniform float uVis;
         varying float vA;
         void main() {
           float life = fract(uTime * 0.07 * aSeed.w + aSeed.z);
@@ -241,7 +259,7 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
           p.xz *= 1.0 + life * 1.4;
           p.x += sin(uTime * 0.9 + aSeed.z * 40.0) * life * 1.8;
           p.z += cos(uTime * 0.7 + aSeed.z * 30.0) * life * 1.8;
-          vA = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.5, 1.0, life)) * (0.6 + 0.4 * sin(uTime * 9.0 + aSeed.z * 60.0));
+          vA = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.5, 1.0, life)) * (0.6 + 0.4 * sin(uTime * 9.0 + aSeed.z * 60.0)) * uVis;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = (1.6 + aSeed.w * 2.2) * uDpr * clamp(16.0 / -mv.z, 0.4, 2.4);
           gl_Position = projectionMatrix * mv;
@@ -257,6 +275,62 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
   embers.frustumCulled = false;
   group.add(embers);
 
+  /* ── L'envoi du formulaire : le cœur répond, une gerbe de braises jaillit ── */
+  const NB = isMobile ? 70 : 140;
+  const bSeed = new Float32Array(NB * 4);
+  for (let i = 0; i < NB; i++) {
+    const u = Math.random() * 2 - 1;
+    const a = Math.random() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    bSeed.set([Math.cos(a) * s, Math.abs(u) * 0.8 + 0.2, Math.sin(a) * s, 0.5 + Math.random()], i * 4);
+  }
+  const bGeo = new BufferGeometry();
+  bGeo.setAttribute('position', new BufferAttribute(new Float32Array(NB * 3), 3));
+  bGeo.setAttribute('aSeed', new BufferAttribute(bSeed, 4));
+  const burstU = { uT: { value: 99 }, uDpr: embersU.uDpr, uC: { value: center.clone() }, uR: { value: CORE_R } };
+  const burst = new Points(
+    bGeo,
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      premultipliedAlpha: true, // (alpha 0 : ajout pur, ONE + ONE)
+      toneMapped: false,
+      uniforms: burstU,
+      vertexShader: /* glsl */ `
+        attribute vec4 aSeed;
+        uniform float uT;
+        uniform float uDpr;
+        uniform vec3 uC;
+        uniform float uR;
+        varying float vA;
+        void main() {
+          float t = uT * aSeed.w;
+          // projetées hors de la croûte, freinées par l'air, puis emportées par la chaleur qui monte
+          float r = uR + 17.0 * (1.0 - exp(-t * 1.4));
+          vec3 p = uC + normalize(aSeed.xyz) * r + vec3(0.0, t * t * 1.1, 0.0);
+          vA = (1.0 - smoothstep(0.6, 2.6, t)) * smoothstep(0.0, 0.05, t);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = (2.6 + aSeed.w * 3.2) * uDpr * clamp(18.0 / -mv.z, 0.5, 2.8) * (1.0 - 0.5 * smoothstep(0.3, 2.4, t));
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float vA;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          gl_FragColor = vec4(vec3(2.6, 1.0, 0.3) * exp(-d * d * 5.0) * vA, 0.0);
+        }`,
+    })
+  );
+  burst.frustumCulled = false;
+  burst.visible = false;
+  group.add(burst);
+  let kick = 0;
+  let near = 0;
+  let lastBeat = state.coreBeat || 0;
+  let lastBurst = state.coreBurst || 0;
+  const scr = new Vector3();
+
   /* ── Le mot « relief » en 3D ── */
   const word = new Group();
   const inner = new Group();
@@ -269,7 +343,7 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
     inner.add(m);
     return m;
   });
-  const face = new Mesh(wGeo, new MeshPhysicalMaterial({ color: '#F4F1EC', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.4, emissive: '#F4F1EC', emissiveIntensity: 0.07 }));
+  const face = new Mesh(wGeo, new MeshPhysicalMaterial({ color: '#F4F1EC', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.55, emissive: '#F4F1EC', emissiveIntensity: 0.14 }));
   inner.add(face);
   const dot = new Mesh(
     new SphereGeometry(0.37, isMobile ? 24 : 40, isMobile ? 16 : 28),
@@ -297,15 +371,38 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
   const par = new Vector2();
 
   const update = ({ dt, time, camera, dpr, pointer, wordRect, visible }) => {
-    group.visible = visible;
-    if (!visible) return;
+    // il n'apparaît qu'à l'approche du fond, en sortant de la brume
+    const dCam = (H0 - camera.position.y) / K;
+    visU.value = MathUtils.smoothstep(dCam, 96, 110);
+    group.visible = visible && visU.value > 0.001;
+    burstU.uT.value += dt;
+    if (!group.visible) return;
     embersU.uDpr.value = dpr;
+    // un choix dans le formulaire : un battement fort ; l'envoi : un battement et une gerbe de braises
+    if ((state.coreBeat || 0) !== lastBeat) {
+      lastBeat = state.coreBeat;
+      kick = Math.max(kick, 0.8);
+    }
+    if ((state.coreBurst || 0) !== lastBurst) {
+      lastBurst = state.coreBurst;
+      kick = 1.6;
+      burstU.uT.value = 0;
+    }
+    kick *= Math.exp(-dt * 2.2);
+    burst.visible = burstU.uT.value < 3;
+    // la main qui s'approche du cœur l'attise
+    scr.copy(center).project(camera);
+    const dx = (scr.x - pointer.x) * (innerWidth / innerHeight);
+    const dy = scr.y - pointer.y;
+    const n = scr.z < 1 ? Math.exp(-(dx * dx + dy * dy) / 0.09) : 0;
+    near += (n - near) * (1 - Math.exp(-dt * 4));
+    heatU.value = kick * 0.9 + near * 0.35;
     // le cœur bat lentement : une montée, une retombée, un temps de repos
     const ph = (time * 0.42) % 1;
     const beat = Math.pow(Math.sin(Math.min(1, ph / 0.55) * Math.PI), 2);
     pulse.value += (beat - pulse.value) * (1 - Math.exp(-dt * 8));
-    light.intensity = 420 + pulse.value * 380;
-    strata.uniforms.uPulse.value = pulse.value;
+    light.intensity = (420 + pulse.value * 380) * (1 + heatU.value * 0.8) * visU.value;
+    strata.uniforms.uPulse.value = pulse.value + kick * 0.6;
     core.rotation.y += dt * 0.03;
     halo.quaternion.copy(camera.quaternion);
 
@@ -332,7 +429,7 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
         const spread = 1 + pulse.value * 0.08;
         m.position.set((0.075 - par.x * 0.05) * n * spread, (-0.075 - par.y * 0.04) * n * spread, -0.16 * n);
       });
-      wordLight.intensity = 16;
+      wordLight.intensity = 24;
     } else {
       word.visible = false;
     }

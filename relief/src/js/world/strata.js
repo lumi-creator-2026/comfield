@@ -338,8 +338,8 @@ void main() {
   if (heat > 0.0) {
     // quelques failles seulement, par plages, plus nombreuses près de la cuvette
     float cr = 1.0 - smoothstep(0.0, 0.007 + fp * 0.3, abs(fbmAA(q * 0.2 + 4.0, fp * 0.2, 4)));
-    float spots = smoothstep(0.52, 0.7, vnoise(q * 0.045 + 11.0) + smoothstep(126.0, 140.0, dM) * 0.35);
-    c += vec3(1.0, 0.26, 0.04) * cr * spots * heat * 0.85 * (0.7 + 0.3 * sin(uTime * 0.8 + ang * 3.0));
+    float spots = smoothstep(0.6, 0.78, vnoise(q * 0.045 + 11.0) + smoothstep(126.0, 140.0, dM) * 0.3);
+    c += vec3(1.0, 0.26, 0.04) * cr * spots * heat * 0.6 * (0.7 + 0.3 * sin(uTime * 0.8 + ang * 3.0));
   }
 
   // l'air du puits : chaud et sombre en profondeur
@@ -782,6 +782,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
+      premultipliedAlpha: true, // (alpha 0 : ajout pur, ONE + ONE)
       toneMapped: false,
       uniforms: dustU,
       vertexShader: /* glsl */ `

@@ -3,6 +3,7 @@ import { euros } from '../data/format.js';
 import { scrollToTarget } from './scroll.js';
 import { $, $$, reducedMotion } from './env.js';
 import { odometer } from './editorial.js';
+import { state } from './state.js';
 
 /**
  * Formulaire de demande de site :
@@ -190,7 +191,10 @@ function initEstimate(form) {
     pile(est.lines.length);
     if (!reducedMotion) replay(card, 'is-press');
   };
-  form.addEventListener('change', render);
+  form.addEventListener('change', () => {
+    render();
+    state.coreBeat += 1;
+  });
   render();
   return render;
 }
@@ -329,5 +333,6 @@ export function initForm() {
     success.focus({ preventScroll: true });
     form.reset();
     renderEstimate();
+    state.coreBurst += 1;
   }
 }

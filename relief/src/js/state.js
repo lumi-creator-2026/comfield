@@ -4,4 +4,6 @@ export const state = {
   bgHex: '#0a0a0c', // couleur du fond au palier en cours
   depth: 0, // profondeur affichée par le profondimètre (m) : la caméra la suit
   method: 0, // avancée de la méthode (0 → 1) : la veine de résine se dessine
+  coreBeat: 0, // un choix dans le formulaire : le noyau bat plus fort
+  coreBurst: 0, // la demande est envoyée : le noyau répond
 };
