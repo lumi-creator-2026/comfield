@@ -23,11 +23,19 @@ import { EASE, DUR, STAGGER } from './motion.js';
 export function splitLines(el) {
   let units = [...el.querySelectorAll('.w')];
   if (!units.length) {
-    const words = el.textContent.trim().split(/\s+/);
+    // chaque mot garde la classe de l'élément qui l'entourait (ex. une phrase en couleur)
+    const words = [];
+    el.childNodes.forEach((n) => {
+      const cls = n.nodeType === 1 ? n.className : '';
+      n.textContent
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((w) => words.push({ w, cls }));
+    });
     el.textContent = '';
-    units = words.map((w, i) => {
+    units = words.map(({ w, cls }, i) => {
       const s = document.createElement('span');
-      s.className = 'lw';
+      s.className = cls ? `lw ${cls}` : 'lw';
       s.textContent = w;
       el.append(s);
       if (i < words.length - 1) el.append(' ');
@@ -68,7 +76,7 @@ export function splitLines(el) {
   return { inners, unwrap };
 }
 
-const TITLES = '.section-title, .manifesto__title, .stratum__title, .stop__title, .offers__subtitle, .footer__signature';
+const TITLES = '.section-title, .manifesto__title, .stratum__title, .stop__title, .offers__subtitle, .footer__signature, .footer__end';
 
 /** Tous les titres sortent de leur masque, ligne par ligne, à leur arrivée à l'écran. */
 export function initLineReveals() {

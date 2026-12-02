@@ -4,6 +4,8 @@ import { $, $$, reducedMotion } from './env.js';
 /**
  * Transitions entre pages en rideau orange : les couches (brun → orange)
  * montent et couvrent l'écran, la page suivante s'ouvre en les retirant.
+ * Le bord qui avance est bombé, comme une matière souple qui coule, et
+ * s'aplatit en arrivant (variables --wt / --wb, en vh).
  */
 const KEY = 'relief:curtain';
 
@@ -19,18 +21,23 @@ export function curtainIn() {
   if (!curtain || !pending || reducedMotion) return;
   const layers = $$('i', curtain);
   curtain.classList.add('is-covering');
-  gsap.set(layers, { yPercent: 0 });
-  gsap.to(layers.slice().reverse(), {
-    yPercent: -100,
-    duration: 0.7,
-    stagger: 0.06,
-    ease: 'expo.inOut',
+  gsap.set(layers, { yPercent: 0, '--wt': 0, '--wb': 0 });
+  const tl = gsap.timeline({
     delay: 0.05,
     onComplete: () => {
       curtain.classList.remove('is-covering');
-      gsap.set(layers, { clearProps: 'transform' });
+      gsap.set(layers, { clearProps: 'transform,--wt,--wb' });
     },
   });
+  layers
+    .slice()
+    .reverse()
+    .forEach((l, i) => {
+      tl.to(l, { yPercent: -100, duration: 0.8, ease: 'expo.inOut' }, i * 0.06)
+        // le bord du bas traîne en se courbant pendant la montée
+        .to(l, { '--wb': 16, duration: 0.4, ease: 'power2.in' }, i * 0.06)
+        .to(l, { '--wb': 0, duration: 0.4, ease: 'power2.out' }, i * 0.06 + 0.4);
+    });
 }
 
 export function initPageTransitions() {
@@ -52,24 +59,20 @@ export function initPageTransitions() {
       /* rien */
     }
     curtain.classList.add('is-covering');
-    gsap.fromTo(
-      layers,
-      { yPercent: 100 },
-      {
-        yPercent: 0,
-        duration: 0.6,
-        stagger: 0.06,
-        ease: 'expo.inOut',
-        onComplete: () => (location.href = url.href),
-      }
-    );
+    const tl = gsap.timeline({ onComplete: () => (location.href = url.href) });
+    layers.forEach((l, i) => {
+      tl.fromTo(l, { yPercent: 100, '--wt': 0, '--wb': 0 }, { yPercent: 0, duration: 0.7, ease: 'expo.inOut' }, i * 0.06)
+        // le bord qui monte se bombe, puis s'aplatit en couvrant l'écran
+        .to(l, { '--wt': 18, duration: 0.35, ease: 'power2.in' }, i * 0.06)
+        .to(l, { '--wt': 0, duration: 0.35, ease: 'power2.out' }, i * 0.06 + 0.35);
+    });
   });
 
   // retour arrière depuis le cache : on retire le rideau
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) {
       curtain.classList.remove('is-covering');
-      gsap.set(layers, { clearProps: 'transform' });
+      gsap.set(layers, { clearProps: 'transform,--wt,--wb' });
     }
   });
 }

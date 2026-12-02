@@ -1,5 +1,5 @@
 import { gsap, ScrollTrigger, lenis } from './scroll.js';
-import { $, $$, clamp, reducedMotion } from './env.js';
+import { $, $$, clamp, finePointer, reducedMotion } from './env.js';
 import { state } from './state.js';
 
 /* ───────────── Titre du hero : révélé ligne par ligne (masque + easing expo) ───────────── */
@@ -350,15 +350,50 @@ export function initStrata() {
 }
 
 /* ───────────── Pied de page : « relief » géant qui sort de l'écran ───────────── */
+/**
+ * Le mot géant est fait de six couches posées l'une derrière l'autre. Quand
+ * la souris bouge, on « tourne la tête » : la face avance vers la main, les
+ * couches profondes glissent dans l'autre sens, d'autant plus qu'elles sont
+ * loin. Le point du « i », posé au-dessus de tout, bouge le plus.
+ */
 export function initFooter() {
   const giant = $('[data-giant]');
   if (!giant) return;
   const svg = $('.giant', giant);
-  giant.addEventListener('pointerenter', () => (state.giantHover = true));
-  giant.addEventListener('pointerleave', () => (state.giantHover = false));
   if (reducedMotion) {
     giant.style.setProperty('--depth', 3);
     return;
+  }
+  if (finePointer) {
+    const target = { x: 0, y: 0 };
+    const cur = { x: 0, y: 0 };
+    let near = false;
+    let settled = true;
+    new IntersectionObserver(([e]) => (near = e.isIntersecting)).observe(giant);
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (!near || e.pointerType !== 'mouse') return;
+        const r = svg.getBoundingClientRect();
+        target.x = clamp((e.clientX - (r.left + r.width / 2)) / (r.width / 2), -1, 1);
+        target.y = clamp((e.clientY - (r.top + r.height / 2)) / (innerHeight / 2), -1, 1);
+        settled = false;
+      },
+      { passive: true }
+    );
+    document.addEventListener('mouseleave', () => {
+      target.x = target.y = 0;
+      settled = false;
+    });
+    gsap.ticker.add((_, dt) => {
+      if (settled) return;
+      const k = 1 - Math.pow(1 - 0.08, dt / 16.67);
+      cur.x += (target.x - cur.x) * k;
+      cur.y += (target.y - cur.y) * k;
+      if (Math.abs(target.x - cur.x) < 0.001 && Math.abs(target.y - cur.y) < 0.001) settled = true;
+      giant.style.setProperty('--mx', cur.x.toFixed(4));
+      giant.style.setProperty('--my', cur.y.toFixed(4));
+    });
   }
   gsap
     .timeline({

@@ -414,6 +414,9 @@ address { font-style: normal; }
   visibility: hidden;
 }
 .curtain i {
+  --wt: 0;
+  --wb: 0;
+  border-radius: 50% 50% 50% 50% / calc(var(--wt) * 1vh) calc(var(--wt) * 1vh) calc(var(--wb) * 1vh) calc(var(--wb) * 1vh);
   position: absolute;
   inset: 0;
   transform: translateY(100%);
@@ -1643,7 +1646,7 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
 /* ---------- PIED DE PAGE ---------- */
 .footer {
   position: relative;
-  padding-top: clamp(80px, 10vw, 140px);
+  padding-top: clamp(40px, 6vw, 90px);
   border-top: 1px solid var(--line);
   overflow: clip;
 }
@@ -1651,15 +1654,31 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
   display: grid;
   gap: 32px;
   align-items: end;
+  margin-top: clamp(64px, 9vw, 130px);
 }
 @media (min-width: 900px) { .footer__top { grid-template-columns: 1fr auto; } }
 .footer__cta { display: grid; justify-items: start; }
+/* le fond : le message du profondimètre, en grand */
+.footer__mark { margin-bottom: 18px; }
+.footer__end {
+  max-width: 18ch;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.1rem, 5.4vw, 4.8rem);
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+  text-wrap: balance;
+  margin-bottom: clamp(22px, 3vw, 36px);
+}
+.footer__end-b { color: var(--accent); }
+.footer__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; }
+.footer__actions .footer__mail { margin-top: 0; }
 .footer__mail {
   display: inline-block;
   margin-top: 12px;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(1.5rem, 4.4vw, 3.6rem);
+  font-size: clamp(1.15rem, 2.2vw, 1.9rem);
   letter-spacing: -0.04em;
   line-height: 1;
   word-break: break-word;
@@ -1672,14 +1691,25 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
 .footer__contact a:hover { color: var(--text); }
 .footer__giant {
   --depth: 3;
-  padding: clamp(48px, 8vw, 110px) var(--gutter) 0;
+  padding: 0 var(--gutter);
   max-width: 1920px;
   margin-inline: auto;
 }
 .giant { width: 100%; height: auto; overflow: visible; }
+/*
+ * Vraie parallaxe : chaque couche est décalée selon sa profondeur (--n) ;
+ * le regard suit la souris (--mx, --my, de −1 à 1, posés par sections.js) :
+ * la face avance vers la main, les couches profondes reculent à l'opposé.
+ */
+.footer__giant { --mx: 0; --my: 0; }
 .giant__layer {
-  transform: translate(calc(var(--n) * (var(--depth) + var(--hd)) * 1px), calc(var(--n) * (var(--depth) + var(--hd)) * 1px));
+  transform: translate(
+    calc(var(--n) * ((var(--depth) + var(--hd)) * 1px - var(--mx) * 2.6px)),
+    calc(var(--n) * ((var(--depth) + var(--hd)) * 1px - var(--my) * 2.2px))
+  );
 }
+.giant__face { transform: translate(calc(var(--mx) * 7px), calc(var(--my) * 5px)); }
+.giant__dot { translate: calc(var(--mx) * 12px) calc(var(--my) * 9px); }
 .footer__giant { transition: --hd 0.6s var(--ease-out); }
 .footer__giant:hover { --hd: 1.6; }
 .footer__signature {
@@ -1819,7 +1849,24 @@ main, .footer { position: relative; z-index: 1; }
   background: color-mix(in srgb, var(--bg-now, #0a0a0c) 80%, transparent);
 }
 .hud__alt { transition: opacity 0.4s var(--ease); }
-.at-end .hud__alt { opacity: 0; }
+@media (max-width: 1099px) { .at-end .hud__alt { opacity: 0; } }
+.at-end .hud__value { color: var(--accent); }
+.hud__ping {
+  position: absolute;
+  right: -10.5px;
+  top: 100%;
+  width: 22px; height: 22px;
+  margin-top: -11px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+.at-end .hud__ping { animation: ping 1.6s var(--ease-out) 2; }
+@keyframes ping {
+  0% { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
 .hud__label { opacity: 0.7; }
 .hud__value { font-size: 1.125rem; font-weight: 600; letter-spacing: 0; min-width: 3ch; text-align: right; }
 .hud__unit { opacity: 0.7; }
@@ -1969,7 +2016,7 @@ main, .footer { position: relative; z-index: 1; }
 }
 .lines-ready.lines-done .hl-mask { overflow: visible; }
 .lines-ready .hl-mask { display: block; }
-.js:not(.reduced) :is(.section-title, .manifesto__title, .stratum__title, .stop__title, .offers__subtitle, .footer__signature):not(.lines-ready) {
+.js:not(.reduced) :is(.section-title, .manifesto__title, .stratum__title, .stop__title, .offers__subtitle, .footer__signature, .footer__end):not(.lines-ready) {
   visibility: hidden;
   animation: title-failsafe 0s 4s forwards;
 }

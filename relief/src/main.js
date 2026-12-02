@@ -10,6 +10,8 @@ import { gsap, ScrollTrigger } from './js/scroll.js';
 import { reducedMotion, isMobile } from './js/env.js';
 
 initCommon();
+// tests : accès au temps des animations (adresse + « ?debug »)
+if (/[?&]debug\b/.test(location.search)) window.__gsap = gsap;
 initRidge();
 initManifesto();
 initMethod();
@@ -75,7 +77,7 @@ const heroReady = (async () => {
     // le hero épinglé arrive après les autres déclencheurs : on les remet dans l'ordre de la page
     ScrollTrigger.sort();
     ScrollTrigger.refresh();
-    if (/[?&]debug\b/.test(location.search)) Object.assign(window, { __hero: hero, __gsap: gsap });
+    if (/[?&]debug\b/.test(location.search)) window.__hero = hero;
     root.classList.add('has-stage');
     return hero;
   } catch (err) {
