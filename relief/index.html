@@ -45,11 +45,8 @@
   </head>
   <body class="page-home">
     <div class="backdrop" aria-hidden="true" data-backdrop></div>
-    <canvas class="terrain" aria-hidden="true" data-terrain></canvas>
     <canvas class="world" aria-hidden="true" data-world></canvas>
     <div class="descent-cover" aria-hidden="true" data-cover></div>
-    <div class="world-veil" aria-hidden="true"></div>
-    <div class="world-lens" aria-hidden="true"></div>
     <!--@include partials/chrome.html-->
 
     <div class="preloader" aria-hidden="true" data-preloader>
@@ -82,7 +79,7 @@
     </div>
 
     <main id="contenu">
-      <!-- ═══════════════ PALIER 0 · DÉPART (0 m) ═══════════════ -->
+      <!-- ═══════════════ SURFACE (0 m) ═══════════════ -->
       <!-- l'enveloppe d'épinglage existe dès le HTML : le hero n'est jamais déplacé dans la page -->
       <div class="hero-pin" data-hero-pin>
       <section class="hero" data-hero data-level="0" aria-labelledby="hero-title">
@@ -127,20 +124,20 @@
         </svg>
       </section>
 
-      <!-- ═══════════════ PALIER 1 · MANIFESTE (140 m) ═══════════════ -->
+      <!-- ═══════════════ COUCHE 1 · MANIFESTE (−20 m) ═══════════════ -->
       <section class="manifesto" id="manifeste" data-level="1" aria-labelledby="manifesto-title">
         <div class="container">
-          <p class="level-mark" data-reveal><span>140 m</span><i></i><span>Palier 1 · Manifeste</span></p>
+          <p class="level-mark" data-reveal><span>−20 m</span><i></i><span>Couche 1 · Manifeste</span></p>
           <h2 class="manifesto__title" id="manifesto-title" data-scrub-words>Un site qui vous ressemble. Pas un modèle de plus.</h2>
           <p class="manifesto__text" data-reveal>Chaque projet commence par une page blanche. Votre histoire, vos clients, votre style : tout est dessiné pour vous, avec le soin d'un graphiste et la précision d'un développeur.</p>
         </div>
       </section>
 
-      <!-- ═══════════════ PALIER 2 · SERVICES (280 m) ═══════════════ -->
+      <!-- ═══════════════ COUCHE 2 · SERVICES (−40 m) ═══════════════ -->
       <section class="services" id="services" data-level="2" aria-labelledby="services-title">
         <div class="services__grid container">
           <div class="services__intro">
-            <p class="level-mark" data-reveal><span>280 m</span><i></i><span>Palier 2 · Services</span></p>
+            <p class="level-mark" data-reveal><span>−40 m</span><i></i><span>Couche 2 · Services</span></p>
             <h2 class="section-title" id="services-title" data-reveal>Ce que je construis pour vous.</h2>
             <p class="services__note" data-reveal>Quatre métiers, empilés comme les couches du relief. Votre projet prend celles dont il a besoin.</p>
           </div>
@@ -169,11 +166,11 @@
         </div>
       </section>
 
-      <!-- ═══════════════ PALIER 3 · MÉTHODE (410 m) ═══════════════ -->
+      <!-- ═══════════════ COUCHE 3 · MÉTHODE (−60 m) ═══════════════ -->
       <section class="method" id="methode" data-level="3" aria-labelledby="method-title" data-method>
         <div class="method__pin">
           <div class="container method__head">
-            <p class="level-mark"><span>410 m</span><i></i><span>Palier 3 · Méthode</span></p>
+            <p class="level-mark"><span>−60 m</span><i></i><span>Couche 3 · Méthode</span></p>
             <h2 class="section-title" id="method-title">De l'idée au lancement.</h2>
           </div>
           <div class="trail container" data-trail>
@@ -212,12 +209,12 @@
         </div>
       </section>
 
-      <!-- ═══════════════ PALIER 4 · RÉALISATIONS (530 m) ═══════════════ -->
+      <!-- ═══════════════ COUCHE 4 · RÉALISATIONS (−80 m) ═══════════════ -->
       <section class="work" id="realisations" data-level="4" aria-labelledby="work-title" data-work>
         <div class="work__pin">
           <div class="work__head container">
             <div>
-              <p class="level-mark" data-reveal><span>530 m</span><i></i><span>Palier 4 · Réalisations</span></p>
+              <p class="level-mark" data-reveal><span>−80 m</span><i></i><span>Couche 4 · Réalisations</span></p>
               <h2 class="section-title" id="work-title" data-reveal>Des sites qui se vivent.</h2>
             </div>
             <p class="work__aside" data-reveal>Des concepts imaginés et développés au studio. Survolez pour un aperçu, cliquez pour les essayer.</p>
@@ -252,12 +249,12 @@
         </div>
       </section>
 
-      <!-- ═══════════════ PALIER 5 · OFFRES (620 m) ═══════════════ -->
+      <!-- ═══════════════ COUCHE 5 · OFFRES (−100 m) ═══════════════ -->
       <section class="offers" id="offres" data-level="5" aria-labelledby="offers-title">
         <div class="container">
           <div class="offers__head">
             <div>
-              <p class="level-mark" data-reveal><span>620 m</span><i></i><span>Palier 5 · Offres</span></p>
+              <p class="level-mark" data-reveal><span>−100 m</span><i></i><span>Couche 5 · Offres</span></p>
               <h2 class="section-title" id="offers-title" data-reveal>Un prix clair. Un site qui rapporte.</h2>
             </div>
           </div>
@@ -266,13 +263,13 @@
         </div>
       </section>
 
-      <!-- ═══════════════ PALIER 6 · SOMMET (694 m) ═══════════════ -->
+      <!-- ═══════════════ COUCHE 6 · CONTACT (−120 m) ═══════════════ -->
       <section class="contact" id="contact" data-level="6" aria-labelledby="contact-title">
         <div class="container">
         <div class="contact__head">
-          <p class="level-mark" data-reveal><span>694 m</span><i></i><span>Sommet · Contact</span></p>
+          <p class="level-mark" data-reveal><span>−120 m</span><i></i><span>Couche 6 · Contact</span></p>
           <h2 class="section-title" id="contact-title" data-reveal>Parlons de votre futur site.</h2>
-          <p class="contact__aside" data-reveal>Vous êtes au sommet. Racontez-moi votre projet, ou appelez directement le <a href="tel:+32491128788">0491 12 87 88</a>.</p>
+          <p class="contact__aside" data-reveal>Dernière couche avant le fond. Racontez-moi votre projet, ou appelez directement le <a href="tel:+32491128788">0491 12 87 88</a>.</p>
         </div>
 
         <div class="contact__grid">

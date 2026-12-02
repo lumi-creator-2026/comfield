@@ -20,8 +20,8 @@ initSound();
 
 /*
  * L'ordre d'arrivée : le texte d'abord (il est dans le HTML), puis l'objet 3D
- * du hero (chargé à la demande), enfin le paysage du reste de la page, quand
- * le hero est en place et que le visiteur lit.
+ * du hero (chargé à la demande). La galerie des réalisations réutilise ensuite
+ * le même moteur et la même boucle de rendu.
  */
 const root = document.documentElement;
 const progress = createProgress();
@@ -94,23 +94,7 @@ pre.gone.then(async () => {
     if (intro && scrollY < innerHeight * 0.3) await h.intro();
     else h.placeAll();
   }
-  // le paysage se prépare pendant que le visiteur lit le hero
-  setTimeout(startWorld, reducedMotion ? 0 : 1200);
 });
-
-/**
- * Le paysage du reste de la page (three.js est déjà chargé par le hero). Sans
- * hero (pas de WebGL), rien n'est chargé : la page garde ses fonds de couleur.
- */
-function startWorld() {
-  if (!stage || reducedMotion) return;
-  import('./js/world.js')
-    .then(({ initWorld }) => initWorld({ canvas, renderer: stage.renderer, reducedMotion, isMobile, ScrollTrigger }))
-    .then((world) => {
-      if (world) stage.setWorld(world);
-    })
-    .catch((err) => console.warn('[Relief] Paysage indisponible, fonds simples.', err));
-}
 
 // Recalcule les positions une fois les polices chargées (hauteurs de titres).
 document.fonts?.ready.then(() => ScrollTrigger.refresh());

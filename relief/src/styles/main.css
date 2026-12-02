@@ -42,8 +42,13 @@
   --gutter: clamp(16px, 5vw, 80px);
   --maxw: 1440px;
   --radius: 24px;
+  /* un seul système de mouvement pour tout le site (mêmes valeurs côté JS : src/js/motion.js) */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* expo.out */
+  --ease-in-out: cubic-bezier(0.87, 0, 0.13, 1); /* expo.inOut */
+  --dur-fast: 0.45s;
+  --dur: 0.8s;
+  --dur-slow: 1.15s;
   --nav-h: 76px;
 }
 
@@ -554,7 +559,7 @@ html:not(.js) .preloader { display: none; }
 }
 
 /* ==========================================================================
-   L'ASCENSION — chaque section est un palier, coloré par une couche du logo
+   LA DESCENTE — chaque section est une strate : noir, noir chaud, brun très sombre
    ========================================================================== */
 [data-level] {
   --ink: #f4f1ec;
@@ -565,18 +570,14 @@ html:not(.js) .preloader { display: none; }
   color: var(--ink);
   background: var(--lvbg, var(--bg));
 }
-[data-level='0'], [data-level='7'] { --lvbg: #0a0a0c; }
-[data-level='1'] { --lvbg: #5a1c07; --hi: #ff7a45; }
-[data-level='2'] { --lvbg: #9a3510; --hi: #ffb08a; }
-[data-level='3'] { --lvbg: #d9481a; --hi: #f4f1ec; }
-[data-level='4'] { --lvbg: #ff5a1f; --hi: #5a1c07; }
-[data-level='5'] { --lvbg: #ffb08a; --hi: #9a3510; }
-[data-level='6'] { --lvbg: #f4f1ec; --hi: #b23a12; }
-[data-level='3'], [data-level='4'], [data-level='5'], [data-level='6'] {
-  --ink: #0a0a0c;
-  --ink-soft: rgba(10, 10, 12, 0.74);
-  --rule: rgba(10, 10, 12, 0.2);
-}
+[data-level='0'] { --lvbg: #0a0a0c; }
+[data-level='1'] { --lvbg: #0c0b0b; --hi: #ff7a45; }
+[data-level='2'] { --lvbg: #0e0b0a; --hi: #ff5a1f; }
+[data-level='3'] { --lvbg: #100c0a; --hi: #ffb08a; }
+[data-level='4'] { --lvbg: #130d0a; --hi: #ff7a45; }
+[data-level='5'] { --lvbg: #150e0a; --hi: #ff5a1f; }
+[data-level='6'] { --lvbg: #180f0a; --hi: #ffb08a; }
+[data-level='7'] { --lvbg: #1b100a; }
 /* avec JavaScript, le fond est porté par la couche fixe (fondu continu entre paliers) */
 .js .page-home [data-level] { background: transparent; }
 .js body.page-home { background: transparent; }
@@ -611,9 +612,6 @@ html:not(.js) .preloader { display: none; }
   opacity: 0.6;
 }
 
-/* Boutons selon le palier */
-[data-level='4'] .btn--primary,
-html[data-nav-at='4'] .nav .btn--primary { background: var(--bg); color: var(--text); --shadow: #5a1c07; }
 .btn--ghost { color: var(--ink, var(--text)); border-color: var(--rule, var(--line-strong)); }
 
 /* ---------- HERO (0 m) ---------- */
@@ -1616,7 +1614,6 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
   opacity: 0;
   transition: opacity 1.4s var(--ease);
 }
-.has-world .world { opacity: 1; }
 .world--static { position: absolute; height: 100svh; }
 .has-stage .world { opacity: 1; }
 .descent-cover {
@@ -1627,67 +1624,6 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
   opacity: 0;
   background: #0a0a0c;
 }
-/* pendant le hero, le post-traitement 3D fait déjà grain et vignettage */
-html.hero-live .world-lens { opacity: 0; }
-/* Un voile de la couleur du palier, côté texte : le paysage reste réel, le texte reste lisible */
-.world-veil {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.9s var(--ease);
-  background: linear-gradient(100deg,
-    color-mix(in srgb, var(--bg-now, #0a0a0c) 84%, transparent) 0%,
-    color-mix(in srgb, var(--bg-now, #0a0a0c) 62%, transparent) 34%,
-    color-mix(in srgb, var(--bg-now, #0a0a0c) 18%, transparent) 58%,
-    transparent 74%);
-}
-html.has-world:not([data-at='0']):not(.world-word) .world-veil { opacity: 1; }
-/* L'objectif : un vignettage d'appareil photo (dans la nuit et l'aube) et un grain de pellicule très fin */
-.world-lens {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  opacity: 0;
-  transition: opacity 1.4s var(--ease);
-}
-.has-world .world-lens { opacity: 1; }
-.world-lens::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(125% 100% at 58% 42%, transparent 55%, rgba(12, 6, 3, 0.42) 100%);
-  opacity: 0;
-  transition: opacity 1.2s var(--ease);
-}
-html[data-at='0'] .world-lens::before,
-html.world-word .world-lens::before { opacity: 1; }
-.world-lens::after {
-  content: '';
-  position: absolute;
-  inset: -40%;
-  background-image: var(--grain, none);
-  background-size: 160px 160px;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  animation: grain 0.9s steps(6) infinite;
-}
-@keyframes grain {
-  0% { transform: translate(0, 0); }
-  17% { transform: translate(-4%, 3%); }
-  33% { transform: translate(3%, -5%); }
-  50% { transform: translate(-6%, -2%); }
-  67% { transform: translate(5%, 4%); }
-  83% { transform: translate(-2%, 6%); }
-  100% { transform: translate(0, 0); }
-}
-@media (prefers-reduced-motion: reduce) { .world-lens::after { animation: none; } }
-/* Téléphones : pas de grain animé (mélange coûteux au-dessus de la 3D) */
-@media (hover: none), (pointer: coarse) { .world-lens::after { display: none; } }
-@media (max-width: 959px) { .world-veil { display: none; } }
 main, .footer { position: relative; z-index: 1; }
 .world-hover .cursor__ring::before { transform: scale(1.7); border-color: var(--accent); background: rgba(255, 90, 31, 0.12); }
 
@@ -1822,9 +1758,6 @@ main, .footer { position: relative; z-index: 1; }
 .hud__profile a:focus-visible span { opacity: 1; transform: translate(0, -50%); }
 
 /* Pied de page : le mot géant est rendu en 3D par la scène */
-.has-world .footer { border-top: 0; }
-.has-world .giant { opacity: 0 !important; }
-.has-world .footer__giant { min-height: 46vh; display: flex; flex-direction: column; justify-content: flex-end; }
 
 @media (prefers-reduced-motion: reduce) {
   .hud__profile a::before, .hud__profile a span { transition: none; }
@@ -1834,9 +1767,6 @@ main, .footer { position: relative; z-index: 1; }
 @media (max-width: 959px) {
   .hero__inner { justify-content: flex-start; }
   .hero__foot { margin-top: 25vh; gap: 20px; }
-  .has-world .world { transition: opacity 0.8s var(--ease); }
-  /* entre l'ouverture et le pied de page, la 3D s'efface (et se met en pause) derrière le texte */
-  html.has-world:not([data-at='0']):not(.world-word) .world { opacity: 0; }
 }
 @media (max-width: 719px) {
   .hud__alt { display: none; }
@@ -1846,23 +1776,6 @@ main, .footer { position: relative; z-index: 1; }
    ACCENTS
    ========================================================================== */
 
-/* Fond WebGL : la couleur du palier suivant monte comme un terrain */
-.terrain {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  display: none;
-}
-.has-terrain .terrain { display: block; }
-/* Téléphones : les toiles gardent la plus grande hauteur d'écran (la barre d'adresse ne les fait pas sauter) */
-@media (hover: none), (pointer: coarse) {
-  .terrain,
-  .world { bottom: auto; height: 100vh; height: 100lvh; }
-}
-.has-terrain .backdrop { display: none; }
 
 /* Les grands titres sortent de l'écran : extrusion aux couleurs du palier */
 @property --e { syntax: '<number>'; inherits: true; initial-value: 0; }
