@@ -2185,3 +2185,28 @@ html.is-opening .cursor { opacity: 0; }
   border-radius: 18px;
   pointer-events: none;
 }
+
+/* ---------- Le voyage : texte au-dessus du monde ---------- */
+/* pendant les 5 premières secondes, le monde seul ; le titre arrive avec le soleil */
+.intro-play .hero__title:not(.is-in) { visibility: hidden; animation: none; }
+.hero__eyebrow, .hero__lead { transition: opacity 1.2s var(--ease-out) 0.35s; }
+.intro-play .hero__eyebrow, .intro-play .hero__lead { opacity: 0; transition: none; }
+/* un voile sombre local derrière le bloc de texte (jamais un fond plein qui cacherait le monde) */
+.has-stage .hero__inner::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -12% -30% -10% -18%;
+  pointer-events: none;
+  background: radial-gradient(ellipse 58% 62% at 30% 52%, rgba(8, 5, 4, 0.62), rgba(8, 5, 4, 0.28) 55%, transparent 78%);
+}
+@media (max-width: 959px) {
+  /* sur téléphone : un voile pour le titre (sur le ciel clair), un autre pour le texte du bas */
+  .has-stage .hero__inner::before {
+    inset: -6% -20% -18% -20%;
+    background:
+      radial-gradient(ellipse 90% 34% at 40% 24%, rgba(8, 5, 4, 0.62), rgba(8, 5, 4, 0.24) 60%, transparent 85%),
+      radial-gradient(ellipse 90% 30% at 50% 86%, rgba(8, 5, 4, 0.7), rgba(8, 5, 4, 0.3) 58%, transparent 85%);
+  }
+}
+.has-stage .hero__cue { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6); }

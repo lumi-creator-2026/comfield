@@ -23,19 +23,19 @@ initLevels();
 initSound();
 
 /*
- * L'ordre d'arrivée : le texte d'abord (il est dans le HTML), puis l'objet 3D
- * du hero (chargé à la demande). La galerie des réalisations réutilise ensuite
- * le même moteur et la même boucle de rendu.
+ * L'ordre d'arrivée : le texte d'abord (il est dans le HTML), puis le monde
+ * 3D (chargé à la demande, la surface d'abord). Le pourcentage du
+ * préchargement suit le vrai travail ; la page n'attend jamais plus de 9 s.
  */
 const root = document.documentElement;
 const progress = createProgress();
 progress.add('polices', 1);
-progress.add('moteur', 4);
-progress.add('scene', 5);
+progress.add('moteur', 3);
+progress.add('scene', 8);
 document.fonts?.ready.then(() => progress.done('polices'));
 if (!document.fonts) progress.done('polices');
 
-const pre = runPreloader(progress);
+const pre = runPreloader(progress, { max: 9000 });
 const canvas = $('[data-world]');
 const cover = $('[data-cover]');
 const noStage = () => {
@@ -49,17 +49,17 @@ let stage = null;
 const heroReady = (async () => {
   if (!canvas) return noStage();
   try {
-    const [{ createStage }, { createHero }, { LoadingManager }] = await Promise.all([
+    const [{ createStage }, { createJourney }, { LoadingManager }] = await Promise.all([
       import('./js/stage.js'),
-      import('./js/hero3d.js'),
+      import('./js/world/journey.js'),
       import('three'),
     ]);
     progress.done('moteur');
     stage = createStage({ canvas, isMobile });
     if (!stage) return noStage();
     const manager = new LoadingManager();
-    manager.onProgress = (_url, loaded, total) => progress.set('scene', loaded / Math.max(total, 6));
-    hero = await createHero({
+    manager.onProgress = (_url, loaded, total) => progress.set('scene', loaded / Math.max(total, 8));
+    hero = await createJourney({
       renderer: stage.renderer,
       isMobile,
       reducedMotion,
@@ -73,7 +73,7 @@ const heroReady = (async () => {
       },
     });
     progress.done('scene');
-    stage.setHero(hero);
+    stage.setWorld(hero);
     // le hero épinglé arrive après les autres déclencheurs : on les remet dans l'ordre de la page
     ScrollTrigger.sort();
     ScrollTrigger.refresh();
@@ -89,20 +89,26 @@ const heroReady = (async () => {
 pre.gone.then(async () => {
   curtainIn();
   await document.fonts?.ready;
-  // l'objet arrive : chute des dalles à la première visite, simple apparition ensuite
-  const intro = pre.played && !reducedMotion;
-  heroIntro({ delay: intro ? 0.35 : 0.05 });
   initLineReveals();
   initReliefTitles();
   initReveals();
   deployLogo($('.nav .logo'));
   ScrollTrigger.refresh();
-  hintSound();
-  const h = await heroReady;
-  if (h) {
-    if (intro && scrollY < innerHeight * 0.3) await h.intro();
-    else h.placeAll();
+  const h = root.classList.contains('has-stage') ? await heroReady : null;
+  // les 5 premières secondes : l'aube se lève, les dalles s'assemblent, puis le titre et « Descendez »
+  if (h && !reducedMotion && scrollY < innerHeight * 0.3) {
+    root.classList.add('intro-play');
+    await h.intro({
+      onTitle: () => {
+        root.classList.remove('intro-play');
+        heroIntro({ delay: 0 });
+      },
+    });
+  } else {
+    h?.placeAll();
+    heroIntro({ delay: 0.05 });
   }
+  hintSound();
 });
 
 /*

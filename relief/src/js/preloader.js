@@ -49,7 +49,7 @@ export function createProgress() {
  *
  * Renvoie { played, gone } : gone est résolue quand le rideau est levé.
  */
-export function runPreloader(progress) {
+export function runPreloader(progress, { max = 2400 } = {}) {
   const root = $('[data-preloader]');
   let seen = false;
   try {
@@ -91,12 +91,14 @@ export function runPreloader(progress) {
       gsap
         .timeline({ onComplete: () => ((root.hidden = true), resolve()) })
         .to(shown, { v: Math.max(shown.v, target), duration: 0.25, ease: 'power2.out', onUpdate: paint })
-        .to(root, { yPercent: -100, duration: 0.75, ease: 'expo.inOut' }, '+=0.08');
+        // fondu au noir : le monde s'allume ensuite depuis la nuit
+        .to(root.children, { opacity: 0, y: -8, duration: 0.45, ease: 'power2.in', stagger: 0.04 }, '+=0.05')
+        .to(root, { opacity: 0, duration: 0.5, ease: 'power1.out' }, '+=0.05');
     };
     const check = () => {
       const t = performance.now() - t0;
-      // au moins 0,9 s (pas de flash), au plus 2,4 s (le texte n'attend jamais la 3D)
-      if ((target >= 0.999 && t > 900) || t > 2400) leave();
+      // au moins 0,9 s (pas de flash), au plus « max » (le texte n'attend jamais la 3D trop longtemps)
+      if ((target >= 0.999 && t > 900) || t > max) leave();
       else requestAnimationFrame(check);
     };
     requestAnimationFrame(check);
