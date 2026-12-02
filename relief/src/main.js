@@ -71,7 +71,10 @@ const heroReady = (async () => {
     });
     progress.done('scene');
     stage.setHero(hero);
-    if (/[?&]debug\b/.test(location.search)) window.__hero = hero;
+    // le hero épinglé arrive après les autres déclencheurs : on les remet dans l'ordre de la page
+    ScrollTrigger.sort();
+    ScrollTrigger.refresh();
+    if (/[?&]debug\b/.test(location.search)) Object.assign(window, { __hero: hero, __gsap: gsap });
     root.classList.add('has-stage');
     return hero;
   } catch (err) {
@@ -98,6 +101,32 @@ pre.gone.then(async () => {
     else h.placeAll();
   }
 });
+
+/*
+ * Les réalisations en WebGL : chargées quand le visiteur approche de la
+ * section, dessinées par le même moteur et la même boucle que le hero.
+ * Sans WebGL ou en mouvement réduit, les cartes HTML restent telles quelles.
+ */
+const work = $('[data-work]');
+if (work && !reducedMotion) {
+  const io = new IntersectionObserver(
+    async ([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      await heroReady;
+      if (!stage) return;
+      try {
+        const { createGallery } = await import('./js/gallery.js');
+        const g = createGallery({ renderer: stage.renderer, gsap, isMobile });
+        if (g) stage.setGallery(g);
+      } catch (err) {
+        console.warn('[Relief] Galerie WebGL indisponible, cartes HTML.', err);
+      }
+    },
+    { rootMargin: '150% 0px' }
+  );
+  io.observe(work);
+}
 
 // Recalcule les positions une fois les polices chargées (hauteurs de titres).
 document.fonts?.ready.then(() => ScrollTrigger.refresh());

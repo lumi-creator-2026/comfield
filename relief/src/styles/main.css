@@ -2063,3 +2063,29 @@ html, body { overflow-x: clip; }
   100% { background-position: 0 100%; background-size: 100% var(--ul, 1px); }
 }
 .reduced :is(.contact__aside, .section-head__aside, .form__legal, .form__status, .legal) a:hover { animation: none; }
+
+/* ---------- Réalisations en WebGL ---------- */
+/* la toile peint l'affiche et son relief exactement sous la carte : le HTML garde texte, lien et clavier */
+.has-gallery .project[data-poster] .project__media,
+.has-gallery .project[data-poster]:hover .project__media {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  overflow: visible;
+}
+.has-gallery .project[data-poster] .project__media img,
+.has-gallery .project[data-poster] .project__media video { opacity: 0 !important; }
+.has-gallery .project[data-poster] .project__badge { translate: var(--g, 0 0); }
+/* l'affiche s'ouvre en plein écran : la toile passe devant la page */
+html.is-opening .world { z-index: 9994; }
+html.is-opening .cursor { opacity: 0; }
+.project:focus-visible { outline: none; }
+.project:focus-visible .project__media { outline: 2px solid var(--accent); outline-offset: 8px; }
+.project-ghost {
+  position: fixed;
+  z-index: 9994;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 18px;
+  pointer-events: none;
+}

@@ -261,6 +261,45 @@ export function initWork() {
   const section = $('[data-work]');
   const track = $('[data-work-track]');
   if (!section || !track || reducedMotion) return;
+
+  // sans WebGL : l'aperçu s'agrandit jusqu'au plein écran (FLIP), puis le projet s'ouvre
+  section.addEventListener(
+    'click',
+    (e) => {
+      const card = e.target.closest('[data-project][data-poster]');
+      if (!card || e.defaultPrevented || document.documentElement.classList.contains('has-gallery')) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || card.target === '_blank') return;
+      const img = $('.project__media img', card);
+      if (!img) return;
+      e.preventDefault();
+      const r = img.getBoundingClientRect();
+      const ghost = img.cloneNode();
+      ghost.className = 'project-ghost';
+      Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      document.body.append(ghost);
+      document.documentElement.classList.add('is-opening');
+      gsap.to(ghost, {
+        left: 0,
+        top: 0,
+        width: innerWidth,
+        height: innerHeight,
+        borderRadius: 0,
+        duration: 1.15,
+        ease: 'expo.inOut',
+        onComplete: () => (location.href = card.href),
+      });
+      // retour arrière depuis le cache : la page revient sans l'aperçu agrandi
+      window.addEventListener(
+        'pageshow',
+        () => {
+          ghost.remove();
+          document.documentElement.classList.remove('is-opening');
+        },
+        { once: true }
+      );
+    },
+    true
+  );
   // sur grand écran : la section s'épingle et la galerie défile à l'horizontale
   gsap.matchMedia().add('(min-width: 960px) and (min-height: 620px)', () => {
     const distance = () => Math.max(0, track.scrollWidth - track.parentElement.clientWidth);

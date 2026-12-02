@@ -141,7 +141,7 @@ const PROTO_LINKS = {
   bifurk: 'https://claude.ai/artifact/5wLcNKCMi1YVH8F56xpzey',
 };
 for (const [slug, url] of Object.entries(PROTO_LINKS)) {
-  page = page.replace(`href="/projets/${slug}/"`, `href="${url}"`).replace(`data-video="/projets/${slug}.webm"`, 'data-video=""');
+  page = page.replace(`href="/projets/${slug}/"`, `href="${url}" target="_blank" rel="noopener"`).replace(`data-video="/projets/${slug}.webm"`, 'data-video=""');
   try {
     const img = readFileSync(resolve(root, 'public/projets', `${slug}.webp`)).toString('base64');
     page = page.replace(`data-poster="/projets/${slug}.webp"`, `data-poster="data:image/webp;base64,${img}"`);

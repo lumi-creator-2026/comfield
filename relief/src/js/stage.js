@@ -2,13 +2,12 @@
  * LA SCÈNE — un seul moteur WebGL et une seule boucle de rendu pour tout le site.
  *
  * En haut de page, le hero (le logo devenu objet, éclairé comme en studio) ;
- * plus bas, le paysage. Les deux partagent la même toile et le même moteur :
- * à chaque image, un seul des deux est dessiné. La boucle s'arrête quand
- * l'onglet est caché.
+ * plus bas, la galerie des réalisations. Les deux partagent la même toile et
+ * le même moteur : à chaque image, un seul des deux est dessiné, et seulement
+ * s'il est à l'écran. La boucle s'arrête quand l'onglet est caché.
  */
 import { WebGLRenderer, SRGBColorSpace, NeutralToneMapping, PCFShadowMap } from 'three';
 import { gsap } from './scroll.js';
-import { state } from './state.js';
 
 export function createStage({ canvas, isMobile }) {
   let renderer;
@@ -33,7 +32,7 @@ export function createStage({ canvas, isMobile }) {
     renderer.shadowMap.type = PCFShadowMap;
   }
 
-  const parts = { hero: null, world: null };
+  const parts = { hero: null, gallery: null };
   let running = !document.hidden;
   document.addEventListener('visibilitychange', () => (running = !document.hidden));
 
@@ -62,7 +61,7 @@ export function createStage({ canvas, isMobile }) {
 
   const root = document.documentElement;
   let heroLive = null;
-  const loop = (t, dtMs) => {
+  const loop = (_t, dtMs) => {
     if (!running) return;
     if (meter) meterTick(dtMs);
     const onHero = !!(parts.hero && parts.hero.active());
@@ -77,16 +76,18 @@ export function createStage({ canvas, isMobile }) {
     }
     if (onHero) {
       drawn = 'hero';
-      if (state.worldLive) state.worldLive = false;
       parts.hero.frame(dtMs);
       return;
     }
-    // après la plongée : la couverture s'efface pendant que le paysage apparaît dessous
+    // après la plongée : la couverture s'efface sur la première strate
     parts.hero?.coverAfter(scrollY);
-    if (parts.world) {
-      drawn = 'paysage';
-      parts.world.tick(t, dtMs);
-    } else drawn = '';
+    if (parts.gallery?.active()) {
+      drawn = 'galerie';
+      parts.gallery.frame(dtMs);
+    } else {
+      drawn = '';
+      parts.gallery?.rest();
+    }
   };
   gsap.ticker.add(loop);
 
@@ -96,8 +97,8 @@ export function createStage({ canvas, isMobile }) {
     setHero(h) {
       parts.hero = h;
     },
-    setWorld(w) {
-      parts.world = w;
+    setGallery(g) {
+      parts.gallery = g;
     },
   };
 }
