@@ -17,6 +17,7 @@
  * à travers les couches : c'est la descente.
  */
 import {
+  CanvasTexture,
   Color,
   DirectionalLight,
   ExtrudeGeometry,
@@ -37,6 +38,7 @@ import {
   Scene,
   ShaderMaterial,
   Shape,
+  SRGBColorSpace,
   SphereGeometry,
   BackSide,
   Vector3,
@@ -69,7 +71,7 @@ const GAP = 0.07; // l'écart entre deux dalles, comme dans le logo
 const COLORS = ['#5A1C07', '#9A3510', '#D9481A', '#FF5A1F', '#FFB08A', '#F4F1EC'];
 const PIVOT = new Vector3(-0.85, 1.9, -0.85); // centre de masse visuel de la pile
 // la colonne où toutes les dalles se superposent (le coin commun) : la caméra y plonge
-const SHAFT = new Vector3(-1.55, 0, -1.55);
+const SHAFT = new Vector3(-2.05, 0, -2.05);
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -247,6 +249,48 @@ export async function createHero({ renderer, isMobile, reducedMotion, manager, g
     })
   );
 
+  /* ── Le nom de chaque couche, imprimé sur sa face : en plongeant, on lit les chapitres du site ── */
+  // index = dalle (0 = la plus basse) ; on les traverse du haut vers le bas, dans l'ordre de la page
+  const NAMES = ['Contact', 'Offres', 'Réalisations', 'Méthode', 'Services', 'Manifeste'];
+  const INK = ['#ffb08a', '#f4f1ec', '#f4f1ec', '#f4f1ec', '#5a1c07', '#3a170a'];
+  const labelMats = [];
+  await step('couches', async () => {
+    try {
+      await Promise.all([document.fonts.load('800 140px Syne'), document.fonts.load('500 40px "JetBrains Mono"')]);
+    } catch {
+      /* polices de repli */
+    }
+    const aniso = renderer.capabilities.getMaxAnisotropy();
+    slabs.forEach((m, k) => {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 512;
+      const g = c.getContext('2d');
+      g.fillStyle = INK[k];
+      g.textAlign = 'center';
+      let size = 150;
+      const font = (px) => `800 ${px}px Syne, 'Arial Black', sans-serif`;
+      g.font = font(size);
+      while (g.measureText(NAMES[k]).width > 900 && size > 60) g.font = font((size -= 6));
+      g.fillText(NAMES[k], 512, 290);
+      g.font = '500 38px "JetBrains Mono", ui-monospace, monospace';
+      if ('letterSpacing' in g) g.letterSpacing = '9px';
+      g.globalAlpha = 0.72;
+      g.fillText(`COUCHE ${6 - k} / 6`, 512, 390);
+      const tex = new CanvasTexture(c);
+      tex.colorSpace = SRGBColorSpace;
+      tex.anisotropy = aniso;
+      const mat = new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 });
+      const label = new Mesh(new PlaneGeometry(1.75, 0.875), mat);
+      label.rotation.x = -Math.PI / 2;
+      // posée sur la face, au-dessus de la colonne où passe la caméra
+      label.position.set(SHAFT.x - PIVOT.x, T + 0.004, SHAFT.z - PIVOT.z);
+      label.renderOrder = 3;
+      m.add(label);
+      labelMats.push(mat);
+    });
+  });
+
   /* ── Ombre de contact (vue de dessous, floutée) ── */
   const contact = await step('ombres', () => {
     const size = 11;
@@ -339,7 +383,7 @@ export async function createHero({ renderer, isMobile, reducedMotion, manager, g
     const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: 0.2, intensity: 0.32, radius: 0.7 });
     // essai : adresse + « ?tone=agx|aces|neutral »
     const pick = (location.search.match(/[?&]tone=(\w+)/) || [])[1];
-    const mode = { agx: ToneMappingMode.AGX, aces: ToneMappingMode.ACES_FILMIC, neutral: ToneMappingMode.NEUTRAL }[pick] ?? ToneMappingMode.ACES_FILMIC;
+    const mode = { agx: ToneMappingMode.AGX, aces: ToneMappingMode.ACES_FILMIC, neutral: ToneMappingMode.NEUTRAL }[pick] ?? ToneMappingMode.NEUTRAL;
     const tone = new ToneMappingEffect({ mode });
     const vignette = new VignetteEffect({ offset: 0.28, darkness: 0.62 });
     const grain = new NoiseEffect({ premultiply: false, blendFunction: BlendFunction.OVERLAY });
@@ -528,6 +572,9 @@ const DIVE_UP = new Vector3(0, 0, -1);
 
     // pendant la traversée, les couches s'écartent encore : on a le temps de voir chacune passer
     const open = smoothstep(p, 0.36, 0.5);
+    // les noms n'apparaissent qu'au moment de plonger (jamais sur la photo du hero)
+    const named = smoothstep(p, 0.44, 0.52) * 0.94;
+    for (const mat of labelMats) mat.opacity = named;
     slabs.forEach((m, i) => {
       const d = m.userData;
       const spread = ex * i * 1.05 + open * i * 0.35;
