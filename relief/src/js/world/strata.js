@@ -107,6 +107,7 @@ export function wallR(a, dM) {
     const Rw = workR();
     R = R + (Rw - R) * band;
     const dy = (dM - WORK.d) * K;
+    let near = 0;
     for (let i = 0; i < WORK.n; i++) {
       let da = a - (WORK.a0 + i * WORK.step);
       da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -114,7 +115,11 @@ export function wallR(a, dM) {
       const inX = 1 - sm01(WORK.pw / 2 + 0.05, WORK.pw / 2 + 0.45, Math.abs(ds));
       const inY = 1 - sm01(WORK.ph / 2 + 0.05, WORK.ph / 2 + 0.45, Math.abs(dy));
       R += 1.5 * inX * inY;
+      // autour du cadre, la pierre reste plane (le cadre s'y appuie)
+      near = Math.max(near, (1 - sm01(WORK.pw / 2 + 0.9, WORK.pw / 2 + 1.8, Math.abs(ds))) * (1 - sm01(WORK.ph / 2 + 2.4, WORK.ph / 2 + 3.2, Math.abs(dy))));
     }
+    // ailleurs, la paroi dressée garde des reliefs de taille
+    R += band * (1 - near) * (0.22 * Math.sin(a * 17 + dM * 1.3) + 0.14 * Math.sin(a * 31 - dM * 2.3) + 0.1 * Math.sin(a * 7 + dM * 3.1));
   }
   return R;
 }

@@ -557,6 +557,8 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     prevPos.copy(camera.position);
     speed += (Math.min(1, v / 40) - speed) * (1 - Math.exp(-dt * 6));
     const caAmt = reducedMotion ? 0 : speed * 0.0022 + quake * 0.0012 + Math.sin(plunging * Math.PI) * 0.004;
+    // la plongée dans une vitrine finit dans un éclat de lumière
+    fx.bloom.intensity = 0.5 + Math.sin(plunging * Math.PI) * 0.5 + ss(plunging, 0.82, 1) * 2.2;
     fx.ca.offset.set(caAmt, caAmt * 0.6);
 
     /* rayons, poussières, lampe */

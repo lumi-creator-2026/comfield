@@ -136,6 +136,8 @@ void main() {
   // le reflet de la vitre : une lame de lumière en biais
   float sheen = smoothstep(0.12, 0.0, abs(vUv.x - vUv.y * 0.55 - 0.15 - uHover * 0.25)) * 0.06;
   c += vec3(1.0, 0.8, 0.65) * sheen * (0.4 + uActive);
+  // le reflet de la lampe sur la vitre, là où est la souris
+  c += vec3(1.0, 0.86, 0.72) * exp(-dist * dist * 38.0) * 0.22 * uHover;
   // les bords de l'affiche s'assombrissent dans la niche
   float ex = min(vUv.x, 1.0 - vUv.x) * ${(PW / PH).toFixed(3)};
   float ey = min(vUv.y, 1.0 - vUv.y);
@@ -216,7 +218,23 @@ export function makeVitrines({ uniforms: TU, strata, gsap, ScrollTrigger, onRele
 
     const cta = card.classList.contains('project--cta');
     const href = card.getAttribute('href');
-    const v = { card, g, poster, strip, stripMat, u, a, W, n, cta, href, hover: 0, active: 0, revealed: false, video: null, vtex: null };
+    // la plaque gravée sous la niche : le numéro et le nom
+    const pc = document.createElement('canvas');
+    pc.width = 1024;
+    pc.height = 128;
+    const px = pc.getContext('2d');
+    px.font = '500 46px "JetBrains Mono", ui-monospace, monospace';
+    if ('letterSpacing' in px) px.letterSpacing = '10px';
+    px.fillStyle = '#ffb08a';
+    const label = `${String(i + 1).padStart(2, '0')} — ${(card.querySelector('.project__title')?.textContent || '').trim().toUpperCase()}`;
+    px.fillText(label, 8, 80);
+    const ptex = new CanvasTexture(pc);
+    ptex.colorSpace = SRGBColorSpace;
+    const plaqueMat = new MeshBasicMaterial({ map: ptex, transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false });
+    const plaque = new Mesh(new PlaneGeometry(4.4, 0.55), plaqueMat);
+    plaque.position.set(-PW / 2 + 1.75, -PH / 2 - 1.45, 0.3);
+    g.add(plaque);
+    const v = { card, g, poster, strip, stripMat, plaqueMat, u, a, W, n, cta, href, hover: 0, active: 0, revealed: false, video: null, vtex: null };
     if (card.dataset.poster) {
       const img = new Image();
       img.decoding = 'async';
@@ -395,7 +413,9 @@ export function makeVitrines({ uniforms: TU, strata, gsap, ScrollTrigger, onRele
       return;
     }
     const f = progress * (N - 1);
-    setCurrent(Math.round(f));
+    const fr0 = f - Math.floor(f);
+    const gliding = f < N - 1 - 1e-3 && fr0 > 0.24 && fr0 < 0.76;
+    setCurrent(gliding ? -1 : Math.round(f));
 
     // survol
     let h = -1;
@@ -425,6 +445,7 @@ export function makeVitrines({ uniforms: TU, strata, gsap, ScrollTrigger, onRele
         gsap.to(v.u.uReveal, { value: 1, duration: 1.6, ease: 'power3.out' });
       }
       v.stripMat.opacity = 0.18 + v.active * 0.45 + v.hover * 0.6;
+      v.plaqueMat.opacity = 0.22 + v.active * 0.6;
       // l'aperçu vidéo, au survol
       if (v.hover > 0.5 && v.card.dataset.video && !v.video) {
         const vid = document.createElement('video');
