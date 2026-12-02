@@ -131,6 +131,10 @@ void main() {
   vec3 c = vec3(0.03, 0.02, 0.02);
   if (uHasTex > 0.5) c = texture2D(uTex, cover(uv, uImg)).rgb;
   if (uMix > 0.001) c = mix(c, texture2D(uVid, cover(uv, uVidRes)).rgb, uMix);
+  // avant son arrivée, la vitrine n'est pas un écran éteint : un verre fumé, une lueur derrière
+  vec2 dc = (vUv - vec2(0.5, 0.55)) * vec2(1.6, 1.0);
+  vec3 dormant = vec3(0.11, 0.05, 0.03) * (0.75 + 0.5 * vUv.y) + vec3(1.0, 0.48, 0.22) * exp(-dot(dc, dc) * 3.2) * 0.16;
+  c = mix(dormant / mix(0.42, 0.95, uActive), c, smoothstep(0.0, 0.3, t));
   // derrière une vitre : un peu éteinte au repos, allumée quand on la regarde, éclatante au survol
   c *= mix(0.42, 0.95, uActive) + uHover * 0.22;
   // le reflet de la vitre : une lame de lumière en biais
