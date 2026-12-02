@@ -15,10 +15,12 @@ import { linear } from './sky.js';
 
 // palier → couleur de fond, altitude, nom affiché par l'altimètre
 const COLORS = ['#0a0a0c', '#5a1c07', '#9a3510', '#d9481a', '#ff5a1f', '#ffb08a', '#f4f1ec', '#0a0a0c'];
-const ALT = [0, 140, 280, 410, 530, 620, 694, 694];
 // couleur des courbes de niveau du paysage, par palier
 const LINES = ['#ff5a1f', '#ff5a1f', '#ffb08a', '#5a1c07', '#7a2a0c', '#d9481a', '#ff5a1f', '#ff5a1f'];
-const NAMES = ['Départ', 'Manifeste', 'Services', 'Méthode', 'Réalisations', 'Offres', 'Sommet', 'Vue d’en haut'];
+// nom de la couche affiché sous le profondimètre
+const NAMES = ['Surface', 'Manifeste', 'Services', 'Méthode', 'Réalisations', 'Offres', 'Contact', 'Fond'];
+// la descente : de 0 m (haut de page) à −120 m (bas de page)
+const DEPTH = 120;
 
 const rgb = COLORS.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
 const lin = COLORS.map(linear);
@@ -130,7 +132,6 @@ export function initLevels() {
     t = smooth(clamp(t, 0, 1));
     const c = rgb[from].map((v, k) => v + (rgb[to][k] - v) * t);
     const level = from + (to - from) * t;
-    const alt = ALT[from] + (ALT[to] - ALT[from]) * t;
 
     if (!terrain) backdrop.style.backgroundColor = hex(c);
     const centerLv = levelAt(probe);
@@ -159,7 +160,11 @@ export function initLevels() {
       if (nameEl) nameEl.textContent = NAMES[at];
       stops.forEach((s) => s.classList.toggle('is-current', +s.dataset.hudStop === Math.min(at, 6)));
     }
-    if (altEl) altEl.textContent = String(Math.round(alt));
+    // profondimètre : la profondeur suit le défilement de toute la page
+    const maxY = document.documentElement.scrollHeight - H;
+    const depth = Math.round(DEPTH * clamp(maxY > 0 ? y / maxY : 0, 0, 1));
+    const txt = depth ? `−${depth}` : '0';
+    if (altEl && altEl.textContent !== txt) altEl.textContent = txt;
     if (profile) {
       const max = document.documentElement.scrollHeight - H;
       profile.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : '0');

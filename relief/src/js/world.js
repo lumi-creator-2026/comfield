@@ -156,31 +156,39 @@ const SHOTS = [
 
 /* ───────────────────────── Initialisation ───────────────────────── */
 
-export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, ScrollTrigger }) {
-  let renderer;
-  try {
-    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-  } catch {
-    return null;
-  }
-  // Pas de carte graphique (rendu logiciel) : on garde l'illustration statique.
-  const gl = renderer.getContext();
-  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-  const gpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '';
-  if (/swiftshader|llvmpipe|software|basic render/i.test(gpu) && !/[?&]3d\b/.test(location.search)) {
-    renderer.dispose();
-    return null;
+/**
+ * renderer : le moteur partagé avec le hero (voir stage.js). Avec lui, le paysage
+ * ne lance pas sa propre boucle : la scène appelle tick() quand le hero est passé,
+ * et la plongée d'ouverture est sautée (le hero fait déjà l'entrée).
+ */
+export async function initWorld({ canvas, renderer: shared = null, reducedMotion, isMobile, ScrollTrigger }) {
+  let renderer = shared;
+  let gpu = '';
+  if (!renderer) {
+    try {
+      renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+    } catch {
+      return null;
+    }
+    // Pas de carte graphique (rendu logiciel) : on garde l'illustration statique.
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    gpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '';
+    if (/swiftshader|llvmpipe|software|basic render/i.test(gpu) && !/[?&]3d\b/.test(location.search)) {
+      renderer.dispose();
+      return null;
+    }
   }
 
   // netteté : on rend à la densité réelle de l'écran (jusqu'à 2x, au-delà l'œil ne voit plus la différence)
   const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
   const minDpr = isMobile ? 1 : 1.25;
   let dpr = maxDpr;
-  renderer.setPixelRatio(dpr);
+  if (!shared) renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NeutralToneMapping;
   renderer.setClearColor(0x000000, 0);
-  if (!isMobile) {
+  if (!isMobile && !shared) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
   }
@@ -484,7 +492,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   /* ── Dimensionnement ── */
   const resize = () => {
     ({ w: W, h: H } = viewport());
-    renderer.setSize(W, H, false);
+    if (!shared) renderer.setSize(W, H, false);
     if (!canvas.classList.contains('world--static')) fitCanvas(canvas, H);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
@@ -505,7 +513,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   resize();
 
   /* ── Boucle ── */
-  let intro = reducedMotion ? 1 : 0;
+  let intro = reducedMotion || shared ? 1 : 0;
   let time = 0;
   let running = true;
   const tgt = new Vector3();
@@ -843,7 +851,7 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
   let mFrames = 0;
   let mTime = 0;
   let mWorst = 0;
-  if (/[?&]fps\b/.test(location.search)) {
+  if (!shared && /[?&]fps\b/.test(location.search)) {
     meter = document.createElement('div');
     meter.setAttribute('aria-hidden', 'true');
     meter.style.cssText =
@@ -876,6 +884,11 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     }
     if (!state.worldLive) state.worldLive = true;
     adapt(dtMs);
+    // moteur partagé : le paysage retrouve sa propre résolution (le hero a peut-être la sienne)
+    if (renderer.getPixelRatio() !== dpr) {
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(W, H, false);
+    }
     renderer.render(scene, camera);
     rays.render(renderer, camera);
     state.drawBackdrop?.();
@@ -910,8 +923,10 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
       /* compilation à la volée */
     }
     await breathe();
-    state.worldLive = true;
-    gsap.ticker.add(tick);
+    if (!shared) {
+      state.worldLive = true;
+      gsap.ticker.add(tick);
+    }
   }
 
   if (/[?&]debug\b/.test(location.search)) window.__world = { renderer, scene, camera, life, flock, land, rays, TU };
@@ -932,5 +947,5 @@ export async function initWorld({ canvas, backdrop, reducedMotion, isMobile, Scr
     /* pas de grain */
   }
   document.documentElement.classList.add('has-world');
-  return { scene, camera };
+  return { scene, camera, tick };
 }

@@ -2,64 +2,100 @@ import { gsap, ScrollTrigger, lenis } from './scroll.js';
 import { $, $$, clamp, reducedMotion } from './env.js';
 import { state } from './state.js';
 
-/* ───────────── Découpage en mots (masque + translation) ───────────── */
-export function splitWords(el) {
-  const lines = el.querySelectorAll('.hero__line');
-  const targets = lines.length ? lines : [el];
-  targets.forEach((line) => {
-    const accent = line.classList.contains('hero__line--accent');
-    const words = line.textContent.trim().split(/\s+/);
-    line.textContent = '';
-    words.forEach((w, i) => {
-      const word = document.createElement('span');
-      word.className = `word${accent ? ' is-accent' : ''}`;
-      const inner = document.createElement('span');
-      inner.className = 'word__inner';
-      inner.textContent = w;
-      word.append(inner);
-      line.append(word);
-      if (i < words.length - 1) line.append(' ');
+/* ───────────── Titre du hero : révélé ligne par ligne (masque + easing expo) ───────────── */
+/**
+ * Découpe le titre en lignes visuelles (celles que le navigateur a réellement
+ * composées) : chaque ligne glisse hors d'un masque. Le texte reste un texte
+ * (même H1, mêmes mots, dans l'ordre). Au premier redimensionnement après
+ * l'entrée, le titre retrouve sa structure d'origine et se recompose librement.
+ */
+function splitLines(title) {
+  const original = title.innerHTML;
+  const groups = [];
+  title.querySelectorAll('.hero__line').forEach((block) => {
+    const accent = block.classList.contains('hero__line--accent');
+    const words = block.textContent.trim().split(/\s+/);
+    block.textContent = '';
+    const spans = words.map((w, i) => {
+      const sp = document.createElement('span');
+      sp.className = 'hl-word';
+      sp.textContent = w;
+      block.append(sp);
+      if (i < words.length - 1) block.append(' ');
+      return sp;
+    });
+    // regroupe les mots par ligne affichée
+    let top = null;
+    let cur = null;
+    spans.forEach((sp) => {
+      if (sp.offsetTop !== top) {
+        top = sp.offsetTop;
+        cur = { block, accent, words: [] };
+        groups.push(cur);
+      }
+      cur.words.push(sp.textContent);
     });
   });
-  // le texte complet reste lisible par les lecteurs d'écran
-  el.setAttribute('aria-label', [...targets].map((t) => t.textContent).join(' '));
-  return $$('.word__inner', el);
+  // reconstruit : une ligne = un masque + son contenu
+  const inners = [];
+  title.querySelectorAll('.hero__line').forEach((block) => (block.textContent = ''));
+  groups.forEach((g) => {
+    const mask = document.createElement('span');
+    mask.className = 'hl-mask';
+    const inner = document.createElement('span');
+    inner.className = 'hl-inner';
+    inner.textContent = g.words.join(' ');
+    mask.append(inner);
+    if (g.block.childNodes.length) g.block.append(' ');
+    g.block.append(mask);
+    inners.push(inner);
+  });
+  return { inners, restore: () => (title.innerHTML = original) };
 }
 
-/* ───────────── Hero : entrée du titre mot par mot (décalage 60 ms) ───────────── */
-export function heroIntro() {
+export function heroIntro({ delay = 0 } = {}) {
   const title = $('[data-split]');
   if (!title) return;
-  const inners = splitWords(title);
   const fades = $$('[data-hero-fade]');
-  if (reducedMotion) return;
-
-  gsap
-    .timeline({ defaults: { ease: 'power4.out' } })
-    .to(fades[0], { opacity: 1, y: 0, duration: 0.8 }, 0)
-    .to(
-      inners,
+  title.style.animation = 'none';
+  if (reducedMotion) {
+    title.classList.add('is-in');
+    gsap.set(fades, { clipPath: 'none', y: 0 });
+    return;
+  }
+  const { inners, restore } = splitLines(title);
+  gsap.set(inners, { yPercent: 118 });
+  title.classList.add('is-in');
+  const tl = gsap
+    .timeline({ delay })
+    .to(inners, { yPercent: 0, duration: 1.15, ease: 'expo.out', stagger: 0.11 }, 0)
+    .fromTo(
+      fades,
+      { clipPath: 'inset(0% 0% 100% 0%)', y: 24 },
       {
+        clipPath: 'inset(0% 0% 0% 0%)',
         y: 0,
-        duration: 1.1,
-        stagger: 0.06,
-        onComplete: () => $$('.word', title).forEach((w) => w.classList.add('is-open')),
+        duration: 1,
+        ease: 'expo.out',
+        stagger: 0.08,
+        // l'élément garde son état final (la classe prend le relais du style initial), puis on nettoie
+        onComplete() {
+          this.targets().forEach((el) => el.classList.add('is-shown'));
+          gsap.set(this.targets(), { clearProps: 'clipPath,transform' });
+        },
       },
-      0.05
-    )
-    .to(fades.slice(1), { opacity: 1, y: 0, duration: 0.9, stagger: 0.1 }, 0.55);
-
-  // extrusion qui respire au défilement (mise à jour par paliers : peu de repeints)
-  ScrollTrigger.create({
-    trigger: '[data-hero]',
-    start: 'top top',
-    end: 'bottom top',
-    scrub: 0.6,
-    onUpdate: (s) => {
-      const d = (Math.round((1 + Math.sin(s.progress * Math.PI) * 0.7) * 10) / 10).toFixed(1);
-      if (d !== title.style.getPropertyValue('--d-scroll')) title.style.setProperty('--d-scroll', d);
-    },
-  });
+      0.42
+    );
+  // après l'entrée, un changement de largeur rend au titre sa composition naturelle
+  let w = innerWidth;
+  const onResize = () => {
+    if (innerWidth === w) return;
+    w = innerWidth;
+    tl.progress(1);
+    restore();
+    window.removeEventListener('resize', onResize);
+  };
+  window.addEventListener('resize', onResize);
 }
 
 /* ───────────── Apparitions génériques ───────────── */

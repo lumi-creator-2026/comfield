@@ -47,44 +47,48 @@
     <div class="backdrop" aria-hidden="true" data-backdrop></div>
     <canvas class="terrain" aria-hidden="true" data-terrain></canvas>
     <canvas class="world" aria-hidden="true" data-world></canvas>
+    <div class="descent-cover" aria-hidden="true" data-cover></div>
     <div class="world-veil" aria-hidden="true"></div>
     <div class="world-lens" aria-hidden="true"></div>
     <!--@include partials/chrome.html-->
 
     <div class="preloader" aria-hidden="true" data-preloader>
-      <div class="preloader__curtain"><i></i><i></i><i></i></div>
-      <div class="preloader__panel">
-        <div class="preloader__logo"><!--@include partials/logo.html--></div>
+      <p class="preloader__brand mono">Relief</p>
+      <div class="preloader__meta mono">
+        <span class="preloader__depth"><span class="preloader__label">Prof.</span> 0 m <span class="preloader__label">· Surface</span></span>
+        <span class="preloader__pct"><span data-pre-pct>0</span>&#8239;%</span>
       </div>
+      <div class="preloader__bar"><i data-pre-bar></i></div>
     </div>
 
     <!--@include partials/nav.html-->
 
-    <!-- Instruments : altimètre + profil d'altitude (progression dans la page) -->
+    <!-- Instruments : profondimètre + jauge de descente (progression dans la page) -->
     <div class="hud" data-hud>
       <div class="hud__alt" aria-hidden="true">
-        <span class="hud__label mono">Alt.</span>
+        <span class="hud__label mono">Prof.</span>
         <span class="hud__value mono" data-hud-alt>0</span><span class="hud__unit mono">m</span>
-        <span class="hud__level mono" data-hud-level>Départ</span>
+        <span class="hud__level mono" data-hud-level>Surface</span>
       </div>
-      <nav class="hud__profile" aria-label="Paliers de la page" data-hud-profile>
-        <svg viewBox="0 0 40 300" preserveAspectRatio="none" aria-hidden="true"><path d="M8 300 V258 H14 V214 H20 V170 H26 V126 H30 V82 H34 V40 H38 V0"/></svg>
-        <a href="#contenu" style="--y:100%" data-hud-stop="0"><span>Départ · 0 m</span></a>
-        <a href="#manifeste" style="--y:86%" data-hud-stop="1"><span>Manifeste · 140 m</span></a>
-        <a href="#services" style="--y:71%" data-hud-stop="2"><span>Services · 280 m</span></a>
-        <a href="#methode" style="--y:57%" data-hud-stop="3"><span>Méthode · 410 m</span></a>
-        <a href="#realisations" style="--y:42%" data-hud-stop="4"><span>Réalisations · 530 m</span></a>
-        <a href="#offres" style="--y:27%" data-hud-stop="5"><span>Offres · 620 m</span></a>
-        <a href="#contact" style="--y:13%" data-hud-stop="6"><span>Sommet · 694 m</span></a>
+      <nav class="hud__profile" aria-label="Couches de la page" data-hud-profile>
+        <a href="#contenu" style="--y:0%" data-hud-stop="0"><span>Surface · 0 m</span></a>
+        <a href="#manifeste" style="--y:16.66%" data-hud-stop="1"><span>Manifeste · −20 m</span></a>
+        <a href="#services" style="--y:33.33%" data-hud-stop="2"><span>Services · −40 m</span></a>
+        <a href="#methode" style="--y:50%" data-hud-stop="3"><span>Méthode · −60 m</span></a>
+        <a href="#realisations" style="--y:66.66%" data-hud-stop="4"><span>Réalisations · −80 m</span></a>
+        <a href="#offres" style="--y:83.33%" data-hud-stop="5"><span>Offres · −100 m</span></a>
+        <a href="#contact" style="--y:100%" data-hud-stop="6"><span>Contact · −120 m</span></a>
       </nav>
     </div>
 
     <main id="contenu">
       <!-- ═══════════════ PALIER 0 · DÉPART (0 m) ═══════════════ -->
+      <!-- l'enveloppe d'épinglage existe dès le HTML : le hero n'est jamais déplacé dans la page -->
+      <div class="hero-pin" data-hero-pin>
       <section class="hero" data-hero data-level="0" aria-labelledby="hero-title">
-        <div class="hero__inner container">
-          <p class="badge" data-hero-fade><span class="badge__dot" aria-hidden="true"></span>Studio web indépendant — Belgique</p>
-          <h1 class="hero__title relief-text" id="hero-title" data-split>
+        <div class="hero__inner container" data-hero-exit>
+          <p class="hero__eyebrow mono">Studio web indépendant — Belgique</p>
+          <h1 class="hero__title" id="hero-title" data-split>
             <span class="hero__line">Votre site ne doit pas être vu.</span>
             <span class="hero__line hero__line--accent">Il doit être vécu.</span>
           </h1>
@@ -100,11 +104,12 @@
           <!-- Repli statique si la 3D est indisponible -->
           <div class="hero__fallback" aria-hidden="true"><!--@include partials/icon.html--></div>
         </div>
-        <div class="hero__route container" aria-hidden="true" data-hero-fade>
-          <span class="hero__route-line"><i></i></span>
-          <span class="mono">Objectif · 694 m — Signal de Botrange</span>
+        <div class="hero__cue container" aria-hidden="true" data-hero-exit><div class="hero__cue-in" data-hero-fade>
+          <span class="hero__cue-line"><i></i></span>
+          <span class="mono">Défilez pour descendre — six couches, cent vingt mètres</span></div>
         </div>
       </section>
+      </div>
 
       <!-- ═══════════════ LIGNE DE CRÊTE (bandeau défilant) ═══════════════ -->
       <section class="ridge" data-level="0" aria-label="Ce que je crée">
