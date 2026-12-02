@@ -16,9 +16,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  CircleGeometry,
   Color,
-  DoubleSide,
   Float32BufferAttribute,
   Group,
   MathUtils,
@@ -30,12 +28,10 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three';
-import { H0, PLUG_R, plugR } from './config.js';
-import { GLSL_NOISE } from './nature.js';
+import { H0, plugR } from './config.js';
 
 const { clamp, smoothstep } = MathUtils;
 const sstep = (a, b, x) => smoothstep(x, a, b);
-export const SHAFT_DEPTH = 160;
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -256,154 +252,6 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
     });
   }
 
-  /* ── Le puits : une paroi de strates qui s'enfonce vers une lueur orange ── */
-  const SEG = isMobile ? 96 : 160;
-  const ROWS = isMobile ? 90 : 140;
-  const wallPos = [];
-  const wallIdx = [];
-  const wrnd = rng(31);
-  // irrégularités de la paroi (une par colonne et par rangée, lissées)
-  for (let j = 0; j <= ROWS; j++) {
-    const y = H0 - 0.25 - (j / ROWS) * SHAFT_DEPTH;
-    for (let i = 0; i <= SEG; i++) {
-      const a = (i / SEG) * Math.PI * 2;
-      // le puits se resserre un peu en profondeur, puis s'évase vers le noyau
-      const d = (H0 - y) / SHAFT_DEPTH;
-      const R = plugR(a) * (1.02 - 0.18 * Math.sin(Math.min(1, d * 1.6) * Math.PI * 0.5) + 0.45 * d * d) + (wrnd() - 0.5) * 0.25;
-      wallPos.push(Math.cos(a) * R, y, Math.sin(a) * R);
-    }
-  }
-  for (let j = 0; j < ROWS; j++) {
-    for (let i = 0; i < SEG; i++) {
-      const a = j * (SEG + 1) + i;
-      const b = a + SEG + 1;
-      wallIdx.push(a, a + 1, b, a + 1, b + 1, b);
-    }
-  }
-  const wallGeo = new BufferGeometry();
-  wallGeo.setAttribute('position', new Float32BufferAttribute(wallPos, 3));
-  wallGeo.setIndex(wallIdx);
-  wallGeo.computeVertexNormals();
-  const wallUniforms = {
-    uTime: TU.uTime,
-    uSunCol: TU.uSunCol,
-    uHeat: TU.uHeat,
-    uLight: { value: 0 },
-    uLampPos: TU.uLampPos,
-    uLamp: { value: 0 },
-    uTop: { value: H0 },
-  };
-  const wall = new Mesh(
-    wallGeo,
-    new ShaderMaterial({
-      side: DoubleSide,
-      toneMapped: false,
-      uniforms: wallUniforms,
-      vertexShader: /* glsl */ `
-        varying vec3 vW;
-        varying vec3 vN;
-        void main() {
-          vec4 w = modelMatrix * vec4(position, 1.0);
-          vW = w.xyz;
-          vN = normalize(mat3(modelMatrix) * normal);
-          gl_Position = projectionMatrix * viewMatrix * w;
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform vec3 uSunCol;
-        uniform float uHeat;
-        uniform float uLight;
-        uniform vec3 uLampPos;
-        uniform float uLamp;
-        uniform float uTop;
-        varying vec3 vW;
-        varying vec3 vN;
-        ${GLSL_NOISE}
-        void main() {
-          float depth = uTop - vW.y;
-          float a = atan(vW.z, vW.x);
-          vec2 q = vec2(a * 9.0, vW.y);
-          float fp = max(length(fwidth(vW)), 1e-4);
-          // les lits : épaisseur variable, ondulés, chacun sa teinte
-          float wav = fbmAA(vec2(a * 3.0, vW.y * 0.05), fp * 0.3, 3) * 1.6;
-          float lay = vW.y * 0.9 + wav;
-          float id = floor(lay);
-          float f = fract(lay);
-          float tint = hash12(vec2(id, 3.7));
-          vec3 soil = srgb(vec3(0.2, 0.13, 0.08));
-          vec3 rockA = srgb(vec3(0.42, 0.3, 0.22));
-          vec3 rockB = srgb(vec3(0.3, 0.2, 0.15));
-          vec3 rust = srgb(vec3(0.35, 0.11, 0.03));
-          vec3 col = mix(rockA, rockB, tint);
-          col = mix(col, rust, smoothstep(0.75, 0.95, tint) * smoothstep(8.0, 30.0, depth));
-          col = mix(soil, col, smoothstep(0.6, 2.2, depth));
-          // des veines de résine : fines, orange, elles s'allument quand la lumière les touche
-          float vein = (1.0 - smoothstep(0.0, 0.012, abs(fract(vW.y * 0.17 + wav * 0.05) - 0.5))) * smoothstep(4.0, 12.0, depth);
-          // joints entre les lits, fissures verticales, grain
-          col *= 0.82 + 0.18 * smoothstep(0.0, 0.06, f) * smoothstep(1.0, 0.94, f);
-          float g = fbmAA(q * vec2(0.6, 1.4), fp * 1.4, 4);
-          float crack = smoothstep(0.018, 0.0, abs(fbmAA(vec2(a * 14.0, vW.y * 0.18), fp * 2.0, 3)));
-          col *= 0.8 + 0.5 * g;
-          col *= 1.0 - crack * 0.35;
-          // racines pendantes près de la surface
-          float roots = smoothstep(0.8, 0.95, vnoise(vec2(a * 40.0, vW.y * 0.6))) * smoothstep(3.0, 0.4, depth);
-          col = mix(col, soil * 0.5, roots);
-          vec3 N = normalize(vN);
-          // la lumière du jour qui tombe par l'ouverture, puis la lueur du noyau qui monte
-          // la lumière du jour tombe de l'ouverture : vive sur les premiers mètres, puis la pénombre
-          float sky = exp(-depth * 0.11) * (0.5 + 0.7 * max(N.y, 0.0)) * 0.55;
-          float heat = smoothstep(18.0, ${SHAFT_DEPTH.toFixed(1)}, depth);
-          vec3 light = uSunCol * sky * uLight + vec3(0.06, 0.035, 0.025) + vec3(1.0, 0.32, 0.08) * (heat * 1.1 + uHeat * 0.18 * exp(-depth * 0.2));
-          vec3 dm = vW - uLampPos;
-          light += vec3(1.0, 0.62, 0.36) * exp(-dot(dm, dm) / 40.0) * uLamp;
-          vec3 c = col * light;
-          c += vec3(1.0, 0.35, 0.08) * vein * (0.25 + 1.2 * heat + sky * uLight * 1.5);
-          // humidité : quelques reflets
-          c += srgb(vec3(0.5, 0.35, 0.25)) * pow(max(g, 0.0), 6.0) * sky * 0.4 * uLight;
-          // l'air du puits : chaud et sombre en profondeur
-          float fog = 1.0 - exp(-length(vW - cameraPosition) * 0.018);
-          c = mix(c, vec3(0.04, 0.012, 0.005) + vec3(0.6, 0.14, 0.03) * heat * 0.5, fog * 0.75);
-          gl_FragColor = vec4(c, 1.0);
-          #include <colorspace_fragment>
-        }`,
-    })
-  );
-  wall.frustumCulled = false;
-  wall.visible = false;
-  group.add(wall);
-
-  // tout au fond, la lueur du noyau (il sera sculpté plus tard) : le puits n'est jamais ouvert sur le ciel
-  const floorGeo = new CircleGeometry(PLUG_R * 1.6, 64);
-  floorGeo.rotateX(-Math.PI / 2);
-  const floor = new Mesh(
-    floorGeo,
-    new ShaderMaterial({
-      toneMapped: false,
-      uniforms: { uTime: TU.uTime },
-      vertexShader: /* glsl */ `
-        varying vec2 vP;
-        void main() {
-          vP = position.xz;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        varying vec2 vP;
-        ${GLSL_NOISE}
-        void main() {
-          float r = length(vP) / ${(PLUG_R * 1.6).toFixed(1)};
-          float n = fbmAA(vP * 0.18 + vec2(uTime * 0.03, -uTime * 0.02), 0.0, 4);
-          float core = exp(-r * r * 3.5) * (0.75 + 0.5 * n);
-          vec3 col = mix(vec3(0.35, 0.05, 0.01), vec3(1.6, 0.55, 0.16), core);
-          gl_FragColor = vec4(col * (0.6 + 0.8 * core), 1.0);
-          #include <colorspace_fragment>
-        }`,
-    })
-  );
-  floor.position.y = H0 - SHAFT_DEPTH + 0.5;
-  floor.visible = false;
-  group.add(floor);
-
   // la chaleur du fond, sur la face cachée des éclats et le dessous du monolithe
   const heat = new PointLight('#ff5a1f', 0, 40, 1.4);
   heat.position.set(0, H0 - 6, 0);
@@ -523,10 +371,7 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
     dustUniforms.uDpr.value = dpr;
     const broken = b > 0.001;
     TU.uBreak.value = broken ? 1 : 0;
-    wall.visible = broken || crack > 0.98;
-    floor.visible = wall.visible;
     dust.visible = broken;
-    wallUniforms.uLight.value = 1;
     heat.intensity = (crack * 18 + b * 40) * (isMobile ? 0.8 : 1);
     for (const s of shards) {
       s.g.visible = broken;
@@ -546,7 +391,7 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
     }
   };
 
-  return { group, shards, wall, wallUniforms, heat, update };
+  return { group, shards, heat, update };
 }
 
 export { sstep };

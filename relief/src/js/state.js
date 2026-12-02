@@ -2,4 +2,6 @@
 export const state = {
   level: 0, // strate en cours (0 = surface … 7 = fond), valeur continue
   bgHex: '#0a0a0c', // couleur du fond au palier en cours
+  depth: 0, // profondeur affichée par le profondimètre (m) : la caméra la suit
+  method: 0, // avancée de la méthode (0 → 1) : la veine de résine se dessine
 };

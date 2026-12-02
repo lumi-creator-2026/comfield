@@ -116,9 +116,13 @@ export function initLevels() {
       else {
         const a = anchors[k - 1];
         const b = anchors[k];
-        depth = DEPTHS[a.lv] + (DEPTHS[b.lv] - DEPTHS[a.lv]) * clamp((probe - a.y) / (b.y - a.y), 0, 1);
+        // la descente ralentit au cœur de chaque chapitre (le temps de lire) et accélère entre deux
+        const t = clamp((probe - a.y) / (b.y - a.y), 0, 1);
+        const e = t + (0.6 * Math.sin(2 * Math.PI * t)) / (2 * Math.PI);
+        depth = DEPTHS[a.lv] + (DEPTHS[b.lv] - DEPTHS[a.lv]) * e;
       }
     }
+    state.depth = depth;
     const d = Math.round(depth);
     const txt = d ? `−${d}` : '0';
     if (altEl && altEl.textContent !== txt) altEl.textContent = txt;

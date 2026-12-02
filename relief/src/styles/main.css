@@ -2210,3 +2210,31 @@ html.is-opening .cursor { opacity: 0; }
   }
 }
 .has-stage .hero__cue { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6); }
+
+/* ==========================================================================
+   LES STRATES — le monde 3D reste visible derrière chaque chapitre
+   ========================================================================== */
+/* plus aucun aplat pleine largeur : les sections sont posées sur le monde */
+.has-stage [data-level] { background: transparent; }
+.has-stage .footer { border-top-color: transparent; }
+/* un voile sombre local, derrière chaque bloc de texte (le contraste reste AA, le monde reste visible) */
+.has-stage :is(.manifesto .container, .services__intro, .method__head, .work__head, .offers__head, .contact__head, .offers__more, .footer__top) {
+  position: relative;
+  isolation: isolate;
+}
+.has-stage :is(.manifesto .container, .services__intro, .method__head, .work__head, .offers__head, .contact__head, .offers__more, .footer__top)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -18% -14% -20% -14%;
+  pointer-events: none;
+  background: radial-gradient(ellipse 62% 60% at 34% 50%, rgba(8, 5, 4, 0.7), rgba(8, 5, 4, 0.36) 52%, transparent 80%);
+}
+.has-stage .stop__title, .has-stage .stop__text, .has-stage .stop__alt { text-shadow: 0 1px 14px rgba(8, 5, 4, 0.9), 0 0 2px rgba(8, 5, 4, 0.8); }
+/* les quatre métiers : des lames de pierre posées sur la paroi (opaques : elles s'empilent) */
+.has-stage .stratum { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4); }
+/* les cartes d'offres : plus sombres que la géode, mais jamais opaques */
+.has-stage .offer__card { background: linear-gradient(160deg, rgba(31, 21, 15, 0.86), rgba(20, 14, 10, 0.8) 60%); }
+.has-stage .offer--featured .offer__card { background: linear-gradient(160deg, rgba(42, 23, 13, 0.88), rgba(23, 14, 9, 0.82) 65%); }
+/* le bandeau défilant devient une faille : son trait orange court sur la roche */
+.has-stage .ridge__text { paint-order: stroke; stroke: rgba(8, 5, 4, 0.55); stroke-width: 10px; }

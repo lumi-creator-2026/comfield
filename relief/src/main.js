@@ -116,7 +116,8 @@ pre.gone.then(async () => {
  * section, dessinées par le même moteur et la même boucle que le hero.
  * Sans WebGL ou en mouvement réduit, les cartes HTML restent telles quelles.
  */
-const work = $('[data-work]');
+// (phase 3 : les réalisations rejoindront le monde, incrustées dans la roche ; d'ici là, cartes HTML)
+const work = /[?&]gallery\b/.test(location.search) ? $('[data-work]') : null;
 if (work && !reducedMotion) {
   const io = new IntersectionObserver(
     async ([e]) => {

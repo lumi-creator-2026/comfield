@@ -57,7 +57,9 @@ import { makeLight } from './light.js';
 import { makeBirds } from './birds.js';
 import { makeSkyDome } from './skydome.js';
 import { makeMonolith, BOX } from './monolith.js';
-import { makeFracture, SHAFT_DEPTH } from './fracture.js';
+import { makeFracture } from './fracture.js';
+import { makeStrata } from './strata.js';
+import { state } from '../state.js';
 
 const { clamp, smoothstep, degToRad } = MathUtils;
 const ss = (x, a, b) => smoothstep(x, a, b);
@@ -204,6 +206,11 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
   /* ── La fracture et le puits ── */
   const frac = await step('fracture', () => makeFracture({ land, isMobile, uniforms: TU }));
   scene.add(frac.group);
+
+  /* ── Les strates : la coupe que l'on traverse sous la surface ── */
+  const strata = await step('strates', () => makeStrata({ isMobile, uniforms: TU }));
+  scene.add(strata.group);
+  const surfaceParts = [land.terrain, land.plain, land.stars, life.group, rays.sky, rays.motes, birds.mesh, monolith.group];
 
   // le soleil, pour les rayons « de cinéma » (masqués par les silhouettes)
   const sunMesh = new Mesh(
@@ -381,10 +388,11 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
   let time = 0;
   const camPos = new Vector3();
   const camLook = new Vector3();
+  const dPos = new Vector3();
+  const dLook = new Vector3();
   const prevPos = new Vector3();
   let speed = 0;
   const tmp = new Vector3();
-  const tmp2 = new Vector3();
   const right = new Vector3();
   const upV = new Vector3();
   const hor = new Color();
@@ -397,6 +405,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
   const sky3 = [0, 0, 0];
   let lastEnvDawn = -1;
   let lastCover = -1;
+  let wasDeep = false;
   let lamp = 0;
 
   const update = (dt) => {
@@ -474,11 +483,16 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
       camPos.lerpVectors(START, camPos, ge);
       camLook.lerpVectors(START_LOOK, camLook, ge);
     }
-    // sous le hero : on continue de descendre dans le puits (les strates viendront ici)
-    if (st && scrollY > pinEnd) {
-      const extra = Math.min(SHAFT_DEPTH - 45, ((scrollY - pinEnd) / H) * 5);
-      camPos.y -= extra;
-      camLook.y -= extra;
+    // sous la surface, la caméra suit le profondimètre : une salle par chapitre
+    const depthM = reducedMotion ? 0 : Math.max(0, state.depth || 0);
+    const into = reducedMotion ? 0 : ss(p, 0.7, 1);
+    let chamber = 0;
+    if (into > 0) {
+      chamber = strata.pose(depthM, dPos, dLook);
+      const e = into * into * (3 - 2 * into);
+      camPos.lerp(dPos, e);
+      camLook.lerp(dLook, e);
+      chamber *= e;
     }
     // la main déplace un peu le point de vue (lourdement), surtout à la surface
     smoothP.lerp(pointer, 1 - Math.exp(-dt * (isMobile ? 1.2 : 2.2)));
@@ -487,7 +501,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     camera.lookAt(camLook);
     right.setFromMatrixColumn(camera.matrixWorld, 0);
     upV.setFromMatrixColumn(camera.matrixWorld, 1);
-    const par = reducedMotion ? 0 : (isMobile ? 0.35 : 0.7) * (0.4 + 0.6 * surf);
+    const par = reducedMotion ? 0 : (isMobile ? 0.35 : 0.7) * (0.4 + 0.6 * surf) + chamber * (isMobile ? 0.3 : 0.9);
     camera.position.addScaledVector(right, smoothP.x * par).addScaledVector(upV, smoothP.y * par * 0.45);
     // un tremblement de terre : grave, irrégulier, au moment où le sol cède
     const quake = reducedMotion ? 0 : ss(p, 0.16, 0.42) * (1 - ss(p, 0.55, 0.78));
@@ -497,17 +511,18 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
       camera.position.y += (Math.sin(time * 27.1) + Math.sin(time * 11.7)) * a * 0.8;
     }
     camera.lookAt(camLook);
-    // un léger roulis dans la plongée, et dans les virages de la main
-    const roll = Math.sin(ss(p, 0.55, 1) * Math.PI) * 0.12 - smoothP.x * 0.012 * surf;
+    // un léger roulis dans la plongée, puis la respiration lente de la descente
+    const roll = Math.sin(ss(p, 0.55, 1) * Math.PI) * 0.12 - smoothP.x * 0.012 * (surf + chamber) + into * Math.sin(depthM * 0.11) * 0.05;
     camera.rotateZ(roll);
     // le champ s'ouvre dans la plongée (sensation de vitesse)
-    const fov = baseFov + ss(p, 0.55, 0.85) * (isMobile ? 14 : 20) - ss(p, 0.85, 1) * 6;
+    const fov = baseFov + ss(p, 0.55, 0.85) * (isMobile ? 14 : 20) - ss(p, 0.85, 1) * 6 + into * (1 - chamber) * 6;
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
-    // l'objectif décalé du plan d'ouverture revient au centre pour la plongée
-    const shift = 1 - ss(p, 0.05, 0.4);
+    // l'objectif décalé du plan d'ouverture revient au centre pour la plongée ; dans les salles,
+    // il se décale à nouveau : le texte à gauche, la paroi à regarder à droite
+    const shift = Math.max(1 - ss(p, 0.05, 0.4), chamber * 0.85);
     camera.setViewOffset(W, H, -shiftX * shift * W, shiftY * shift * H, W, H);
     camera.updateMatrixWorld();
 
@@ -543,9 +558,24 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     }
     lamp += (lampTarget - lamp) * (1 - Math.exp(-dt * 4));
     TU.uLamp.value = lamp * (0.3 + 0.7 * night) * surface;
-    // dans le puits, la lampe éclaire la paroi devant soi
-    frac.wallUniforms.uLamp.value = below ? 0.9 : 0;
-    if (below) TU.uLampPos.value.copy(camera.position).addScaledVector(camera.getWorldDirection(tmp2), 4);
+    // sous terre : la lampe éclaire la paroi que la souris désigne
+    const broken = p > 0.4;
+    if (below || broken) raycaster.setFromCamera(smoothP, camera);
+    strata.update({
+      dt,
+      camera,
+      ray: below ? raycaster.ray : null,
+      lampOn: moved && !reducedMotion,
+      method: state.method ?? 0,
+      dpr,
+      visible: broken || below,
+    });
+    // assez profond, la surface n'est plus visible : on ne la dessine plus
+    const deep = camera.position.y < H0 - 16;
+    if (deep !== wasDeep) {
+      wasDeep = deep;
+      surfaceParts.forEach((o) => (o.visible = !deep));
+    }
 
     life.update({ dt, time, camera, wind: 0.4, night, reduced: reducedMotion });
     birds.update(time);
@@ -554,9 +584,9 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
 
     // mise au point : le monolithe, puis ce qu'on regarde dans le puits
     if (fx.dof) {
-      const fd = below ? 6 : camera.position.distanceTo(tmp.set(0, H0 + 7, 0));
+      const fd = below ? Math.max(4, camera.position.distanceTo(camLook) * 0.85) : camera.position.distanceTo(tmp.set(0, H0 + 7, 0));
       fx.dof.cocMaterial.focusDistance = fd;
-      fx.dof.cocMaterial.focusRange = below ? 8 : 16;
+      fx.dof.cocMaterial.focusRange = below ? 14 : 16;
     }
     // ouverture au noir (seulement quand la valeur change)
     const cv = Math.round(intro.cover * 1000) / 1000;
@@ -625,7 +655,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
       intro[k] = v;
     },
     /** Tests (adresse + « ?debug ») : accès aux pièces du monde. */
-    parts: () => ({ scene, sky, rays, life, fx, TU, monolith, frac, sunMesh, camera }),
+    parts: () => ({ scene, sky, rays, life, fx, TU, monolith, frac, strata, sunMesh, camera }),
     get pinEnd() {
       return pinEnd;
     },

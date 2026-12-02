@@ -1,0 +1,589 @@
+/**
+ * LES STRATES — la coupe géologique que la caméra traverse sous la surface.
+ *
+ * Un seul puits, de la fracture jusqu'au noyau ; il s'évase en une salle à
+ * chaque chapitre du site et se resserre entre deux. Chaque strate a sa
+ * matière, sa lumière et son ambiance, aux couleurs de la marque
+ * (#5A1C07 → #FFB08A) :
+ *   1. Manifeste   — grès chaud et racines ; le dernier jour tombe de l'ouverture.
+ *   2. Services    — schiste sombre ; quatre lits de pierre aux couleurs du
+ *                    relief, piqués de mica qui scintille sous la lampe.
+ *   3. Méthode     — roche rouille ; une veine de résine descend en spirale
+ *                    le long de la paroi et s'allume au fil du défilement,
+ *                    avec quatre lueurs : les quatre étapes.
+ *   4. Réalisations — roche orangée (les vitrines y seront incrustées).
+ *   5. Offres      — une géode : des cristaux de verre orange tapissent la salle.
+ *   6. Contact     — la chaleur monte ; tout au fond, la lueur du noyau.
+ *
+ * La souris est une lampe : la paroi qu'elle touche s'éclaire, ses veines
+ * et son mica réagissent, les cristaux s'allument. De la poussière de roche
+ * flotte dans le faisceau.
+ */
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  CircleGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  DynamicDrawUsage,
+  Float32BufferAttribute,
+  Group,
+  InstancedMesh,
+  MathUtils,
+  Mesh,
+  MeshPhysicalMaterial,
+  Object3D,
+  PointLight,
+  Points,
+  Quaternion,
+  ShaderMaterial,
+  Vector3,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { H0, plugR } from './config.js';
+import { GLSL_NOISE, GLSL_BUMP } from './nature.js';
+
+const { clamp, smoothstep } = MathUtils;
+/** Unités 3D par mètre de profondeur affiché par le profondimètre. */
+export const K = 1.25;
+export const SHAFT_DEPTH = 162; // unités
+/** Les salles : [profondeur (m), évasement] — une par chapitre. */
+const CHAMBERS = [
+  [30, 1.8],
+  [50, 2.0],
+  [70, 1.9],
+  [90, 2.1],
+  [110, 2.05],
+  [126, 2.6],
+];
+/** Facteur d'évasement du puits à une profondeur (m). */
+export function shaftF(dM) {
+  let f = 1.04;
+  for (const [d, w] of CHAMBERS) f += (w - 1.04) * Math.exp(-(((dM - d) / 7.5) ** 2));
+  return f;
+}
+/** Rayon moyen du puits à une profondeur (m). */
+export const shaftR = (dM) => 9.6 * shaftF(dM);
+/** 0 dans les passages étroits, 1 au cœur d'une salle. */
+export function chamberAt(dM) {
+  let c = 0;
+  for (const [d] of CHAMBERS) c = Math.max(c, Math.exp(-(((dM - d) / 6) ** 2)));
+  return c;
+}
+
+/* ── Les strates : de la surface au noyau ── */
+// limites (m) entre deux strates ; matières en sRGB (converties en linéaire)
+const BOUNDS = [14, 40, 60, 80, 100, 117];
+const STRATA = [
+  // surface : terre et racines
+  { a: '#2b1c13', b: '#3a281b', acc: '#ff7a45', key: '#ffd2a8', keyAmt: 0.2, veins: 0, mica: 0, glow: 0 },
+  // manifeste : grès chaud, sous le dernier jour
+  { a: '#6a4c38', b: '#8a6448', acc: '#ff8a50', key: '#ffd8b0', keyAmt: 0.42, veins: 0.35, mica: 0.15, glow: 0.2 },
+  // services : schiste sombre, mica ; quatre lits aux couleurs du relief
+  { a: '#2a140c', b: '#3e1d11', acc: '#ffc9a6', key: '#ffb48a', keyAmt: 0.34, veins: 0.25, mica: 1, glow: 0.25 },
+  // méthode : roche rouille, résine
+  { a: '#4a1e0d', b: '#6a2c12', acc: '#ff6a1f', key: '#ff8a50', keyAmt: 0.26, veins: 0.7, mica: 0.2, glow: 0.4 },
+  // réalisations : roche orangée
+  { a: '#4a2214', b: '#6a301c', acc: '#ff5a1f', key: '#ff9a6a', keyAmt: 0.3, veins: 0.5, mica: 0.3, glow: 0.35 },
+  // offres : la géode, sombre, pour que les cristaux brillent
+  { a: '#241008', b: '#3a160b', acc: '#ff5a1f', key: '#ff7a3a', keyAmt: 0.3, veins: 0.6, mica: 0.7, glow: 0.5 },
+  // contact : la chaleur du noyau
+  { a: '#2a0904', b: '#4a1205', acc: '#ffb08a', key: '#ff5a1f', keyAmt: 0.5, veins: 1, mica: 0.1, glow: 1 },
+];
+const lin = (hex) => new Color(hex);
+const v3 = (c) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+const arr = (key) => `vec3[7](${STRATA.map((s) => v3(lin(s[key]))).join(', ')})`;
+const farr = (key) => `float[7](${STRATA.map((s) => s[key].toFixed(3)).join(', ')})`;
+const BRAND = ['#5A1C07', '#9A3510', '#D9481A', '#FF5A1F'].map(lin);
+
+const WALL_FRAG = /* glsl */ `
+uniform float uTime;
+uniform float uTop;
+uniform float uDay;
+uniform float uLamp;
+uniform float uMethod;
+uniform vec3 uSunCol;
+uniform vec3 uLampPos;
+varying vec3 vW;
+varying vec3 vN;
+${GLSL_NOISE}
+${GLSL_BUMP}
+const vec3 SA[7] = ${arr('a')};
+const vec3 SB[7] = ${arr('b')};
+const vec3 SACC[7] = ${arr('acc')};
+const vec3 SKEY[7] = ${arr('key')};
+const float SKEYA[7] = ${farr('keyAmt')};
+const float SVEIN[7] = ${farr('veins')};
+const float SMICA[7] = ${farr('mica')};
+const float SGLOW[7] = ${farr('glow')};
+const float BOUND[6] = float[6](${BOUNDS.map((b) => b.toFixed(1)).join(', ')});
+const vec3 BRAND[4] = vec3[4](${BRAND.map(v3).join(', ')});
+
+float angDiff(float a, float b) { float d = a - b; return atan(sin(d), cos(d)); }
+
+void main() {
+  float dM = (uTop - vW.y) / ${K.toFixed(3)};
+  float ang = atan(vW.z, vW.x);
+  float fp = max(length(fwidth(vW)), 1e-4);
+
+  // dans quelle strate sommes-nous (et le fondu avec la suivante)
+  int i = 0;
+  for (int k = 0; k < 6; k++) if (dM > BOUND[k]) i = k + 1;
+  int j = min(i + 1, 6);
+  float next = i < 6 ? BOUND[i] : 1e5;
+  float f = smoothstep(next - 2.5, next + 2.5, dM);
+  vec3 ca = mix(SA[i], SA[j], f);
+  vec3 cb = mix(SB[i], SB[j], f);
+  vec3 acc = mix(SACC[i], SACC[j], f);
+  float veinAmt = mix(SVEIN[i], SVEIN[j], f);
+  float micaAmt = mix(SMICA[i], SMICA[j], f);
+  float glowAmt = mix(SGLOW[i], SGLOW[j], f);
+  vec3 keyCol = mix(SKEY[i], SKEY[j], f) * mix(SKEYA[i], SKEYA[j], f);
+
+  // les lits : ondulés, d'épaisseur variable ; chacun sa teinte
+  // (coordonnées en mètres le long de la paroi : le grain de la pierre n'est jamais étiré)
+  float rr = length(vW.xz);
+  vec2 q = vec2(ang * rr, vW.y);
+  float wav = fbmAA(vec2(ang * 3.0, vW.y * 0.05), fp * 0.3, 3) * 1.8;
+  float lay = vW.y * 0.85 + wav;
+  float lf = fract(lay);
+  float tint = hash12(vec2(floor(lay), 3.7));
+  vec3 col = mix(ca, cb, tint);
+  // la pierre : de grandes plages, un grain fin, un réseau de fractures, des alvéoles
+  float big = fbmAA(q * 0.11, fp * 0.11, 3);
+  float g = fbmAA(q * vec2(0.55, 0.9) + big * 3.0, fp * 0.9, 4);
+  float grain = fbmAA(q * 3.1, fp * 3.1, 2);
+  float frac = 1.0 - smoothstep(0.0, 0.03 + fp * 0.5, abs(fbmAA(q * 0.32 + 7.1, fp * 0.32, 4)));
+  float pit = smoothstep(0.32, 0.42, fbmAA(q * 1.3 - 3.3, fp * 1.3, 3));
+  col *= 0.72 + 0.5 * g + 0.25 * grain + 0.25 * big;
+  col *= 1.0 - frac * 0.45 - pit * 0.25;
+  col *= 0.9 + 0.1 * smoothstep(0.0, 0.05, lf) * smoothstep(1.0, 0.95, lf);
+
+  // services : quatre lits épais aux couleurs du relief, polis comme de la résine
+  float band = 0.0;
+  float bandEdge = 0.0;
+  vec3 bandSelf = vec3(0.0);
+  if (dM > 42.5 && dM < 57.5) {
+    float local = (dM - 43.0) / 3.6;
+    int bi = int(clamp(floor(local), 0.0, 3.0));
+    float bf = fract(local);
+    float inBand = step(0.0, local) * step(local, 4.0) * smoothstep(0.0, 0.04, bf) * smoothstep(0.9, 0.84, bf);
+    band = inBand;
+    bandEdge = inBand * smoothstep(0.82, 0.86, bf) + inBand * (1.0 - smoothstep(0.04, 0.08, bf));
+    col = mix(col, BRAND[bi] * (0.7 + 0.35 * g), inBand);
+    bandSelf = BRAND[bi] * inBand * (0.16 + 0.1 * g);
+  }
+
+  // relief fin de la pierre (éclairé par la lampe)
+  float hgt = g * 0.6 + grain * 0.25 + big * 0.8 - frac * 0.3 - pit * 0.2 + band * 0.2;
+  vec3 N = bumpNormal(normalize(vN), vW, hgt, 1.3);
+  vec3 V = normalize(cameraPosition - vW);
+
+  // lumière : le jour qui tombe de l'ouverture, la lueur du noyau qui monte, la lampe de la main
+  float day = exp(-dM * 0.085) * uDay;
+  float fromTop = 0.45 + 0.55 * clamp(N.y + 0.3, 0.0, 1.0);
+  float heat = smoothstep(104.0, 129.0, dM);
+  vec3 amb = mix(vec3(0.03, 0.02, 0.016), vec3(0.09, 0.03, 0.012), smoothstep(40.0, 120.0, dM));
+  vec3 L = uLampPos - vW;
+  float ld = length(L);
+  L /= max(ld, 1e-3);
+  float lampFall = uLamp * 26.0 / (1.0 + ld * ld * 0.35);
+  float react = uLamp * exp(-ld * ld / 22.0);
+  // la lumière de la salle : douce, venue d'en haut et un peu de côté (elle sculpte les lits)
+  float keyWrap = 0.35 + 0.65 * clamp(dot(N, normalize(vec3(0.3, 0.8, 0.2))) * 0.5 + 0.5, 0.0, 1.0);
+  vec3 light = amb
+    + keyCol * keyWrap * (0.6 + 0.4 * g)
+    + uSunCol * day * fromTop * 0.7
+    + vec3(1.0, 0.34, 0.09) * heat * (0.55 + 0.45 * clamp(-N.y + 0.4, 0.0, 1.0))
+    + vec3(1.0, 0.72, 0.5) * lampFall * max(dot(N, L), 0.0);
+  vec3 c = col * light + bandSelf;
+  // la lampe : un reflet humide sur la pierre polie
+  vec3 H = normalize(L + V);
+  c += vec3(1.0, 0.7, 0.5) * lampFall * pow(max(dot(N, H), 0.0), 24.0) * (0.06 + band * 0.4);
+
+  // veines de résine : fines, orange ; plus vives près de la lampe et du noyau
+  float vline = 1.0 - smoothstep(0.0, 0.014, abs(fract(vW.y * 0.17 + wav * 0.06 + vnoise(q * 0.2) * 0.08) - 0.5));
+  float vein = vline * veinAmt * smoothstep(4.0, 12.0, dM);
+  c += acc * vein * (0.12 + glowAmt * 0.5 + react * 2.4 + day * 0.6);
+  // le liseré des lits polis (services) attrape la lumière
+  c += acc * bandEdge * (0.05 + react * 1.2);
+
+  // mica : de minuscules éclats qui scintillent sous la lampe
+  if (micaAmt > 0.01) {
+    vec3 cell = floor(vW * 9.0);
+    float m = hash12(cell.xy + cell.z * 7.31);
+    float spark = step(0.965, m) * pow(max(dot(N, H), 0.0), 18.0);
+    float tw = 0.6 + 0.4 * sin(uTime * 3.0 + m * 40.0);
+    c += vec3(1.0, 0.86, 0.7) * spark * micaAmt * (lampFall * 1.4 + day * 0.4) * tw;
+  }
+
+  // méthode : une veine de résine en spirale, qui se dessine au fil des étapes
+  if (dM > 61.0 && dM < 80.0) {
+    float phi = 0.6 + (dM - 62.0) * 0.36;
+    float r = length(vW.xz);
+    float d = abs(angDiff(ang, phi)) * r;
+    float w = 0.34;
+    float ribbon = 1.0 - smoothstep(w * 0.4, w, d);
+    float drawn = smoothstep(-0.02, 0.0, uMethod - (dM - 62.0) / 16.0);
+    float halo = exp(-d * 1.4) * 0.35;
+    vec3 rc = vec3(1.0, 0.42, 0.1);
+    c += rc * (ribbon * 2.2 + halo) * drawn * (0.7 + 0.3 * sin(uTime * 1.5 - dM * 0.8));
+    // les quatre étapes : quatre lueurs posées sur la veine
+    for (int k = 0; k < 4; k++) {
+      float sd = 64.0 + float(k) * 4.0;
+      float sphi = 0.6 + (sd - 62.0) * 0.36;
+      vec3 sp = vec3(cos(sphi), 0.0, sin(sphi)) * r;
+      sp.y = uTop - sd * ${K.toFixed(3)};
+      float dd = length(vW - sp);
+      float on = smoothstep(-0.02, 0.0, uMethod - (sd - 62.0) / 16.0);
+      c += vec3(1.0, 0.6, 0.3) * exp(-dd * dd * 1.2) * 3.0 * on;
+    }
+  }
+
+  // contact : la roche se fend, la chaleur passe
+  if (heat > 0.0) {
+    float cr = 1.0 - smoothstep(0.0, 0.012 + fp * 0.3, abs(fbmAA(q * 0.22 + 4.0, fp * 0.22, 4)));
+    c += vec3(1.0, 0.32, 0.06) * cr * heat * (0.7 + 0.3 * sin(uTime * 0.8 + ang * 3.0));
+  }
+
+  // l'air du puits : chaud et sombre en profondeur
+  float dist = length(vW - cameraPosition);
+  float fog = 1.0 - exp(-dist * 0.017);
+  vec3 air = mix(vec3(0.02, 0.012, 0.009), vec3(0.22, 0.06, 0.015), heat) + uSunCol * day * 0.08;
+  c = mix(c, air, fog * 0.8);
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+export function makeStrata({ isMobile, uniforms: TU }) {
+  const group = new Group();
+  group.visible = false;
+
+  /* ── La paroi ── */
+  const SEG = isMobile ? 120 : 180;
+  const ROWS = isMobile ? 150 : 240;
+  const pos = [];
+  const idx = [];
+  let s = 31;
+  const rnd = () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+  for (let j = 0; j <= ROWS; j++) {
+    const y = H0 - 0.25 - (j / ROWS) * SHAFT_DEPTH;
+    const dM = (H0 - y) / K;
+    const F = shaftF(dM);
+    for (let i = 0; i <= SEG; i++) {
+      const a = (i / SEG) * Math.PI * 2;
+      // les salles ne sont pas des cylindres : la paroi ondule, se creuse, avance
+      const lobe = 1 + (F - 1.04) * 0.18 * Math.sin(a * 3 + dM * 0.21) + (F - 1.04) * 0.1 * Math.sin(a * 5 - dM * 0.13);
+      const R = plugR(a) * F * lobe + (rnd() - 0.5) * 0.22;
+      pos.push(Math.cos(a) * R, y, Math.sin(a) * R);
+    }
+  }
+  for (let j = 0; j < ROWS; j++) {
+    for (let i = 0; i < SEG; i++) {
+      const a = j * (SEG + 1) + i;
+      const b = a + SEG + 1;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const uniforms = {
+    uTime: TU.uTime,
+    uSunCol: TU.uSunCol,
+    uTop: { value: H0 },
+    uDay: { value: 1 },
+    uLamp: { value: 0 },
+    uLampPos: { value: new Vector3(0, -999, 0) },
+    uMethod: { value: 0 },
+  };
+  const wall = new Mesh(
+    geo,
+    new ShaderMaterial({
+      side: DoubleSide,
+      toneMapped: false,
+      uniforms,
+      vertexShader: /* glsl */ `
+        varying vec3 vW;
+        varying vec3 vN;
+        void main() {
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          vW = w.xyz;
+          // la normale regarde vers l'intérieur du puits (vers la caméra)
+          vec3 n = normalize(mat3(modelMatrix) * normal);
+          vN = dot(n, -vec3(w.x, 0.0, w.z)) < 0.0 ? -n : n;
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: WALL_FRAG,
+    })
+  );
+  wall.frustumCulled = false;
+  group.add(wall);
+
+  /* ── Tout au fond : la lueur du noyau (sculpté plus tard) ── */
+  const floorGeo = new CircleGeometry(shaftR(128) * 1.1, 64);
+  floorGeo.rotateX(-Math.PI / 2);
+  const floor = new Mesh(
+    floorGeo,
+    new ShaderMaterial({
+      toneMapped: false,
+      uniforms: { uTime: TU.uTime },
+      vertexShader: /* glsl */ `
+        varying vec2 vP;
+        void main() {
+          vP = position.xz;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec2 vP;
+        ${GLSL_NOISE}
+        void main() {
+          float r = length(vP) / ${(shaftR(128) * 1.1).toFixed(1)};
+          float n = fbmAA(vP * 0.12 + vec2(uTime * 0.03, -uTime * 0.02), 0.0, 4);
+          float core = exp(-r * r * 3.0) * (0.75 + 0.5 * n);
+          vec3 col = mix(vec3(0.18, 0.03, 0.008), vec3(1.2, 0.4, 0.1), core);
+          gl_FragColor = vec4(col * (0.5 + 0.6 * core), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    })
+  );
+  floor.position.y = H0 - SHAFT_DEPTH + 0.5;
+  group.add(floor);
+
+  /* ── La géode des offres : des cristaux de verre orange ── */
+  const prism = new CylinderGeometry(0.34, 0.42, 1, 6, 1);
+  prism.translate(0, 0.5, 0);
+  const tip = new ConeGeometry(0.34, 0.62, 6, 1);
+  tip.translate(0, 1.31, 0);
+  const crystalGeo = mergeGeometries([prism.toNonIndexed(), tip.toNonIndexed()]);
+  crystalGeo.computeVertexNormals();
+  const crystalMat = new MeshPhysicalMaterial({
+    color: '#ff5a1f',
+    roughness: 0.06,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
+    specularIntensity: 1,
+    ior: 1.65,
+    emissive: '#ff3a0a',
+    emissiveIntensity: 0.12,
+    flatShading: true,
+    envMapIntensity: 0.2,
+  });
+  // du verre : le cœur reste sombre et rouge, les arêtes s'allument (et brûlent près de la lampe)
+  crystalMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      {
+        vec3 vdir = normalize(vViewPosition);
+        float fres = pow(1.0 - abs(dot(normal, vdir)), 2.5);
+        totalEmissiveRadiance += vec3(1.0, 0.42, 0.12) * fres * 1.3 + vec3(0.45, 0.06, 0.01) * (1.0 - fres) * 0.5;
+      }`
+    );
+  };
+  const COUNT = isMobile ? 90 : 200;
+  const crystals = new InstancedMesh(crystalGeo, crystalMat, COUNT);
+  const o = new Object3D();
+  const up = new Vector3(0, 1, 0);
+  const inward = new Vector3();
+  const q = new Quaternion();
+  const tilt = new Quaternion();
+  let placed = 0;
+  // trois grandes grappes (une par formule), puis des cristaux épars sur toute la salle
+  const clusters = [
+    [0.4, 106, 1.6],
+    [2.5, 110, 1.9],
+    [4.6, 114, 1.7],
+  ];
+  const put = (a, dM, len, spread) => {
+    if (placed >= COUNT) return;
+    // la base est prise dans la roche
+    const R = shaftR(dM) * 1.0;
+    const x = Math.cos(a) * R;
+    const z = Math.sin(a) * R;
+    const y = H0 - dM * K;
+    inward.set(-x, (rnd() - 0.3) * 0.8, -z).normalize();
+    q.setFromUnitVectors(up, inward);
+    tilt.setFromAxisAngle(new Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), (rnd() - 0.5) * spread);
+    o.position.set(x, y, z);
+    o.quaternion.copy(tilt).multiply(q);
+    const w = 0.6 + len * 0.28;
+    o.scale.set(w, len, w);
+    o.updateMatrix();
+    crystals.setMatrixAt(placed++, o.matrix);
+  };
+  for (const [a0, d0, big] of clusters) {
+    for (let k = 0; k < (isMobile ? 22 : 46); k++) {
+      const r = Math.sqrt(rnd());
+      put(a0 + (rnd() - 0.5) * 0.55 * r, d0 + (rnd() - 0.5) * 5 * r, (1.4 + rnd() * 2.4) * big * (1 - r * 0.6), 0.9);
+    }
+  }
+  // de petites grappes ailleurs dans la salle (jamais un cristal seul en l'air)
+  while (placed < COUNT) {
+    const a0 = rnd() * Math.PI * 2;
+    const d0 = 103 + rnd() * 14;
+    for (let k = 0; k < 5 && placed < COUNT; k++) put(a0 + (rnd() - 0.5) * 0.18, d0 + (rnd() - 0.5) * 1.4, 0.5 + rnd() * 1.1, 0.9);
+  }
+  crystals.instanceMatrix.needsUpdate = true;
+  crystals.computeBoundingSphere();
+  group.add(crystals);
+
+  /* ── Lumières : la lampe de la main, la chaleur du fond ── */
+  const lamp = new PointLight('#ffb27a', 0, 30, 1.6);
+  group.add(lamp);
+  const coreLight = new PointLight('#ff5a1f', 0, 70, 1.3);
+  coreLight.position.set(0, H0 - 112 * K, 0);
+  group.add(coreLight);
+
+  /* ── Poussière de roche, en suspension dans la lumière ── */
+  const DUST = isMobile ? 110 : 240;
+  const dPos = new Float32Array(DUST * 3);
+  const dSeed = new Float32Array(DUST);
+  for (let i = 0; i < DUST; i++) {
+    dSeed[i] = rnd();
+    dPos[i * 3] = (rnd() - 0.5) * 20;
+    dPos[i * 3 + 1] = rnd() * 30;
+    dPos[i * 3 + 2] = (rnd() - 0.5) * 20;
+  }
+  const dGeo = new BufferGeometry();
+  const dPosAttr = new BufferAttribute(dPos, 3).setUsage(DynamicDrawUsage);
+  dGeo.setAttribute('position', dPosAttr);
+  dGeo.setAttribute('aSeed', new BufferAttribute(dSeed, 1));
+  const dustU = { uDpr: { value: 1 }, uLampPos: uniforms.uLampPos, uLamp: uniforms.uLamp, uTime: TU.uTime, uDay: uniforms.uDay, uTop: uniforms.uTop };
+  const dust = new Points(
+    dGeo,
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      toneMapped: false,
+      uniforms: dustU,
+      vertexShader: /* glsl */ `
+        attribute float aSeed;
+        uniform float uDpr;
+        uniform vec3 uLampPos;
+        uniform float uLamp;
+        uniform float uTime;
+        uniform float uDay;
+        uniform float uTop;
+        varying float vA;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          float dl = length(position - uLampPos);
+          float depth = (uTop - position.y) / ${K.toFixed(3)};
+          float tw = 0.6 + 0.4 * sin(uTime * (0.8 + aSeed) + aSeed * 30.0);
+          // visibles dans la lumière : celle de la lampe, celle du jour en haut, la lueur du fond
+          vA = (uLamp * exp(-dl * dl / 30.0) * 0.9 + exp(-depth * 0.09) * uDay * 0.25 + smoothstep(90.0, 125.0, depth) * 0.3) * tw;
+          gl_PointSize = (1.4 + aSeed * 2.2) * uDpr * clamp(10.0 / -mv.z, 0.4, 2.2);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float vA;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          gl_FragColor = vec4(vec3(1.0, 0.68, 0.45) * exp(-d * d * 4.0) * vA, 0.0);
+        }`,
+    })
+  );
+  dust.frustumCulled = false;
+  group.add(dust);
+
+  /* ── La lampe : où la souris touche la paroi ── */
+  const hitWall = (ray, out) => {
+    const o2 = ray.origin;
+    const d = ray.direction;
+    // marche le long du rayon jusqu'à sortir du puits (rayon variable avec la profondeur)
+    let t = 0.5;
+    for (let k = 0; k < 90; k++) {
+      const x = o2.x + d.x * t;
+      const y = o2.y + d.y * t;
+      const z = o2.z + d.z * t;
+      const dM = (H0 - y) / K;
+      if (dM < 0 || dM > 130) return false;
+      const R = plugR(Math.atan2(z, x)) * shaftF(dM) * 0.98;
+      if (Math.hypot(x, z) > R) {
+        out.set(x, y, z);
+        return true;
+      }
+      t += 0.35;
+    }
+    return false;
+  };
+
+  let dustT = 0;
+  const update = ({ dt, camera, ray, lampOn, method, dpr, visible }) => {
+    group.visible = visible;
+    if (!visible) return;
+    dustU.uDpr.value = dpr;
+    uniforms.uMethod.value = method;
+    // la lampe suit la main (plus lourdement qu'à la surface : on est sous terre)
+    let target = 0;
+    if (lampOn && ray && hitWall(ray, lamp.position)) {
+      // un peu en retrait de la paroi, pour éclairer la pierre et pas l'intérieur du mur
+      const p = lamp.position;
+      const r = Math.hypot(p.x, p.z);
+      p.x *= (r - 1.6) / r;
+      p.z *= (r - 1.6) / r;
+      target = 1;
+    } else {
+      lamp.position.copy(camera.position).add(new Vector3(0, -1, 0));
+      target = 0.55;
+    }
+    uniforms.uLamp.value += (target - uniforms.uLamp.value) * (1 - Math.exp(-dt * 5));
+    uniforms.uLampPos.value.lerp(lamp.position, 1 - Math.exp(-dt * 8));
+    lamp.intensity = 40 * uniforms.uLamp.value;
+    const dM = (H0 - camera.position.y) / K;
+    coreLight.intensity = 400 * smoothstep(dM, 88, 118);
+    coreLight.position.y = H0 - Math.min(130, dM + 18) * K;
+
+    // la poussière entoure toujours la caméra (elle se recycle quand on descend)
+    dustT += dt;
+    const cy = camera.position.y;
+    for (let i = 0; i < DUST; i++) {
+      const k = i * 3;
+      dPos[k] += Math.sin(dustT * 0.2 + dSeed[i] * 30) * 0.05 * dt;
+      dPos[k + 1] -= (0.12 + dSeed[i] * 0.2) * dt;
+      dPos[k + 2] += Math.cos(dustT * 0.17 + dSeed[i] * 20) * 0.05 * dt;
+      const rel = dPos[k + 1] - cy;
+      if (rel < -16) dPos[k + 1] += 32;
+      else if (rel > 16) dPos[k + 1] -= 32;
+      const R = shaftR(clamp((H0 - dPos[k + 1]) / K, 0, 130)) * 0.85;
+      const r = Math.hypot(dPos[k], dPos[k + 2]);
+      if (r > R) {
+        dPos[k] *= (R / r) * 0.5;
+        dPos[k + 2] *= (R / r) * 0.5;
+      }
+    }
+    dPosAttr.needsUpdate = true;
+  };
+
+  /**
+   * Où se tient la caméra à une profondeur (m) : elle tourne lentement autour
+   * de l'axe du puits ; dans une salle, elle regarde la paroi d'en face ; dans
+   * un passage, elle regarde vers le bas.
+   */
+  const pose = (dM, outPos, outLook) => {
+    const R = shaftR(dM);
+    const ch = chamberAt(dM);
+    const th = 0.9 + dM * 0.05;
+    const y = H0 - dM * K;
+    const rc = R * (0.1 + 0.3 * ch);
+    outPos.set(Math.cos(th) * rc, y + 1.2 * ch, Math.sin(th) * rc);
+    const la = th + Math.PI + 0.35;
+    const lr = R * (0.2 + 0.8 * ch);
+    outLook.set(Math.cos(la) * lr, y - (9 - 8 * ch), Math.sin(la) * lr);
+    return ch;
+  };
+
+  return { group, wall, crystals, uniforms, update, pose };
+}
+
