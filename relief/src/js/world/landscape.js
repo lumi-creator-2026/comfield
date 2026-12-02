@@ -137,6 +137,7 @@ export async function makeLandscape({ isMobile }) {
       // la fracture
       uCrack: { value: 0 },
       uBreak: { value: 0 },
+      uBreakP: { value: 0 },
       uHeat: { value: 0 },
       uSeeds: { value: seeds },
       // le monolithe (boîte englobante) : son ombre portée
@@ -210,6 +211,7 @@ export async function makeLandscape({ isMobile }) {
       uniform float uCloud;
       uniform float uCrack;
       uniform float uBreak;
+      uniform float uBreakP;
       uniform float uHeat;
       uniform vec2 uSeeds[${SEEDS_N}];
       uniform vec3 uMonoMin;
@@ -336,6 +338,17 @@ export async function makeLandscape({ isMobile }) {
             float core = 1.0 - smoothstep(w * 0.3, w, cd);
             float halo = exp(-cd / (0.12 + 0.45 * uCrack));
             vec3 hot = mix(vec3(0.9, 0.16, 0.03), vec3(1.0, 0.48, 0.14), core * core);
+            #ifdef SHARD
+            // détachés, les éclats refroidissent : la lueur des joints s'éteint en quelques instants
+            float cool = 1.0 - smoothstep(0.0, 0.35, uBreakP);
+            core *= cool;
+            halo *= 0.4 + 0.6 * cool;
+            #else
+            // le bord du puits reste une lèvre incandescente, fine et rouge
+            float lip = smoothstep(0.0, 0.2, uBreakP) * (1.0 - smoothstep(0.06, 0.22, abs(pd))) * (0.6 + 0.6 * vnoise(xz * 4.0));
+            core *= 1.0 - smoothstep(0.0, 0.2, uBreakP);
+            col += vec3(1.0, 0.26, 0.05) * lip * 1.6 * front;
+            #endif
             col = mix(col, col * vec3(0.5, 0.28, 0.2), front * halo * 0.55);
             col += hot * (core * 2.6 + halo * 0.4 * uHeat) * front;
           }

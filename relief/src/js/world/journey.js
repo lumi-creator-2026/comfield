@@ -72,8 +72,8 @@ const DAWN = {
   skyEl: [-4.2, 1.0, 4.8],
   lightEl: [1.2, 4.2, 7.4],
   glow: [0.5, 1.15, 1.45],
-  sunInt: [0.5, 2.1, 2.5],
-  amb: [0.42, 0.72, 0.85],
+  sunInt: [0.5, 2.2, 2.8],
+  amb: [0.42, 0.66, 0.72],
   haze: [1.2, 0.95, 0.72],
 };
 const pick = (arr, t) => {
@@ -156,7 +156,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     const ang = Math.atan2(x - REST.x, z - REST.z) - vista - Math.PI;
     const a = Math.atan2(Math.sin(ang), Math.cos(ang));
     const far = Math.hypot(x - REST.x, z - REST.z);
-    if (far > 40 && far < 230 && a > -0.2 && a < 0.62) return true;
+    if (far > 40 && far < 230 && a > -0.2 && a < 0.2) return true;
     for (const P of viewPts) {
       // le couloir de vue vers le monolithe
       const L = Math.hypot(P.x, P.z);
@@ -247,7 +247,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.92, luminanceSmoothing: 0.25, intensity: 0.5, radius: 0.72 });
     const ca = new ChromaticAberrationEffect({ offset: new Vector2(0, 0), radialModulation: true, modulationOffset: 0.25 });
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
-    const vignette = new VignetteEffect({ offset: 0.3, darkness: 0.58 });
+    const vignette = new VignetteEffect({ offset: 0.28, darkness: 0.66 });
     const grain = new NoiseEffect({ premultiply: false, blendFunction: BlendFunction.OVERLAY });
     grain.blendMode.opacity.value = isMobile ? 0.055 : 0.07;
     composer.addPass(new EffectPass(camera, bloom, ca, tone, vignette, grain));
@@ -459,6 +459,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     const heat = ss(p, 0.18, 0.46);
     const b = clamp((p - 0.4) / 0.36, 0, 1);
     TU.uCrack.value = crack;
+    TU.uBreakP.value = clamp((p - 0.4) / 0.36, 0, 1);
     TU.uHeat.value = heat;
     frac.update({ b, crack, time, dpr });
     monolith.float(ss(p, 0.36, 0.7), time);
@@ -528,6 +529,8 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     rays.update({ dt, time, camera, intensity: surface * ss(dawn, 0.4, 1.6), shMix: TU.uShMix.value, wind: 0.4 });
     sunView.value.copy(TU.uSunDir.value).transformDirection(camera.matrixWorldInverse);
     monolith.backlight.value = 0.4 + 0.6 * ss(dawn, 0.3, 1.5);
+    // les lames de lumière entre les dalles : discrètes la nuit, vives quand le sol se fend
+    monolith.setGlow((0.25 + 0.45 * ss(dawn, 0.6, 1.8)) * (1 + crack * 1.6) * (intro.assemble >= 1 ? 1 : 0.4), time);
 
     // la lampe : là où la souris touche le sol, une lumière chaude (discrète en plein jour)
     let lampTarget = 0;

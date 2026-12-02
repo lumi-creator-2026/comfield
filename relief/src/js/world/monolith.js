@@ -11,7 +11,7 @@
  *    et l'aube se reflète dans le vernis.
  *  - À l'ouverture, les dalles arrivent une à une et s'assemblent.
  */
-import { Color, ExtrudeGeometry, Group, MathUtils, Mesh, MeshPhysicalMaterial, Shape, Vector3 } from 'three';
+import { AdditiveBlending, Color, DoubleSide, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Shape, ShapeGeometry, Vector3 } from 'three';
 import { H0 } from './config.js';
 
 const { clamp } = MathUtils;
@@ -132,6 +132,40 @@ export function makeMonolith({ isMobile, sunView, sunCol }) {
     return mesh;
   });
 
+  /*
+   * Entre deux dalles, une lame de lumière : elle déborde à peine de la dalle
+   * de devant (à droite et en bas, le coin haut-gauche reste net) et dessine
+   * chaque couche d'un fil orange. Elle respire, et s'embrase quand le sol se fend.
+   */
+  const glow = { value: 0.7 };
+  const glowMats = [];
+  slabs.forEach((m, k) => {
+    if (k === 0) return;
+    const size = (615 - 82 * k) * U;
+    const r = (175 - 21 * k) * U;
+    const margin = 0.06 * S;
+    const g = new ShapeGeometry(roundedSquare(size + margin, r + margin * 0.5), isMobile ? 10 : 20);
+    g.translate(-HALF + (size + margin) / 2, HALF - (size + margin) / 2, -GAP * 0.5);
+    const mat = new MeshBasicMaterial({
+      color: new Color(2.4, 0.7, 0.18),
+      transparent: true,
+      opacity: 0.8,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+      toneMapped: false,
+      fog: false,
+    });
+    const sheet = new Mesh(g, mat);
+    sheet.renderOrder = 2;
+    m.add(sheet);
+    glowMats.push(mat);
+  });
+  const setGlow = (v, time) => {
+    const pulse = 0.85 + 0.15 * Math.sin(time * 1.3);
+    glowMats.forEach((mat, i) => (mat.opacity = Math.min(1, v * pulse * (0.75 + i * 0.06))));
+  };
+
   /**
    * Assemblage (0 → 1) : chaque dalle tombe et se pose à son tour, du fond
    * vers l'avant ; le dernier contact fait trembler la pile.
@@ -161,5 +195,5 @@ export function makeMonolith({ isMobile, sunView, sunCol }) {
     if (assembled >= 1) slabs.forEach((m) => (m.position.z = m.userData.z * (1 + b * 0.35)));
   };
 
-  return { group, slabs, assemble, float, backlight, HALF, STACK };
+  return { group, slabs, assemble, float, backlight, glow, setGlow, HALF, STACK };
 }
