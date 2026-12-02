@@ -820,6 +820,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   };
 
   let dustT = 0;
+  const look = new Vector3();
   const update = ({ dt, camera, ray, lampOn, method, dpr, visible, speed = 0 }) => {
     group.visible = visible;
     if (!visible) return;
@@ -827,7 +828,11 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     // la géode s'éveille à l'approche (et se rendort si l'on remonte)
     const gTarget = smoothstep(camD, 92, 104);
     grow.value += (gTarget - grow.value) * (1 - Math.exp(-dt * 1.6));
-    crystals.visible = grow.value > 0.002;
+    // dépassée et hors du regard (la caméra plonge vers le cœur) : on ne la dessine plus — le verre
+    // coûte un second rendu de toute la scène
+    camera.getWorldDirection(look);
+    const behind = camD > 121 && look.y < -0.15;
+    crystals.visible = grow.value > 0.002 && !behind;
     sway.value += (Math.min(1, speed * 2) - sway.value) * (1 - Math.exp(-dt * 2));
     dustU.uDpr.value = dpr;
     uniforms.uMethod.value = method;
