@@ -85,7 +85,7 @@ function ledge(dM) {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
-  return sm(0, 0.1, f) * sm(0.92, 0.8, f);
+  return sm(0, 0.04, f) * sm(0.9, 0.84, f) * (0.92 + 0.08 * Math.sin(f * Math.PI));
 }
 /** Rayon de la paroi dans la direction a, à la profondeur dM (sans le grain). */
 export function wallR(a, dM) {
@@ -287,6 +287,14 @@ void main() {
     }
   }
 
+  // le passage d'une strate à la suivante : un fin trait de lumière, ondulé, sur toute la paroi
+  for (int k = 1; k < 6; k++) {
+    float bd = dM + wav * 0.35 - BOUND[k];
+    float lw = max(0.06, fwidth(dM) * 1.5);
+    float line = exp(-bd * bd / (lw * lw)) * (0.06 / lw);
+    c += mix(SACC[k], vec3(1.0, 0.55, 0.25), 0.3) * line * (0.6 + react * 1.6 + 0.25 * sin(uTime * 0.9 + ang * 2.0));
+  }
+
   // contact : la roche se fend, la chaleur passe
   if (heat > 0.0) {
     float cr = 1.0 - smoothstep(0.0, 0.012 + fp * 0.3, abs(fbmAA(q * 0.22 + 4.0, fp * 0.22, 4)));
@@ -308,7 +316,18 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
 
   /* ── La paroi ── */
   const SEG = isMobile ? 120 : 180;
-  const ROWS = isMobile ? 190 : 330;
+  const ys = [];
+  {
+    let y = H0 - 0.25;
+    while (y > H0 - SHAFT_DEPTH) {
+      ys.push(y);
+      const dM = (H0 - y) / K;
+      const fine = dM > 41.5 && dM < 58.5;
+      y -= fine ? (isMobile ? 0.2 : 0.13) : isMobile ? 0.62 : 0.45;
+    }
+    ys.push(H0 - SHAFT_DEPTH);
+  }
+  const ROWS = ys.length - 1;
   const pos = [];
   const idx = [];
   let s = 31;
@@ -317,7 +336,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     return s / 2147483647;
   };
   for (let j = 0; j <= ROWS; j++) {
-    const y = H0 - 0.25 - (j / ROWS) * SHAFT_DEPTH;
+    const y = ys[j];
     const dM = (H0 - y) / K;
     for (let i = 0; i <= SEG; i++) {
       const a = (i / SEG) * Math.PI * 2;
@@ -460,7 +479,25 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     attenuationDistance: 0.9,
   });
   // du verre : le cœur reste sombre et rouge, les arêtes s'allument (et brûlent près de la lampe)
+  const grow = { value: 0 };
   crystalMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGrow = grow;
+    sh.uniforms.uLampPos = uniforms.uLampPos;
+    sh.uniforms.uLamp = uniforms.uLamp;
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', 'uniform float uGrow;\nvarying vec3 vCW;\nvoid main() {')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        {
+          // chaque cristal pousse à son tour, depuis sa base
+          float h = fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5453);
+          float gr = clamp(uGrow * 1.6 - h * 0.6, 0.0, 1.0);
+          transformed *= gr * gr * (3.0 - 2.0 * gr);
+        }`
+      )
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  vCW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 uLampPos;\nuniform float uLamp;\nvarying vec3 vCW;\nvoid main() {');
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
@@ -468,10 +505,13 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
         vec3 vdir = normalize(vViewPosition);
         float fres = pow(1.0 - abs(dot(normal, vdir)), 2.5);
         totalEmissiveRadiance += vec3(1.0, 0.42, 0.12) * fres * ${glass ? '0.7' : '1.3'} + vec3(0.45, 0.06, 0.01) * (1.0 - fres) * ${glass ? '0.15' : '0.5'};
+        // la lampe embrase les cristaux qu'elle approche
+        vec3 dl = vCW - uLampPos;
+        totalEmissiveRadiance += vec3(1.0, 0.5, 0.18) * uLamp * exp(-dot(dl, dl) / 18.0) * (0.6 + fres * 1.8);
       }`
     );
   };
-  const COUNT = isMobile ? 90 : 200;
+  const COUNT = isMobile ? 130 : 300;
   const crystals = new InstancedMesh(crystalGeo, crystalMat, COUNT);
   const o = new Object3D();
   const up = new Vector3(0, 1, 0);
@@ -484,6 +524,11 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     [0.4, 106, 1.6],
     [2.5, 110, 1.9],
     [4.6, 114, 1.7],
+    [1.5, 103, 1.2],
+    [3.6, 104, 1.3],
+    [5.6, 108, 1.2],
+    [1.0, 116, 1.1],
+    [3.1, 117, 1.0],
   ];
   const put = (a, dM, len, spread) => {
     if (placed >= COUNT) return;
@@ -503,7 +548,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     crystals.setMatrixAt(placed++, o.matrix);
   };
   for (const [a0, d0, big] of clusters) {
-    for (let k = 0; k < (isMobile ? 22 : 46); k++) {
+    for (let k = 0; k < Math.round((isMobile ? 14 : 28) * big); k++) {
       const r = Math.sqrt(rnd());
       put(a0 + (rnd() - 0.5) * 0.55 * r, d0 + (rnd() - 0.5) * 5 * r, (1.4 + rnd() * 2.4) * big * (1 - r * 0.6), 0.9);
     }
@@ -626,9 +671,30 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
       pa.setXYZ(k, v.x, v.y, v.z);
     }
     g.computeVertexNormals();
+    // le long de la racine (0 au plafond → 1 à la pointe), et une graine par racine
+    const hang = new Float32Array(pa.count);
+    const seed = new Float32Array(pa.count).fill(rnd());
+    for (let k = 0; k < pa.count; k++) hang[k] = Math.floor(k / 6) / 14;
+    g.setAttribute('aHang', new BufferAttribute(hang, 1));
+    g.setAttribute('aSeed', new BufferAttribute(seed, 1));
     rootGeos.push(g);
   }
-  const roots = new Mesh(mergeGeometries(rootGeos), new MeshStandardMaterial({ color: '#2e1c12', roughness: 0.92 }));
+  const sway = { value: 0 };
+  const rootMat = new MeshStandardMaterial({ color: '#2e1c12', roughness: 0.92 });
+  rootMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = TU.uTime;
+    sh.uniforms.uSway = sway;
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', 'attribute float aHang;\nattribute float aSeed;\nuniform float uTime;\nuniform float uSway;\nvoid main() {')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float hh = aHang * aHang;
+        transformed.x += sin(uTime * 0.7 + aSeed * 6.28) * hh * (0.12 + uSway * 0.7);
+        transformed.z += cos(uTime * 0.55 + aSeed * 4.1) * hh * (0.1 + uSway * 0.6);`
+      );
+  };
+  const roots = new Mesh(mergeGeometries(rootGeos), rootMat);
   roots.frustumCulled = false;
   group.add(roots);
 
@@ -734,9 +800,15 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   };
 
   let dustT = 0;
-  const update = ({ dt, camera, ray, lampOn, method, dpr, visible }) => {
+  const update = ({ dt, camera, ray, lampOn, method, dpr, visible, speed = 0 }) => {
     group.visible = visible;
     if (!visible) return;
+    const camD = (H0 - camera.position.y) / K;
+    // la géode s'éveille à l'approche (et se rendort si l'on remonte)
+    const gTarget = smoothstep(camD, 92, 104);
+    grow.value += (gTarget - grow.value) * (1 - Math.exp(-dt * 1.6));
+    crystals.visible = grow.value > 0.002;
+    sway.value += (Math.min(1, speed * 2) - sway.value) * (1 - Math.exp(-dt * 2));
     dustU.uDpr.value = dpr;
     uniforms.uMethod.value = method;
     uniforms.uBeam.value = 1;

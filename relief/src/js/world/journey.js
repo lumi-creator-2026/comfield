@@ -572,6 +572,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
       lampOn: moved && !reducedMotion,
       method: state.method ?? 0,
       dpr,
+      speed,
       visible: broken || below,
     });
     // assez profond, la surface n'est plus visible : on ne la dessine plus
