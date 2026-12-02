@@ -34,7 +34,11 @@ export function initStills() {
   backdrop.after(wrap);
   root.classList.add('has-stills', 'has-world');
 
-  const url = (k) => `${import.meta.env.BASE_URL}stills/${portrait.matches ? 'm' : 'd'}-${k}.webp`;
+  // (le prototype en un seul fichier embarque ses images : window.__RELIEF_STILLS)
+  const url = (k) => {
+    const name = `${portrait.matches ? 'm' : 'd'}-${k}`;
+    return window.__RELIEF_STILLS?.[name] || `${import.meta.env.BASE_URL}stills/${name}.webp`;
+  };
   const load = (k) => {
     const el = layers.get(k);
     const u = url(k);

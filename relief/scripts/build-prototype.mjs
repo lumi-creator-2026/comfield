@@ -148,6 +148,12 @@ for (const [slug, url] of Object.entries(PROTO_LINKS)) {
     /* pas d'aperçu */
   }
 }
+// La version fixe (sans 3D / « réduire les animations ») : ses images, intégrées
+const stills = {};
+for (const f of readdirSync(resolve(root, 'public/stills'))) {
+  if (f.endsWith('.webp')) stills[f.replace('.webp', '')] = `data:image/webp;base64,${readFileSync(resolve(root, 'public/stills', f)).toString('base64')}`;
+}
+page = page.replace(/<body[^>]*>/, (tag) => `${tag}<script>window.__RELIEF_STILLS=${JSON.stringify(stills)}</script>`);
 // Les pages légales intégrées pointent vers l'accueil : liens internes au document
 page = page.replace(/href="index\.html#/g, 'href="#');
 page = `<title>Prototype Relief</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n${page}`;

@@ -125,6 +125,13 @@ export function wallR(a, dM) {
   return R;
 }
 
+/** Pour le cadrage : la même chose, en plus doux (entre deux salles, la caméra ne bascule jamais d'un coup). */
+function chamberSoft(dM) {
+  let c = 0;
+  for (const [d] of CHAMBERS) c = Math.max(c, Math.exp(-(((dM - d) / 9.5) ** 2)));
+  return c;
+}
+
 /** 0 dans les passages étroits, 1 au cœur d'une salle. */
 export function chamberAt(dM) {
   let c = 0;
@@ -885,14 +892,14 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
    */
   const pose = (dM, outPos, outLook) => {
     const R = shaftR(dM);
-    const ch = chamberAt(dM);
+    const ch = chamberSoft(dM);
     const th = 0.9 + dM * 0.05;
     const y = H0 - dM * K;
     const rc = R * (0.1 + 0.3 * ch);
     outPos.set(Math.cos(th) * rc, y + 1.2 * ch, Math.sin(th) * rc);
     const la = th + Math.PI + 0.35;
-    const lr = R * (0.2 + 0.8 * ch);
-    outLook.set(Math.cos(la) * lr, y - (9 - 8 * ch), Math.sin(la) * lr);
+    const lr = R * (0.32 + 0.68 * ch);
+    outLook.set(Math.cos(la) * lr, y - (7.5 - 6.5 * ch), Math.sin(la) * lr);
     return ch;
   };
 

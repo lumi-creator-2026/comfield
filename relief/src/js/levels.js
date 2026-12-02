@@ -118,7 +118,7 @@ export function initLevels() {
         const b = anchors[k];
         // la descente ralentit au cœur de chaque chapitre (le temps de lire) et accélère entre deux
         const t = clamp((probe - a.y) / (b.y - a.y), 0, 1);
-        const e = t + (0.6 * Math.sin(2 * Math.PI * t)) / (2 * Math.PI);
+        const e = t + (0.45 * Math.sin(2 * Math.PI * t)) / (2 * Math.PI);
         depth = DEPTHS[a.lv] + (DEPTHS[b.lv] - DEPTHS[a.lv]) * e;
       }
     }
