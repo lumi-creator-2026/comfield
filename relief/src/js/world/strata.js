@@ -342,10 +342,11 @@ void main() {
 
   // contact : la roche se fend, la chaleur passe
   if (heat > 0.0) {
-    // quelques failles seulement, par plages, plus nombreuses près de la cuvette
-    float cr = 1.0 - smoothstep(0.0, 0.007 + fp * 0.3, abs(fbmAA(q * 0.2 + 4.0, fp * 0.2, 4)));
-    float spots = smoothstep(0.6, 0.78, vnoise(q * 0.045 + 11.0) + smoothstep(126.0, 140.0, dM) * 0.3);
-    c += vec3(1.0, 0.26, 0.04) * cr * spots * heat * 0.6 * (0.7 + 0.3 * sin(uTime * 0.8 + ang * 3.0));
+    // quelques failles, seulement dans la cuvette autour du cœur : un fil chaud et sa lueur douce
+    float fn = abs(fbmAA(q * 0.2 + 4.0, fp * 0.2, 4));
+    float cr = (1.0 - smoothstep(0.0, 0.006 + fp * 0.3, fn)) * 0.7 + exp(-fn * 40.0) * 0.22;
+    float spots = smoothstep(0.55, 0.75, vnoise(q * 0.045 + 11.0)) * smoothstep(127.0, 136.0, dM);
+    c += vec3(1.0, 0.26, 0.04) * cr * spots * heat * (0.7 + 0.3 * sin(uTime * 0.8 + ang * 3.0));
   }
 
   // l'air du puits : chaud et sombre en profondeur

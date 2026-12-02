@@ -6,4 +6,5 @@ export const state = {
   method: 0, // avancée de la méthode (0 → 1) : la veine de résine se dessine
   coreBeat: 0, // un choix dans le formulaire : le noyau bat plus fort
   coreBurst: 0, // la demande est envoyée : le noyau répond
+  heartbeat: 0, // chaque battement du noyau (pour le son)
 };

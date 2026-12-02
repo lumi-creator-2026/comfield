@@ -54,7 +54,7 @@ float fbm3(vec3 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += 
 `;
 
 /** Le mot « relief » en tubes, d'après les tracés exacts du logo (centré, 1 unité = 100 unités du logo). */
-function wordGeometry(radial) {
+function wordGeometry(radial, arcSeg) {
   const R = 0.3;
   const P = (x, y) => new Vector3((x - 1233) * U, -(y - 340) * U, 0);
   const lines = [
@@ -93,7 +93,7 @@ function wordGeometry(radial) {
       const t = degToRad(a0 + (a1 - a0) * (i / 32));
       pts.push(P(cx + r * Math.cos(t), cy + r * Math.sin(t)));
     }
-    parts.push(new TubeGeometry(new CatmullRomCurve3(pts), 64, R, radial, false));
+    parts.push(new TubeGeometry(new CatmullRomCurve3(pts), arcSeg, R, radial, false));
     cap(pts[0]);
     cap(pts[pts.length - 1]);
   }
@@ -327,6 +327,7 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
   group.add(burst);
   let kick = 0;
   let near = 0;
+  let lastPh = 0;
   let lastBeat = state.coreBeat || 0;
   let lastBurst = state.coreBurst || 0;
   const scr = new Vector3();
@@ -335,10 +336,11 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
   const word = new Group();
   const inner = new Group();
   word.add(inner);
-  const wGeo = wordGeometry(isMobile ? 12 : 22);
+  const wGeo = wordGeometry(isMobile ? 12 : 16, isMobile ? 40 : 48);
+  const lGeo = wordGeometry(isMobile ? 8 : 10, isMobile ? 32 : 40);
   const LAYERS = ['#FF5A1F', '#D9481A', '#9A3510', '#5A1C07'];
   const layers = LAYERS.map((hex, k) => {
-    const m = new Mesh(wGeo, new MeshStandardMaterial({ color: hex, roughness: 0.45, metalness: 0, emissive: new Color(hex), emissiveIntensity: 0.12 }));
+    const m = new Mesh(lGeo, new MeshStandardMaterial({ color: hex, roughness: 0.45, metalness: 0, emissive: new Color(hex), emissiveIntensity: 0.12 }));
     m.renderOrder = 4 - k;
     inner.add(m);
     return m;
@@ -399,6 +401,8 @@ export function makeCore({ isMobile, uniforms: TU, strata }) {
     heatU.value = kick * 0.9 + near * 0.35;
     // le cœur bat lentement : une montée, une retombée, un temps de repos
     const ph = (time * 0.42) % 1;
+    if (ph < lastPh) state.heartbeat = (state.heartbeat || 0) + 1;
+    lastPh = ph;
     const beat = Math.pow(Math.sin(Math.min(1, ph / 0.55) * Math.PI), 2);
     pulse.value += (beat - pulse.value) * (1 - Math.exp(-dt * 8));
     light.intensity = (420 + pulse.value * 380) * (1 + heatU.value * 0.8) * visU.value;

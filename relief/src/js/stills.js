@@ -1,9 +1,9 @@
 /**
  * LA VERSION FIXE — sans 3D (pas de WebGL) ou avec « réduire les animations ».
  *
- * Le même voyage, en six images photographiées dans le monde 3D : la surface
+ * Le même voyage, en sept images photographiées dans le monde 3D : la surface
  * à l'aube, le manifeste sous le rai de jour, les corniches des services, la
- * veine de la méthode, la géode, le cœur. Chaque section pose
+ * veine de la méthode, les niches des réalisations, la géode, le cœur. Chaque section pose
  * la sienne en fond, en fondu (aucun mouvement). Les images arrivent au fil
  * de la descente : seule la première est chargée d'emblée, la suivante juste
  * avant qu'on l'atteigne.
@@ -11,8 +11,8 @@
 import { $ } from './env.js';
 
 // strate (data-at, posé par levels.js) → image
-// (les réalisations gardent la roche de la méthode : les cartes des projets s'affichent par-dessus)
-const STILLS = ['surface', 'manifeste', 'services', 'methode', 'methode', 'offres', 'noyau', 'noyau'];
+// (les réalisations : les niches vides, éclairées — les cartes des projets s'affichent par-dessus)
+const STILLS = ['surface', 'manifeste', 'services', 'methode', 'realisations', 'offres', 'noyau', 'noyau'];
 const NAMES = [...new Set(STILLS)];
 
 export function initStills() {

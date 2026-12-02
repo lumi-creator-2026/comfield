@@ -9,6 +9,10 @@
  *    s'assourdit à mesure qu'on descend, et s'ouvre un peu quand on descend vite ;
  *  - une note grave et boisée à chaque nouvelle strate, plus basse en profondeur ;
  *  - au fond, un impact sourd : on a touché le fond.
+ *  - près du noyau, son battement (en même temps que la lumière) ; un choix
+ *    dans le formulaire le fait battre plus fort ;
+ *  - l'envoi de la demande : un souffle qui monte, un impact, des crépitements
+ *    de braises, puis trois notes qui remontent vers la surface.
  */
 import { gsap } from './scroll.js';
 import { $ } from './env.js';
@@ -74,6 +78,11 @@ export function initSound() {
   let on = false;
   let lastLevel = -1;
   let atEnd = false;
+  let white;
+  let lastHeart = state.heartbeat || 0;
+  let lastKick = state.coreBeat || 0;
+  let lastBurst = state.coreBurst || 0;
+  let ownClock = 0;
 
   const build = () => {
     ctx = new AC();
@@ -129,6 +138,67 @@ export function initSound() {
     wet.gain.value = 0.4;
     delay.connect(damp).connect(fb).connect(delay);
     damp.connect(wet).connect(master);
+
+    // bruit blanc (souffle, crépitements)
+    white = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const w = white.getChannelData(0);
+    for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
+  };
+
+  // un battement de cœur : deux coups sourds (le second plus doux), audibles aussi sur un petit haut-parleur
+  const heart = (amount) => {
+    if (!ctx || !on || amount <= 0) return;
+    const t = ctx.currentTime;
+    [
+      [0, 1],
+      [0.17, 0.62],
+    ].forEach(([at, k]) => {
+      [
+        [62, 36, 0.34],
+        [124, 72, 0.12],
+      ].forEach(([f0, f1, gain]) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f0, t + at);
+        osc.frequency.exponentialRampToValueAtTime(f1, t + at + 0.2);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t + at);
+        g.gain.linearRampToValueAtTime(gain * k * amount, t + at + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.34);
+        osc.connect(g).connect(master);
+        osc.start(t + at);
+        osc.stop(t + at + 0.4);
+      });
+    });
+  };
+
+  // un bruit filtré, court : souffle (bande qui monte) ou crépitement (aigu, très bref)
+  const noiseHit = (t, dur, type, f0, f1, gain, q = 0.9) => {
+    const src = ctx.createBufferSource();
+    src.buffer = white;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(master);
+    g.connect(delay);
+    src.start(t);
+    src.stop(t + dur + 0.05);
+  };
+
+  // la demande est envoyée : le souffle monte, le cœur s'embrase, les braises crépitent, le message remonte
+  const burst = () => {
+    if (!ctx || !on) return;
+    const t = ctx.currentTime;
+    noiseHit(t, 0.9, 'bandpass', 160, 1800, 0.16);
+    setTimeout(() => heart(1.4), 520);
+    for (let i = 0; i < 16; i++) noiseHit(t + 0.6 + Math.random() * 1.6, 0.05 + Math.random() * 0.05, 'highpass', 2500, 4200, 0.03 + Math.random() * 0.04, 0.7);
+    [7, 4, 0].forEach((lv, k) => setTimeout(() => tone(lv), 1150 + k * 170));
   };
 
   // une note boisée (marimba grave) : triangle + harmonique, attaque nette, longue chute
@@ -187,6 +257,9 @@ export function initSound() {
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setTargetAtTime(0.9, ctx.currentTime, 0.5);
     lastLevel = Math.round(state.level);
+    // (ce qui s'est passé son coupé ne rejoue pas d'un coup)
+    lastKick = state.coreBeat || 0;
+    lastBurst = state.coreBurst || 0;
     tone(lastLevel);
   };
 
@@ -224,6 +297,9 @@ export function initSound() {
   gsap.ticker.add(() => {
     const now = performance.now();
     const dt = Math.max(1, now - lastT) / 1000;
+    const hb = state.heartbeat || 0;
+    const beatNow = hb !== lastHeart;
+    lastHeart = hb;
     lastT = now;
     const v = Math.abs(scrollY - lastY) / dt;
     lastY = scrollY;
@@ -242,6 +318,23 @@ export function initSound() {
     const end = root.classList.contains('at-end');
     if (end && !atEnd) thud();
     atEnd = end;
+
+    // près du noyau, on l'entend battre (au rythme de sa lumière ; sans 3D, à son tempo)
+    const near = Math.max(0, Math.min(1, (lv - 5.2) / 0.8));
+    ownClock += dt;
+    const with3d = root.classList.contains('has-stage');
+    if (near > 0 && (with3d ? beatNow : ownClock > 2.38)) {
+      ownClock = 0;
+      heart(near * 0.9);
+    }
+    if ((state.coreBeat || 0) !== lastKick) {
+      lastKick = state.coreBeat;
+      heart(Math.max(near, 0.6) * 1.2);
+    }
+    if ((state.coreBurst || 0) !== lastBurst) {
+      lastBurst = state.coreBurst;
+      burst();
+    }
   });
 
   // onglet masqué : silence
