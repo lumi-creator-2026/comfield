@@ -366,7 +366,7 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
    * b : progression de la rupture (0 → 1). Les éclats cèdent, basculent et
    * tombent ; la poussière monte ; le puits apparaît.
    */
-  const update = ({ b, crack, time, dpr }) => {
+  const update = ({ b, fall: bf = b, crack, time, dpr }) => {
     dustUniforms.uB.value = b;
     dustUniforms.uDpr.value = dpr;
     const broken = b > 0.001;
@@ -376,9 +376,9 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
     for (const s of shards) {
       s.g.visible = broken;
       if (!broken) continue;
-      const t = clamp((b - s.delay) / 0.55, 0, 1);
+      const t = clamp((bf - s.delay) / 0.55, 0, 1);
       // un frémissement avant de céder, puis la chute (accélérée), en basculant
-      const pre = clamp(b / Math.max(s.delay, 0.01), 0, 1);
+      const pre = clamp(bf / Math.max(s.delay, 0.01), 0, 1);
       const shake = (1 - t) * pre * 0.04;
       const fall = t * t * 46 * s.fall;
       s.g.position.set(

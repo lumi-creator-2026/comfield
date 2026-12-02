@@ -352,7 +352,9 @@ void main() {
   // l'air du puits : chaud et sombre en profondeur
   float dist = length(vW - cameraPosition);
   float fog = 1.0 - exp(-dist * 0.017);
-  vec3 air = mix(vec3(0.02, 0.012, 0.009), vec3(0.22, 0.06, 0.015), heat) + uSunCol * day * 0.08;
+  // le jour éclaire l'air près de l'ouverture, pas au fond : en regardant vers le bas, le puits s'enfonce dans l'ombre
+  float below = max(0.0, cameraPosition.y - vW.y);
+  vec3 air = mix(vec3(0.02, 0.012, 0.009), vec3(0.22, 0.06, 0.015), heat) + uSunCol * day * 0.08 * exp(-below * 0.05);
   c = mix(c, air, fog * 0.8);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
@@ -480,7 +482,8 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   }
   const glass = !isMobile;
   const crystalMat = new MeshPhysicalMaterial({
-    color: '#ff6a2a',
+    // (sur mobile, sans transmission : un orange plus profond, sinon il pâlit au rose)
+    color: glass ? '#ff6a2a' : '#d9481a',
     roughness: 0.04,
     metalness: 0,
     clearcoat: 1,
@@ -488,10 +491,10 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     specularIntensity: 1,
     ior: 1.62,
     emissive: '#ff3a0a',
-    emissiveIntensity: glass ? 0.05 : 0.12,
+    emissiveIntensity: glass ? 0.05 : 0.06,
     flatShading: true,
     envMap: caveEnv,
-    envMapIntensity: 1.5,
+    envMapIntensity: glass ? 1.5 : 0.9,
     // sur grand écran : du verre (la paroi se voit à travers, teintée d'orange)
     transmission: glass ? 0.88 : 0,
     thickness: 1.3,
@@ -524,7 +527,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
       {
         vec3 vdir = normalize(vViewPosition);
         float fres = pow(1.0 - abs(dot(normal, vdir)), 2.5);
-        totalEmissiveRadiance += vec3(1.0, 0.42, 0.12) * fres * ${glass ? '0.7' : '1.3'} + vec3(0.45, 0.06, 0.01) * (1.0 - fres) * ${glass ? '0.15' : '0.5'};
+        totalEmissiveRadiance += vec3(1.0, 0.42, 0.12) * fres * ${glass ? '0.7' : '0.75'} + vec3(0.45, 0.06, 0.01) * (1.0 - fres) * ${glass ? '0.15' : '0.3'};
         // la lampe embrase les cristaux qu'elle approche
         vec3 dl = vCW - uLampPos;
         totalEmissiveRadiance += vec3(1.0, 0.5, 0.18) * uLamp * exp(-dot(dl, dl) / 18.0) * (0.6 + fres * 1.8);
@@ -610,6 +613,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   uniforms.uBeamO.value.copy(beamO);
   uniforms.uBeamD.value.copy(beamDir);
   uniforms.uBeamLen.value = beamLen;
+  const beamInside = { value: 0 };
   const beamGeo = new CylinderGeometry(2.2, 6.8, beamLen, 48, 1, true);
   beamGeo.translate(0, -beamLen / 2, 0);
   const beam = new Mesh(
@@ -620,7 +624,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
       side: DoubleSide,
       blending: AdditiveBlending,
       toneMapped: false,
-      uniforms: { uTime: TU.uTime, uSunCol: TU.uSunCol, uBeam: uniforms.uBeam, uLen: { value: beamLen } },
+      uniforms: { uTime: TU.uTime, uSunCol: TU.uSunCol, uBeam: uniforms.uBeam, uLen: { value: beamLen }, uInside: beamInside },
       vertexShader: /* glsl */ `
         uniform float uLen;
         varying vec3 vW;
@@ -637,6 +641,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
         uniform float uTime;
         uniform vec3 uSunCol;
         uniform float uBeam;
+        uniform float uInside;
         varying vec3 vW;
         varying vec3 vN;
         varying float vT;
@@ -647,7 +652,8 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
           float edge = pow(abs(dot(normalize(vN), V)), 1.4);
           // la poussière dérive dans la lumière
           float n = 0.55 + vnoise(vW.xz * 0.45 + vec2(0.0, uTime * 0.12)) * 0.6 + vnoise(vec2(vW.y * 0.3 - uTime * 0.2, vW.x * 0.4)) * 0.5;
-          float a = edge * smoothstep(0.0, 0.1, vT) * (1.0 - smoothstep(0.8, 1.0, vT)) * n * uBeam;
+          // dans la lumière, on ne voit plus le faisceau : à peine un voile (sinon tout l'écran blanchit)
+          float a = edge * smoothstep(0.0, 0.1, vT) * (1.0 - smoothstep(0.8, 1.0, vT)) * n * uBeam * (1.0 - 0.85 * uInside);
           gl_FragColor = vec4(uSunCol * 0.55, a);
         }`,
     })
@@ -822,6 +828,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
 
   let dustT = 0;
   const look = new Vector3();
+  const tmpB = new Vector3();
   const update = ({ dt, camera, ray, lampOn, method, dpr, visible, speed = 0 }) => {
     group.visible = visible;
     if (!visible) return;
@@ -838,6 +845,12 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     dustU.uDpr.value = dpr;
     uniforms.uMethod.value = method;
     uniforms.uBeam.value = 1;
+    // la caméra est-elle dans le faisceau ?
+    tmpB.copy(camera.position).sub(beamO);
+    const bt = Math.min(1, Math.max(0, tmpB.dot(beamDir) / beamLen));
+    const br = 2.2 + 4.6 * bt;
+    const bd = tmpB.addScaledVector(beamDir, -bt * beamLen).length();
+    beamInside.value = 1 - smoothstep(bd, br * 0.8, br * 1.7);
     // les pierres d'ambre s'allument quand la veine les atteint
     let lit = null;
     for (const b of beads) {

@@ -496,7 +496,8 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     TU.uCrack.value = crack;
     TU.uBreakP.value = clamp((p - 0.4) / 0.36, 0, 1);
     TU.uHeat.value = heat;
-    frac.update({ b, crack, time, dpr });
+    // (les derniers éclats finissent leur chute : au bas du plan, ils ont disparu dans le noir)
+    frac.update({ b, fall: Math.max(0, (p - 0.4) / 0.3), crack, time, dpr });
     monolith.float(ss(p, 0.36, 0.7), time);
 
     /* caméra */
