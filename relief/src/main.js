@@ -39,7 +39,7 @@ const pre = runPreloader(progress);
 const canvas = $('[data-world]');
 const cover = $('[data-cover]');
 const noStage = () => {
-  root.classList.add('no-stage', 'no-world');
+  root.classList.add('no-stage');
   progress.done('moteur');
   progress.done('scene');
 };

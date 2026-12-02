@@ -16,7 +16,6 @@ mkdirSync(out, { recursive: true });
 
 process.env.VITE_DEMO = '1';
 process.env.VITE_WEB3FORMS_KEY = '';
-process.env.VITE_NO_WORKER = '1'; // l'hébergement du prototype interdit les Web Workers
 
 async function buildPage(name) {
   const dir = resolve(tmp, name);

@@ -173,49 +173,6 @@ address { font-style: normal; }
   max-width: 16ch;
 }
 
-/* ---------- Effet signature : extrusion en relief ---------- */
-.relief-text {
-  --d-scroll: 1;
-  --d-hover: 1;
-  --d: calc(var(--d-scroll) * var(--d-hover));
-  transition: --d-hover 0.5s var(--ease-out);
-}
-.relief-text:hover { --d-hover: 1.45; }
-.relief-text .word__inner,
-.relief-text.no-split {
-  text-shadow:
-    calc(1px * var(--d)) calc(1px * var(--d)) 0 #ff5a1f,
-    calc(2px * var(--d)) calc(2px * var(--d)) 0 #ec511c,
-    calc(3px * var(--d)) calc(3px * var(--d)) 0 #d9481a,
-    calc(4px * var(--d)) calc(4px * var(--d)) 0 #b93e15,
-    calc(5px * var(--d)) calc(5px * var(--d)) 0 #9a3510,
-    calc(6px * var(--d)) calc(6px * var(--d)) 0 #7a2a0c;
-}
-.relief-text .is-accent .word__inner,
-.relief-text .hero__line--accent.no-split {
-  color: var(--accent);
-  text-shadow:
-    calc(1px * var(--d)) calc(1px * var(--d)) 0 #c9441a,
-    calc(2px * var(--d)) calc(2px * var(--d)) 0 #b23c15,
-    calc(3px * var(--d)) calc(3px * var(--d)) 0 #9a3510,
-    calc(4px * var(--d)) calc(4px * var(--d)) 0 #7a2a0c,
-    calc(5px * var(--d)) calc(5px * var(--d)) 0 #66230a,
-    calc(6px * var(--d)) calc(6px * var(--d)) 0 #521c08;
-}
-
-/* Mots découpés (titre du hero) : masque + translation verticale */
-.word {
-  display: inline-block;
-  vertical-align: top;
-  overflow: hidden;
-  /* marge pour ne pas couper l'extrusion pendant l'animation */
-  padding: 0.02em 0.12em 0.14em 0;
-  margin: -0.02em -0.12em -0.14em 0;
-}
-.word.is-open { overflow: visible; }
-.word__inner { display: inline-block; will-change: transform; }
-.js:not(.reduced) [data-split] .word__inner { transform: translateY(115%); }
-
 /* ---------- Boutons en relief ---------- */
 .btn {
   --shadow: var(--relief);
@@ -1816,7 +1773,6 @@ html:not(.js) .manifesto__title .w { opacity: 1; }
   background: #0a0a0c;
 }
 main, .footer { position: relative; z-index: 1; }
-.world-hover .cursor__ring::before { transform: scale(1.7); border-color: var(--accent); background: rgba(255, 90, 31, 0.12); }
 
 /* La navigation et le curseur prennent l'encre du palier en cours */
 .page-home .nav { --nav-ink: var(--nav-ink-now, #f4f1ec); }
@@ -2138,7 +2094,6 @@ main, .footer { position: relative; z-index: 1; }
 .grain { z-index: 0; }
 /* Une fois les animations finies, le texte quitte ses calques GPU :
    il retrouve un lissage net, au pixel près */
-.word.is-open .word__inner { will-change: auto; transform: none; }
 .work__track { will-change: auto; }
 @media (min-width: 960px) and (min-height: 620px) { .work__track { will-change: transform; } }
 img, video { image-rendering: auto; }

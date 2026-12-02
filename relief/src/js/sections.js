@@ -1,6 +1,5 @@
 import { gsap, ScrollTrigger, lenis } from './scroll.js';
 import { $, $$, clamp, finePointer, reducedMotion } from './env.js';
-import { state } from './state.js';
 
 /* ───────────── Titre du hero : révélé ligne par ligne (masque + easing expo) ───────────── */
 /**
@@ -183,7 +182,6 @@ export function initMethod() {
 
   const hiker = $('[data-trail-hiker]', section);
   const light = (p) => {
-    state.methodProgress = p;
     walk.style.strokeDashoffset = String(1 - p);
     stops.forEach((s) => s.classList.toggle('is-active', p >= +s.dataset.at - 0.03));
     // le marcheur avance au bout du tracé

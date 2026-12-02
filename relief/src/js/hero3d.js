@@ -545,7 +545,7 @@ const DIVE_UP = new Vector3(0, 0, -1);
      *  0,00 → 0,30  vue éclatée (les dalles se séparent) ;
      *  0,30 → 0,42  la caméra monte au-dessus : le logo, vu du dessus ;
      *  0,42 → 0,93  la caméra plonge et traverse les couches une à une ;
-     *  0,90 → 1,00  le noir, sous la dernière couche (le paysage apparaît dessous).
+     *  0,90 → 1,00  le noir, sous la dernière couche (la première strate apparaît dessous).
      */
     const p = reducedMotion ? 0 : scroll;
     const ex = easeInOut(smoothstep(p, 0.02, 0.3));
@@ -711,7 +711,7 @@ const DIVE_UP = new Vector3(0, 0, -1);
       introDone = false;
       slabs.forEach((m, k) => (m.userData.drop = 9 + k * 0.6));
     },
-    /** Le hero est-il à l'écran ? (sinon la scène dessine le paysage) */
+    /** Le hero est-il à l'écran ? (sinon la scène peut dessiner la galerie) */
     active() {
       if (reducedMotion) return false;
       if (!st) return true;
@@ -726,7 +726,7 @@ const DIVE_UP = new Vector3(0, 0, -1);
       pushCover();
       render(dt);
     },
-    /** La couverture de fin de plongée, pilotée aussi après le hero (le paysage apparaît dessous). */
+    /** La couverture de fin de plongée, pilotée aussi après le hero (la première strate apparaît dessous). */
     coverAfter(y) {
       if (!st) return;
       const fade = clamp((y - pinEnd) / (H * 0.45), 0, 1);
