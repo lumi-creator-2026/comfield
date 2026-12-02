@@ -49,6 +49,7 @@ import {
   SphereGeometry,
   TubeGeometry,
   Vector3,
+  Vector4,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { H0, plugR } from './config.js';
@@ -87,11 +88,35 @@ function ledge(dM) {
   };
   return sm(0, 0.04, f) * sm(0.9, 0.84, f) * (0.92 + 0.08 * Math.sin(f * Math.PI));
 }
+/** Les réalisations : quatre niches taillées dans la paroi de la salle (−90 m). */
+export const WORK = { d: 90, a0: 2.25, step: 0.5, n: 4, pw: 7.2, ph: 4.5 };
+/** Rayon de la paroi (régulière) dans la salle des réalisations. */
+export const workR = () => 9.6 * shaftF(WORK.d);
+const sm01 = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 /** Rayon de la paroi dans la direction a, à la profondeur dM (sans le grain). */
 export function wallR(a, dM) {
   const F = shaftF(dM);
   const lobe = 1 + (F - 1.04) * 0.18 * Math.sin(a * 3 + dM * 0.21) + (F - 1.04) * 0.1 * Math.sin(a * 5 - dM * 0.13);
-  return plugR(a) * F * lobe * (1 - 0.055 * ledge(dM));
+  let R = plugR(a) * F * lobe * (1 - 0.055 * ledge(dM));
+  // dans la salle des réalisations, la paroi est dressée (une surface régulière) et creusée de niches
+  const band = 1 - sm01(5, 9, Math.abs(dM - WORK.d));
+  if (band > 0) {
+    const Rw = workR();
+    R = R + (Rw - R) * band;
+    const dy = (dM - WORK.d) * K;
+    for (let i = 0; i < WORK.n; i++) {
+      let da = a - (WORK.a0 + i * WORK.step);
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      const ds = da * Rw;
+      const inX = 1 - sm01(WORK.pw / 2 + 0.05, WORK.pw / 2 + 0.45, Math.abs(ds));
+      const inY = 1 - sm01(WORK.ph / 2 + 0.05, WORK.ph / 2 + 0.45, Math.abs(dy));
+      R += 1.5 * inX * inY;
+    }
+  }
+  return R;
 }
 
 /** 0 dans les passages étroits, 1 au cœur d'une salle. */
@@ -114,7 +139,7 @@ const STRATA = [
   // méthode : roche rouille, résine
   { a: '#4a1e0d', b: '#6a2c12', acc: '#ff6a1f', key: '#ff8a50', keyAmt: 0.26, veins: 0.7, mica: 0.2, glow: 0.4 },
   // réalisations : roche orangée
-  { a: '#4a2214', b: '#6a301c', acc: '#ff5a1f', key: '#ff9a6a', keyAmt: 0.3, veins: 0.5, mica: 0.3, glow: 0.35 },
+  { a: '#3a1a10', b: '#552616', acc: '#ff5a1f', key: '#ff9a6a', keyAmt: 0.15, veins: 0.45, mica: 0.2, glow: 0.3 },
   // offres : la géode, sombre, pour que les cristaux brillent
   { a: '#241008', b: '#3a160b', acc: '#ff5a1f', key: '#ff7a3a', keyAmt: 0.3, veins: 0.6, mica: 0.25, glow: 0.5 },
   // contact : la chaleur du noyau
@@ -138,6 +163,7 @@ uniform vec3 uBeamO;
 uniform vec3 uBeamD;
 uniform float uBeamLen;
 uniform float uBeam;
+uniform vec4 uVit[4];
 varying vec3 vW;
 varying vec3 vN;
 ${GLSL_NOISE}
@@ -234,6 +260,11 @@ void main() {
     + uSunCol * day * fromTop * 0.7
     + vec3(1.0, 0.34, 0.09) * heat * (0.55 + 0.45 * clamp(-N.y + 0.4, 0.0, 1.0))
     + vec3(1.0, 0.72, 0.5) * lampFall * max(dot(N, L), 0.0);
+  // les vitrines des réalisations : leur lumière déborde sur la roche autour d'elles
+  for (int k = 0; k < 4; k++) {
+    vec3 dv = vW - uVit[k].xyz;
+    light += vec3(1.0, 0.5, 0.24) * uVit[k].w * 7.0 / (1.0 + dot(dv, dv) * 0.22);
+  }
   // le rai de jour qui tombe de l'ouverture : là où il touche la paroi, une flaque de lumière dorée
   vec3 bp = vW - uBeamO;
   float bt = dot(bp, uBeamD);
@@ -315,14 +346,15 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   group.visible = false;
 
   /* ── La paroi ── */
-  const SEG = isMobile ? 120 : 180;
+  const SEG = isMobile ? 160 : 300;
   const ys = [];
   {
     let y = H0 - 0.25;
     while (y > H0 - SHAFT_DEPTH) {
       ys.push(y);
       const dM = (H0 - y) / K;
-      const fine = dM > 41.5 && dM < 58.5;
+      // plus fin là où la paroi est taillée : les corniches des services, les niches des réalisations
+      const fine = (dM > 41.5 && dM < 58.5) || (dM > 84 && dM < 96);
       y -= fine ? (isMobile ? 0.2 : 0.13) : isMobile ? 0.62 : 0.45;
     }
     ys.push(H0 - SHAFT_DEPTH);
@@ -368,6 +400,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     uBeamD: { value: new Vector3(0, -1, 0) },
     uBeamLen: { value: 40 },
     uBeam: { value: 0 },
+    uVit: { value: [new Vector4(0, -999, 0, 0), new Vector4(0, -999, 0, 0), new Vector4(0, -999, 0, 0), new Vector4(0, -999, 0, 0)] },
   };
   const wall = new Mesh(
     geo,
@@ -883,6 +916,6 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     return ch;
   };
 
-  return { group, wall, crystals, uniforms, update, pose };
+  return { group, wall, crystals, uniforms, update, pose, rockMaterial: wall.material };
 }
 

@@ -2238,3 +2238,56 @@ html.is-opening .cursor { opacity: 0; }
 .has-stage .offer--featured .offer__card { background: linear-gradient(160deg, rgba(42, 23, 13, 0.88), rgba(23, 14, 9, 0.82) 65%); }
 /* le bandeau défilant devient une faille : son trait orange court sur la roche */
 .has-stage .ridge__text { paint-order: stroke; stroke: rgba(8, 5, 4, 0.55); stroke-width: 10px; }
+
+/* ---------- Réalisations : des vitrines dans la roche (le monde 3D les dessine) ---------- */
+/* la section s'épingle ; la caméra longe la paroi ; une légende par projet, en bas à gauche */
+.has-vitrines .work__pin { justify-content: space-between; }
+.has-vitrines .work__viewport { overflow: visible; padding: 0; margin: 0; }
+.has-vitrines .work__track {
+  transform: none !important;
+  display: block;
+  position: relative;
+  width: auto;
+  height: clamp(132px, 19vh, 180px);
+  padding: 0;
+}
+.has-vitrines .project {
+  position: absolute;
+  left: var(--gutter);
+  bottom: 0;
+  width: min(480px, calc(100% - var(--gutter) * 2));
+  padding: 18px 22px 20px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 30% 50%, rgba(8, 5, 4, 0.72), rgba(8, 5, 4, 0.35) 70%, transparent);
+  opacity: 0;
+  transform: translateY(16px);
+  pointer-events: none;
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
+}
+.has-vitrines .project.is-current,
+.has-vitrines .project:focus-visible { opacity: 1; transform: none; pointer-events: auto; }
+.has-vitrines .project__media { display: none; }
+.has-vitrines .project__meta { padding-top: 0; }
+.has-vitrines .project__meta::after {
+  content: 'Entrer dans le projet →';
+  grid-column: 2;
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.has-vitrines .project--cta .project__meta::after { content: 'Lancer mon projet →'; }
+.has-vitrines .project:focus-visible .project__media { outline: none; }
+.has-vitrines .project:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+/* le curseur devient « Voir » sur une vitrine du monde 3D */
+html.world-view .cursor .cursor__ring::before {
+  transform: scale(2.6);
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 1.5px 1.5px 0 var(--l3), 3px 3px 0 var(--l2), 4.5px 4.5px 0 var(--l1);
+}
+html.world-view .cursor .cursor__dot { opacity: 0; }
+html.world-view .cursor .cursor__label { opacity: 1; transform: scale(1); }
+html.world-view .work { cursor: none; }

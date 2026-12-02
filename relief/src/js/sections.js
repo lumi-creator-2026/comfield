@@ -228,6 +228,11 @@ export function initMethod() {
 }
 
 /* ───────────── Réalisations : galerie à l'horizontale + aperçu vidéo au survol ───────────── */
+// le défilement horizontal (cartes HTML) ; le monde 3D le remplace par ses vitrines (releaseWork)
+const workMM = gsap.matchMedia();
+export function releaseWork() {
+  workMM.revert();
+}
 export function initWork() {
   $$('[data-project]').forEach((card) => {
     const src = card.dataset.video;
@@ -267,7 +272,8 @@ export function initWork() {
     'click',
     (e) => {
       const card = e.target.closest('[data-project][data-poster]');
-      if (!card || e.defaultPrevented || document.documentElement.classList.contains('has-gallery')) return;
+      const rootCls = document.documentElement.classList;
+      if (!card || e.defaultPrevented || rootCls.contains('has-gallery') || rootCls.contains('has-vitrines')) return;
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || card.target === '_blank') return;
       const img = $('.project__media img', card);
       if (!img) return;
@@ -301,7 +307,7 @@ export function initWork() {
     true
   );
   // sur grand écran : la section s'épingle et la galerie défile à l'horizontale
-  gsap.matchMedia().add('(min-width: 960px) and (min-height: 620px)', () => {
+  workMM.add('(min-width: 960px) and (min-height: 620px)', () => {
     const distance = () => Math.max(0, track.scrollWidth - track.parentElement.clientWidth);
     const slide = gsap.to(track, {
       x: () => -distance(),

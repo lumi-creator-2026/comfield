@@ -59,6 +59,8 @@ import { makeSkyDome } from './skydome.js';
 import { makeMonolith, BOX } from './monolith.js';
 import { makeFracture } from './fracture.js';
 import { makeStrata } from './strata.js';
+import { makeVitrines } from './vitrines.js';
+import { releaseWork } from '../sections.js';
 import { state } from '../state.js';
 
 const { clamp, smoothstep, degToRad } = MathUtils;
@@ -211,6 +213,17 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
   const strata = await step('strates', () => makeStrata({ isMobile, uniforms: TU, renderer }));
   // le verre des cristaux : la paroi vue à travers, calculée à demi-résolution
   renderer.transmissionResolutionScale = 0.5;
+
+  /* ── Les réalisations : des vitrines dans la roche ── */
+  const vit = reducedMotion
+    ? null
+    : await step('vitrines', () => makeVitrines({ isMobile, uniforms: TU, strata, gsap, ScrollTrigger, onRelease: releaseWork }));
+  if (vit) {
+    scene.add(vit.group);
+    vit.setFov(() => camera.fov);
+  }
+  const vPos = new Vector3();
+  const vLook = new Vector3();
   scene.add(strata.group);
   const surfaceParts = [land.terrain, land.plain, land.stars, life.group, rays.sky, rays.motes, birds.mesh, monolith.group];
 
@@ -498,6 +511,15 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
       camLook.lerp(dLook, e);
       chamber *= e;
     }
+    // la salle des réalisations : la caméra longe la paroi, de vitrine en vitrine (et y plonge au clic)
+    const vw = vit ? vit.weight : 0;
+    if (vw > 0) {
+      vit.pose(vPos, vLook, isMobile);
+      const e = vw * vw * (3 - 2 * vw);
+      camPos.lerp(vPos, e);
+      camLook.lerp(vLook, e);
+    }
+    const plunging = vit ? vit.plunging : 0;
     // la main déplace un peu le point de vue (lourdement), surtout à la surface
     smoothP.lerp(pointer, 1 - Math.exp(-dt * (isMobile ? 1.2 : 2.2)));
     const surf = 1 - ss(p, 0.5, 0.75);
@@ -526,7 +548,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     }
     // l'objectif décalé du plan d'ouverture revient au centre pour la plongée ; dans les salles,
     // il se décale à nouveau : le texte à gauche, la paroi à regarder à droite
-    const shift = Math.max(1 - ss(p, 0.05, 0.4), chamber * 0.85);
+    const shift = Math.max(1 - ss(p, 0.05, 0.4), chamber * 0.85 * (1 - vw), vw * 0.75) * (1 - plunging);
     camera.setViewOffset(W, H, -shiftX * shift * W, shiftY * shift * H, W, H);
     camera.updateMatrixWorld();
 
@@ -534,7 +556,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     const v = dt > 0 ? prevPos.distanceTo(camera.position) / dt : 0;
     prevPos.copy(camera.position);
     speed += (Math.min(1, v / 40) - speed) * (1 - Math.exp(-dt * 6));
-    const caAmt = reducedMotion ? 0 : speed * 0.0022 + quake * 0.0012;
+    const caAmt = reducedMotion ? 0 : speed * 0.0022 + quake * 0.0012 + Math.sin(plunging * Math.PI) * 0.004;
     fx.ca.offset.set(caAmt, caAmt * 0.6);
 
     /* rayons, poussières, lampe */
@@ -575,6 +597,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
       speed,
       visible: broken || below,
     });
+    vit?.update({ dt, camera, lampOn: moved && !reducedMotion });
     // assez profond, la surface n'est plus visible : on ne la dessine plus
     const deep = camera.position.y < H0 - 16;
     if (deep !== wasDeep) {
@@ -589,7 +612,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
 
     // mise au point : le monolithe, puis ce qu'on regarde dans le puits
     if (fx.dof) {
-      const fd = below ? Math.max(4, camera.position.distanceTo(camLook) * 0.85) : camera.position.distanceTo(tmp.set(0, H0 + 7, 0));
+      const fd = below ? Math.max(4, camera.position.distanceTo(camLook) * (vw > 0.5 ? 1 : 0.85)) : camera.position.distanceTo(tmp.set(0, H0 + 7, 0));
       fx.dof.cocMaterial.focusDistance = fd;
       fx.dof.cocMaterial.focusRange = below ? 14 : 16;
     }
