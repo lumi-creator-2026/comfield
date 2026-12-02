@@ -133,7 +133,7 @@ void main() {
   if (uMix > 0.001) c = mix(c, texture2D(uVid, cover(uv, uVidRes)).rgb, uMix);
   // avant son arrivée, la vitrine n'est pas un écran éteint : un verre fumé, une lueur derrière
   vec2 dc = (vUv - vec2(0.5, 0.55)) * vec2(1.6, 1.0);
-  vec3 dormant = vec3(0.11, 0.05, 0.03) * (0.75 + 0.5 * vUv.y) + vec3(1.0, 0.48, 0.22) * exp(-dot(dc, dc) * 3.2) * 0.16;
+  vec3 dormant = vec3(0.06, 0.028, 0.018) * (0.75 + 0.5 * vUv.y) + vec3(1.0, 0.48, 0.22) * exp(-dot(dc, dc) * 3.2) * 0.11;
   c = mix(dormant / mix(0.42, 0.95, uActive), c, smoothstep(0.0, 0.3, t));
   // derrière une vitre : un peu éteinte au repos, allumée quand on la regarde, éclatante au survol
   c *= mix(0.42, 0.95, uActive) + uHover * 0.22;
@@ -147,8 +147,8 @@ void main() {
   float ey = min(vUv.y, 1.0 - vUv.y);
   c *= mix(0.55, 1.0, smoothstep(0.0, 0.12, min(ex, ey)) * (1.0 - uOpen) + uOpen);
   c += vec3(1.0, 0.75, 0.55) * band * 0.25;
-  float a = smoothstep(0.0, 0.35, t);
-  gl_FragColor = vec4(c * a, 1.0);
+  // (les colonnes pas encore tombées montrent le verre fumé, jamais du noir)
+  gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
 

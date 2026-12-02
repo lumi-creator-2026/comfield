@@ -97,6 +97,90 @@ const sm01 = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+/* ── La roche : un vrai relief (bancs durs en saillie, bancs tendres creusés, blocs, diaclases) ── */
+const hash3 = (x, y, z) => {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+/** Bruit de valeur 3D (lissé) : continu tout autour du puits (aucune couture). */
+function vnoise3(x, y, z) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const iz = Math.floor(z);
+  let fx = x - ix;
+  let fy = y - iy;
+  let fz = z - iz;
+  fx = fx * fx * (3 - 2 * fx);
+  fy = fy * fy * (3 - 2 * fy);
+  fz = fz * fz * (3 - 2 * fz);
+  const l = (a, b, t) => a + (b - a) * t;
+  const c = (dx, dy, dz) => hash3(ix + dx, iy + dy, iz + dz);
+  return l(
+    l(l(c(0, 0, 0), c(1, 0, 0), fx), l(c(0, 1, 0), c(1, 1, 0), fx), fy),
+    l(l(c(0, 0, 1), c(1, 0, 1), fx), l(c(0, 1, 1), c(1, 1, 1), fx), fy),
+    fz
+  );
+}
+// les bancs de roche, de la surface au fond : épaisseur (m) et dureté
+const BEDS = (() => {
+  const out = [];
+  let d = -2;
+  let s = 11;
+  const r = () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+  while (d < 160) {
+    const t = 1.1 + r() * 2.0;
+    out.push([d, t, r()]);
+    d += t;
+  }
+  return out;
+})();
+const bedAt = (d) => {
+  let lo = 0;
+  let hi = BEDS.length - 1;
+  while (lo < hi) {
+    const m = (lo + hi + 1) >> 1;
+    if (BEDS[m][0] <= d) lo = m;
+    else hi = m - 1;
+  }
+  return lo;
+};
+/**
+ * Le relief de la roche (unités, + = la paroi recule), hors des endroits taillés
+ * (corniches des services, niches des réalisations, bord de l'ouverture, fond de la cuvette).
+ */
+export function rockRelief(a, dM) {
+  const mask = sm01(0.5, 4, dM) * (1 - sm01(40, 42, dM) * sm01(60, 58.5, dM)) * (1 - sm01(82.5, 84.5, dM) * sm01(97.5, 95.5, dM)) * sm01(146, 139, dM);
+  if (mask <= 0.001) return 0;
+  const Rb = 9.6 * shaftF(dM);
+  const cx = Math.cos(a) * Rb;
+  const cz = Math.sin(a) * Rb;
+  // les limites des bancs ondulent doucement
+  const d = dM + (vnoise3(cx * 0.06, dM * 0.04, cz * 0.06) - 0.5) * 1.6;
+  const k = bedAt(d);
+  const [d0, t, hard] = BEDS[k];
+  const f = (d - d0) / t;
+  const vary = 0.5 + 0.5 * vnoise3(cx * 0.16, k * 1.7, cz * 0.16);
+  let r;
+  if (hard > 0.5) {
+    // banc dur : il avance, sa face est plane, ses arêtes ébréchées
+    const prof = sm01(0, 0.1, f) * sm01(1, 0.88, f);
+    r = -(hard - 0.3) * 1.05 * prof * vary;
+  } else {
+    // banc tendre : l'érosion l'a creusé en gorge
+    r = (0.5 - hard) * 1.2 * Math.sin(f * Math.PI) * (0.4 + 0.6 * vary);
+  }
+  // des blocs
+  const bn = vnoise3(cx * 0.32, dM * 0.42, cz * 0.32);
+  r += (Math.abs(bn * 2 - 1) - 0.5) * 0.6;
+  // des diaclases : de fines fissures verticales
+  const jn = vnoise3(cx * 0.22, dM * 0.05, cz * 0.22);
+  r += Math.max(0, 1 - Math.abs(jn - 0.5) / 0.05) * 0.45;
+  return r * mask;
+}
+
 /** Rayon de la paroi dans la direction a, à la profondeur dM (sans le grain). */
 export function wallR(a, dM) {
   const F = shaftF(dM);
@@ -122,7 +206,7 @@ export function wallR(a, dM) {
     // ailleurs, la paroi dressée garde des reliefs de taille
     R += band * (1 - near) * (0.22 * Math.sin(a * 17 + dM * 1.3) + 0.14 * Math.sin(a * 31 - dM * 2.3) + 0.1 * Math.sin(a * 7 + dM * 3.1));
   }
-  return R;
+  return R + rockRelief(a, dM);
 }
 
 /** Pour le cadrage : la même chose, en plus doux (entre deux salles, la caméra ne bascule jamais d'un coup). */
@@ -180,6 +264,7 @@ uniform vec4 uVit[4];
 uniform float uPulse;
 varying vec3 vW;
 varying vec3 vN;
+varying float vCav;
 ${GLSL_NOISE}
 ${GLSL_BUMP}
 const vec3 SA[7] = ${arr('a')};
@@ -225,7 +310,7 @@ void main() {
   vec3 col = mix(ca, cb, tint);
   // la pierre : de grandes plages, un grain fin, un réseau de fractures, des alvéoles
   float big = fbmAA(q * 0.11, fp * 0.11, 3);
-  float g = fbmAA(q * vec2(0.55, 0.9) + big * 3.0, fp * 0.9, 4);
+  float g = fbmAA(q * vec2(0.4, 1.0) + big * 1.2, fp * 0.9, 4);
   float grain = fbmAA(q * 3.1, fp * 3.1, 2);
   float frac = 1.0 - smoothstep(0.0, 0.03 + fp * 0.5, abs(fbmAA(q * 0.32 + 7.1, fp * 0.32, 4)));
   float pit = smoothstep(0.32, 0.42, fbmAA(q * 1.3 - 3.3, fp * 1.3, 3));
@@ -233,6 +318,19 @@ void main() {
   float onLedges = step(42.5, dM) * step(dM, 57.5);
   col *= 1.0 - (frac * 0.45 + pit * 0.25) * (1.0 - onLedges * 0.7);
   col *= 0.9 + 0.1 * smoothstep(0.0, 0.05, lf) * smoothstep(1.0, 0.95, lf);
+  // la roche de près : un grain de sable, de fines lamines, des coulures sombres sous les bancs
+  float nearR = 1.0 - smoothstep(0.012, 0.035, fp);
+  col *= 1.0 + (hash12(floor(q * 16.0)) - 0.5) * 0.22 * nearR;
+  float lam = smoothstep(0.32, 0.5, abs(fract(vW.y * 2.6 + wav * 0.4) - 0.5));
+  col *= 1.0 - lam * 0.07 * (1.0 - smoothstep(0.05, 0.12, fp));
+  float streak = vnoise(vec2(ang * rr * 1.3, vW.y * 0.05 + 3.0));
+  col *= 0.84 + 0.16 * smoothstep(0.2, 0.8, streak);
+  // l'ombre des creux, la lumière sur les arêtes qui avancent
+  float cavv = clamp(vCav, -1.0, 1.0);
+  col *= (1.0 - 0.55 * smoothstep(0.0, 0.9, cavv)) * (1.0 + 0.12 * smoothstep(0.0, 0.8, -cavv));
+  // une vraie pierre n'est pas un aplat de couleur : moins saturée, certains bancs plus gris
+  float bedGrey = hash12(vec2(floor(lay * 0.5), 9.1));
+  col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.66 + 0.24 * bedGrey);
 
   // services : quatre lits épais aux couleurs du relief, polis comme de la résine
   float band = 0.0;
@@ -253,7 +351,10 @@ void main() {
 
   // relief fin de la pierre (éclairé par la lampe)
   // le relief ne prend que les formes moyennes : le grain fin reste dans la couleur (pas de scintillement)
-  float hgt = g * 0.6 + big * 0.8 - frac * 0.25 - pit * 0.15 + band * 0.2;
+  // de près, un relief fin et anguleux (il s'efface au loin : aucun scintillement)
+  float nearB = 1.0 - smoothstep(0.02, 0.06, fp);
+  float rid = 1.0 - abs(fbmAA(q * 1.6 + 9.0, fp * 1.6, 3) * 2.0 - 1.0);
+  float hgt = g * 0.6 + big * 0.8 - frac * 0.25 - pit * 0.15 + band * 0.2 + rid * 0.5 * nearB;
   vec3 N = bumpNormal(normalize(vN), vW, hgt, 0.9 * (1.0 - smoothstep(0.02, 0.08, fp)) + 0.25);
   vec3 V = normalize(cameraPosition - vW);
 
@@ -268,7 +369,8 @@ void main() {
   float lampFall = uLamp * 26.0 / (1.0 + ld * ld * 0.35);
   float react = uLamp * exp(-ld * ld / 22.0);
   // la lumière de la salle : douce, venue d'en haut et un peu de côté (elle sculpte les lits)
-  float keyWrap = 0.35 + 0.65 * clamp(dot(N, normalize(vec3(0.3, 0.8, 0.2))) * 0.5 + 0.5, 0.0, 1.0);
+  // (plus directionnelle qu'enveloppante : le dessous des bancs tombe dans l'ombre, le relief se lit)
+  float keyWrap = 0.2 + 0.8 * pow(clamp(dot(N, normalize(vec3(0.3, 0.8, 0.2))) * 0.5 + 0.5, 0.0, 1.0), 2.2);
   vec3 light = amb
     + keyCol * keyWrap * (0.6 + 0.4 * g)
     + uSunCol * day * fromTop * 0.7
@@ -287,6 +389,9 @@ void main() {
   float pool = smoothstep(br + 1.6, br - 0.8, bd) * smoothstep(uBeamLen * 0.55, uBeamLen * 0.9, bt) * smoothstep(uBeamLen + 7.0, uBeamLen - 1.0, bt) * uBeam;
   light += uSunCol * pool * (1.2 + 0.6 * g) * (0.5 + 0.5 * max(dot(N, -uBeamD), 0.0));
   vec3 c = col * light + bandSelf;
+  // un reflet mat, sur les faces tournées vers la lumière de la salle
+  vec3 Hk = normalize(normalize(vec3(0.3, 0.8, 0.2)) + V);
+  c += keyCol * pow(max(dot(N, Hk), 0.0), 18.0) * 0.06 * (0.5 + g);
   // la lampe : un reflet humide sur la pierre polie
   vec3 H = normalize(L + V);
   c += vec3(1.0, 0.7, 0.5) * lampFall * pow(max(dot(N, H), 0.0), 24.0) * (0.025 + band * 0.35);
@@ -295,8 +400,9 @@ void main() {
   float vv = vW.y * 0.17 + wav * 0.06 + vnoise(q * 0.2) * 0.08;
   float vw = max(0.014, fwidth(vv) * 1.2);
   float vline = (1.0 - smoothstep(0.0, vw, abs(fract(vv) - 0.5))) * (0.014 / vw);
-  float vein = vline * veinAmt * smoothstep(4.0, 12.0, dM);
-  c += acc * vein * (0.12 + glowAmt * 0.5 + react * 1.5 + day * 0.6);
+  // (des veines minérales : discontinues, discrètes ; elles ne s'allument que sous la lampe)
+  float vein = vline * veinAmt * smoothstep(4.0, 12.0, dM) * smoothstep(0.42, 0.68, vnoise(q * 0.09 + 5.0));
+  c += acc * vein * (0.05 + glowAmt * 0.25 + react * 1.5 + day * 0.35);
   // le liseré des lits polis (services) attrape la lumière
   c += mix(acc, BRAND[3], 0.5) * bandEdge * (0.18 + react * 1.4 + keyWrap * 0.12);
 
@@ -337,7 +443,7 @@ void main() {
     float bd = dM + wav * 0.35 - BOUND[k];
     float lw = max(0.06, fwidth(dM) * 1.5);
     float line = exp(-bd * bd / (lw * lw)) * (0.06 / lw);
-    c += mix(SACC[k], vec3(1.0, 0.55, 0.25), 0.3) * line * (0.6 + react * 1.6 + 0.25 * sin(uTime * 0.9 + ang * 2.0));
+    c += mix(SACC[k], vec3(1.0, 0.55, 0.25), 0.3) * line * (0.32 + react * 1.6 + 0.12 * sin(uTime * 0.9 + ang * 2.0));
   }
 
   // contact : la roche se fend, la chaleur passe
@@ -380,6 +486,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   }
   const ROWS = ys.length - 1;
   const pos = [];
+  const cav = [];
   const idx = [];
   let s = 31;
   const rnd = () => {
@@ -392,8 +499,9 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     for (let i = 0; i <= SEG; i++) {
       const a = (i / SEG) * Math.PI * 2;
       // les salles ne sont pas des cylindres : la paroi ondule, se creuse, avance (et les corniches des services)
-      const R = wallR(a, dM) + (rnd() - 0.5) * 0.22;
+      const R = wallR(a, dM) + (rnd() - 0.5) * 0.1;
       pos.push(Math.cos(a) * R, y, Math.sin(a) * R);
+      cav.push(Math.max(-1, Math.min(1, rockRelief(a, dM) / 0.7)));
     }
   }
   for (let j = 0; j < ROWS; j++) {
@@ -405,6 +513,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   }
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aCav', new Float32BufferAttribute(cav, 1));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const uniforms = {
@@ -429,9 +538,12 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
       toneMapped: false,
       uniforms,
       vertexShader: /* glsl */ `
+        attribute float aCav;
         varying vec3 vW;
         varying vec3 vN;
+        varying float vCav;
         void main() {
+          vCav = aCav;
           vec4 w = modelMatrix * vec4(position, 1.0);
           vW = w.xyz;
           // la normale regarde vers l'intérieur du puits (vers la caméra)
@@ -556,7 +668,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   const put = (a, dM, len, spread) => {
     if (placed >= COUNT) return;
     // la base est prise dans la roche
-    const R = shaftR(dM) * 1.0;
+    const R = wallR(a, dM) * 0.995;
     const x = Math.cos(a) * R;
     const z = Math.sin(a) * R;
     const y = H0 - dM * K;
