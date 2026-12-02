@@ -208,7 +208,9 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
   scene.add(frac.group);
 
   /* ── Les strates : la coupe que l'on traverse sous la surface ── */
-  const strata = await step('strates', () => makeStrata({ isMobile, uniforms: TU }));
+  const strata = await step('strates', () => makeStrata({ isMobile, uniforms: TU, renderer }));
+  // le verre des cristaux : la paroi vue à travers, calculée à demi-résolution
+  renderer.transmissionResolutionScale = 0.5;
   scene.add(strata.group);
   const surfaceParts = [land.terrain, land.plain, land.stars, life.group, rays.sky, rays.motes, birds.mesh, monolith.group];
 
@@ -452,11 +454,13 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
     su.uTime.value = time;
     land.stars.visible = night > 0.02;
     sun.color.copy(sunC);
-    sun.intensity = sunInt * 1.7;
+    // sous terre, ni le soleil ni le ciel n'éclairent plus les objets
+    const underground = ss(H0 - camera.position.y, 3, 18);
+    sun.intensity = sunInt * 1.7 * (1 - underground);
     sun.position.set(dir3[0] * 60, H0 + dir3[1] * 60, dir3[2] * 60);
     sun.target.position.set(0, H0 + 6, 0);
     hemi.color.copy(hor).lerp(topC, 0.4).multiplyScalar(1.4);
-    hemi.intensity = 0.55 + amb * 0.7;
+    hemi.intensity = (0.55 + amb * 0.7) * (1 - underground * 0.9);
     // l'environnement des reflets suit l'aube (quelques fois, jamais à chaque image)
     if (Math.abs(dawn - lastEnvDawn) > 0.35 || (dawn === 2 && lastEnvDawn !== 2)) {
       lastEnvDawn = dawn;

@@ -21,7 +21,9 @@
  */
 import {
   AdditiveBlending,
+  BackSide,
   BufferAttribute,
+  CatmullRomCurve3,
   BufferGeometry,
   CircleGeometry,
   Color,
@@ -31,15 +33,21 @@ import {
   DynamicDrawUsage,
   Float32BufferAttribute,
   Group,
+  IcosahedronGeometry,
   InstancedMesh,
   MathUtils,
+  MeshStandardMaterial,
+  PMREMGenerator,
   Mesh,
   MeshPhysicalMaterial,
   Object3D,
   PointLight,
   Points,
   Quaternion,
+  Scene,
   ShaderMaterial,
+  SphereGeometry,
+  TubeGeometry,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -67,6 +75,25 @@ export function shaftF(dM) {
 }
 /** Rayon moyen du puits à une profondeur (m). */
 export const shaftR = (dM) => 9.6 * shaftF(dM);
+/** Services : quatre corniches de pierre qui avancent dans le puits (0 → 1 sur un lit). */
+function ledge(dM) {
+  if (dM < 42.5 || dM > 57.5) return 0;
+  const local = (dM - 43) / 3.6;
+  if (local < 0 || local > 4) return 0;
+  const f = local - Math.floor(local);
+  const sm = (a, b, x) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  return sm(0, 0.1, f) * sm(0.92, 0.8, f);
+}
+/** Rayon de la paroi dans la direction a, à la profondeur dM (sans le grain). */
+export function wallR(a, dM) {
+  const F = shaftF(dM);
+  const lobe = 1 + (F - 1.04) * 0.18 * Math.sin(a * 3 + dM * 0.21) + (F - 1.04) * 0.1 * Math.sin(a * 5 - dM * 0.13);
+  return plugR(a) * F * lobe * (1 - 0.055 * ledge(dM));
+}
+
 /** 0 dans les passages étroits, 1 au cœur d'une salle. */
 export function chamberAt(dM) {
   let c = 0;
@@ -89,7 +116,7 @@ const STRATA = [
   // réalisations : roche orangée
   { a: '#4a2214', b: '#6a301c', acc: '#ff5a1f', key: '#ff9a6a', keyAmt: 0.3, veins: 0.5, mica: 0.3, glow: 0.35 },
   // offres : la géode, sombre, pour que les cristaux brillent
-  { a: '#241008', b: '#3a160b', acc: '#ff5a1f', key: '#ff7a3a', keyAmt: 0.3, veins: 0.6, mica: 0.7, glow: 0.5 },
+  { a: '#241008', b: '#3a160b', acc: '#ff5a1f', key: '#ff7a3a', keyAmt: 0.3, veins: 0.6, mica: 0.25, glow: 0.5 },
   // contact : la chaleur du noyau
   { a: '#2a0904', b: '#4a1205', acc: '#ffb08a', key: '#ff5a1f', keyAmt: 0.5, veins: 1, mica: 0.1, glow: 1 },
 ];
@@ -107,6 +134,10 @@ uniform float uLamp;
 uniform float uMethod;
 uniform vec3 uSunCol;
 uniform vec3 uLampPos;
+uniform vec3 uBeamO;
+uniform vec3 uBeamD;
+uniform float uBeamLen;
+uniform float uBeam;
 varying vec3 vW;
 varying vec3 vN;
 ${GLSL_NOISE}
@@ -159,7 +190,8 @@ void main() {
   float frac = 1.0 - smoothstep(0.0, 0.03 + fp * 0.5, abs(fbmAA(q * 0.32 + 7.1, fp * 0.32, 4)));
   float pit = smoothstep(0.32, 0.42, fbmAA(q * 1.3 - 3.3, fp * 1.3, 3));
   col *= 0.72 + 0.5 * g + 0.25 * grain + 0.25 * big;
-  col *= 1.0 - frac * 0.45 - pit * 0.25;
+  float onLedges = step(42.5, dM) * step(dM, 57.5);
+  col *= 1.0 - (frac * 0.45 + pit * 0.25) * (1.0 - onLedges * 0.7);
   col *= 0.9 + 0.1 * smoothstep(0.0, 0.05, lf) * smoothstep(1.0, 0.95, lf);
 
   // services : quatre lits épais aux couleurs du relief, polis comme de la résine
@@ -172,14 +204,17 @@ void main() {
     float bf = fract(local);
     float inBand = step(0.0, local) * step(local, 4.0) * smoothstep(0.0, 0.04, bf) * smoothstep(0.9, 0.84, bf);
     band = inBand;
-    bandEdge = inBand * smoothstep(0.82, 0.86, bf) + inBand * (1.0 - smoothstep(0.04, 0.08, bf));
+    bandEdge = inBand * smoothstep(0.8, 0.86, bf) + inBand * (1.0 - smoothstep(0.04, 0.1, bf));
+    // l'arête est ébréchée par endroits
+    bandEdge *= smoothstep(-0.2, 0.15, vnoise(vec2(ang * rr * 0.8, float(bi) * 7.0)));
     col = mix(col, BRAND[bi] * (0.7 + 0.35 * g), inBand);
     bandSelf = BRAND[bi] * inBand * (0.16 + 0.1 * g);
   }
 
   // relief fin de la pierre (éclairé par la lampe)
-  float hgt = g * 0.6 + grain * 0.25 + big * 0.8 - frac * 0.3 - pit * 0.2 + band * 0.2;
-  vec3 N = bumpNormal(normalize(vN), vW, hgt, 1.3);
+  // le relief ne prend que les formes moyennes : le grain fin reste dans la couleur (pas de scintillement)
+  float hgt = g * 0.6 + big * 0.8 - frac * 0.25 - pit * 0.15 + band * 0.2;
+  vec3 N = bumpNormal(normalize(vN), vW, hgt, 0.9 * (1.0 - smoothstep(0.02, 0.08, fp)) + 0.25);
   vec3 V = normalize(cameraPosition - vW);
 
   // lumière : le jour qui tombe de l'ouverture, la lueur du noyau qui monte, la lampe de la main
@@ -199,23 +234,32 @@ void main() {
     + uSunCol * day * fromTop * 0.7
     + vec3(1.0, 0.34, 0.09) * heat * (0.55 + 0.45 * clamp(-N.y + 0.4, 0.0, 1.0))
     + vec3(1.0, 0.72, 0.5) * lampFall * max(dot(N, L), 0.0);
+  // le rai de jour qui tombe de l'ouverture : là où il touche la paroi, une flaque de lumière dorée
+  vec3 bp = vW - uBeamO;
+  float bt = dot(bp, uBeamD);
+  float br = mix(2.2, 6.8, clamp(bt / uBeamLen, 0.0, 1.0));
+  float bd = length(bp - uBeamD * bt);
+  float pool = smoothstep(br + 1.6, br - 0.8, bd) * smoothstep(uBeamLen * 0.55, uBeamLen * 0.9, bt) * smoothstep(uBeamLen + 7.0, uBeamLen - 1.0, bt) * uBeam;
+  light += uSunCol * pool * (1.2 + 0.6 * g) * (0.5 + 0.5 * max(dot(N, -uBeamD), 0.0));
   vec3 c = col * light + bandSelf;
   // la lampe : un reflet humide sur la pierre polie
   vec3 H = normalize(L + V);
-  c += vec3(1.0, 0.7, 0.5) * lampFall * pow(max(dot(N, H), 0.0), 24.0) * (0.06 + band * 0.4);
+  c += vec3(1.0, 0.7, 0.5) * lampFall * pow(max(dot(N, H), 0.0), 24.0) * (0.025 + band * 0.35);
 
   // veines de résine : fines, orange ; plus vives près de la lampe et du noyau
-  float vline = 1.0 - smoothstep(0.0, 0.014, abs(fract(vW.y * 0.17 + wav * 0.06 + vnoise(q * 0.2) * 0.08) - 0.5));
+  float vv = vW.y * 0.17 + wav * 0.06 + vnoise(q * 0.2) * 0.08;
+  float vw = max(0.014, fwidth(vv) * 1.2);
+  float vline = (1.0 - smoothstep(0.0, vw, abs(fract(vv) - 0.5))) * (0.014 / vw);
   float vein = vline * veinAmt * smoothstep(4.0, 12.0, dM);
-  c += acc * vein * (0.12 + glowAmt * 0.5 + react * 2.4 + day * 0.6);
+  c += acc * vein * (0.12 + glowAmt * 0.5 + react * 1.5 + day * 0.6);
   // le liseré des lits polis (services) attrape la lumière
-  c += acc * bandEdge * (0.05 + react * 1.2);
+  c += mix(acc, BRAND[3], 0.5) * bandEdge * (0.18 + react * 1.4 + keyWrap * 0.12);
 
   // mica : de minuscules éclats qui scintillent sous la lampe
   if (micaAmt > 0.01) {
     vec3 cell = floor(vW * 9.0);
     float m = hash12(cell.xy + cell.z * 7.31);
-    float spark = step(0.965, m) * pow(max(dot(N, H), 0.0), 18.0);
+    float spark = step(0.982, m) * pow(max(dot(N, H), 0.0), 18.0) * (1.0 - smoothstep(0.03, 0.07, fp));
     float tw = 0.6 + 0.4 * sin(uTime * 3.0 + m * 40.0);
     c += vec3(1.0, 0.86, 0.7) * spark * micaAmt * (lampFall * 1.4 + day * 0.4) * tw;
   }
@@ -258,13 +302,13 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function makeStrata({ isMobile, uniforms: TU }) {
+export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   const group = new Group();
   group.visible = false;
 
   /* ── La paroi ── */
   const SEG = isMobile ? 120 : 180;
-  const ROWS = isMobile ? 150 : 240;
+  const ROWS = isMobile ? 190 : 330;
   const pos = [];
   const idx = [];
   let s = 31;
@@ -275,12 +319,10 @@ export function makeStrata({ isMobile, uniforms: TU }) {
   for (let j = 0; j <= ROWS; j++) {
     const y = H0 - 0.25 - (j / ROWS) * SHAFT_DEPTH;
     const dM = (H0 - y) / K;
-    const F = shaftF(dM);
     for (let i = 0; i <= SEG; i++) {
       const a = (i / SEG) * Math.PI * 2;
-      // les salles ne sont pas des cylindres : la paroi ondule, se creuse, avance
-      const lobe = 1 + (F - 1.04) * 0.18 * Math.sin(a * 3 + dM * 0.21) + (F - 1.04) * 0.1 * Math.sin(a * 5 - dM * 0.13);
-      const R = plugR(a) * F * lobe + (rnd() - 0.5) * 0.22;
+      // les salles ne sont pas des cylindres : la paroi ondule, se creuse, avance (et les corniches des services)
+      const R = wallR(a, dM) + (rnd() - 0.5) * 0.22;
       pos.push(Math.cos(a) * R, y, Math.sin(a) * R);
     }
   }
@@ -303,6 +345,10 @@ export function makeStrata({ isMobile, uniforms: TU }) {
     uLamp: { value: 0 },
     uLampPos: { value: new Vector3(0, -999, 0) },
     uMethod: { value: 0 },
+    uBeamO: { value: new Vector3() },
+    uBeamD: { value: new Vector3(0, -1, 0) },
+    uBeamLen: { value: 40 },
+    uBeam: { value: 0 },
   };
   const wall = new Mesh(
     geo,
@@ -365,18 +411,53 @@ export function makeStrata({ isMobile, uniforms: TU }) {
   tip.translate(0, 1.31, 0);
   const crystalGeo = mergeGeometries([prism.toNonIndexed(), tip.toNonIndexed()]);
   crystalGeo.computeVertexNormals();
+  // l'environnement de la grotte (pour les reflets) : une pénombre chaude, quelques lueurs orange
+  let caveEnv = null;
+  if (renderer) {
+    const envScene = new Scene();
+    envScene.add(
+      new Mesh(
+        new SphereGeometry(10, 48, 24),
+        new ShaderMaterial({
+          side: BackSide,
+          uniforms: {},
+          vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: /* glsl */ `
+            varying vec3 vD;
+            void main() {
+              vec3 d = normalize(vD);
+              vec3 c = mix(vec3(0.1, 0.03, 0.01), vec3(0.02, 0.012, 0.01), smoothstep(-0.6, 0.8, d.y));
+              c += vec3(1.6, 0.5, 0.12) * pow(max(dot(d, normalize(vec3(0.3, -0.8, 0.4))), 0.0), 18.0) * 2.0;
+              c += vec3(1.2, 0.45, 0.15) * pow(max(dot(d, normalize(vec3(-0.7, 0.2, -0.5))), 0.0), 40.0) * 3.0;
+              c += vec3(1.0, 0.7, 0.45) * pow(max(dot(d, normalize(vec3(0.5, 0.6, -0.6))), 0.0), 60.0) * 2.5;
+              gl_FragColor = vec4(c, 1.0);
+            }`,
+        })
+      )
+    );
+    const pm = new PMREMGenerator(renderer);
+    caveEnv = pm.fromScene(envScene, 0, 0.1, 30).texture;
+    pm.dispose();
+  }
+  const glass = !isMobile;
   const crystalMat = new MeshPhysicalMaterial({
-    color: '#ff5a1f',
-    roughness: 0.06,
+    color: '#ff6a2a',
+    roughness: 0.04,
     metalness: 0,
     clearcoat: 1,
-    clearcoatRoughness: 0.03,
+    clearcoatRoughness: 0.02,
     specularIntensity: 1,
-    ior: 1.65,
+    ior: 1.62,
     emissive: '#ff3a0a',
-    emissiveIntensity: 0.12,
+    emissiveIntensity: glass ? 0.05 : 0.12,
     flatShading: true,
-    envMapIntensity: 0.2,
+    envMap: caveEnv,
+    envMapIntensity: 1.5,
+    // sur grand écran : du verre (la paroi se voit à travers, teintée d'orange)
+    transmission: glass ? 0.88 : 0,
+    thickness: 1.3,
+    attenuationColor: new Color('#ff4a12'),
+    attenuationDistance: 0.9,
   });
   // du verre : le cœur reste sombre et rouge, les arêtes s'allument (et brûlent près de la lampe)
   crystalMat.onBeforeCompile = (sh) => {
@@ -386,7 +467,7 @@ export function makeStrata({ isMobile, uniforms: TU }) {
       {
         vec3 vdir = normalize(vViewPosition);
         float fres = pow(1.0 - abs(dot(normal, vdir)), 2.5);
-        totalEmissiveRadiance += vec3(1.0, 0.42, 0.12) * fres * 1.3 + vec3(0.45, 0.06, 0.01) * (1.0 - fres) * 0.5;
+        totalEmissiveRadiance += vec3(1.0, 0.42, 0.12) * fres * ${glass ? '0.7' : '1.3'} + vec3(0.45, 0.06, 0.01) * (1.0 - fres) * ${glass ? '0.15' : '0.5'};
       }`
     );
   };
@@ -437,6 +518,120 @@ export function makeStrata({ isMobile, uniforms: TU }) {
   crystals.computeBoundingSphere();
   group.add(crystals);
 
+  /* ── Méthode : quatre pierres d'ambre, une par étape, posées sur la veine ── */
+  const beads = [];
+  for (let k = 0; k < 4; k++) {
+    const sd = 64 + k * 4;
+    const sphi = 0.6 + (sd - 62) * 0.36;
+    const r = wallR(sphi, sd) * 0.985;
+    const mat = new MeshStandardMaterial({ color: '#7a2a0c', roughness: 0.25, emissive: '#ff7a2a', emissiveIntensity: 0.15 });
+    const m = new Mesh(new IcosahedronGeometry(0.55, 2), mat);
+    m.position.set(Math.cos(sphi) * r, H0 - sd * K, Math.sin(sphi) * r);
+    m.userData.at = (sd - 62) / 16;
+    m.userData.on = 0;
+    group.add(m);
+    beads.push(m);
+  }
+  const beadLight = new PointLight('#ff8a3a', 0, 14, 1.6);
+  group.add(beadLight);
+
+  /* ── Manifeste : un rai de jour tombe de l'ouverture et traverse la salle ── */
+  const beamHitA = 5.64;
+  const beamHit = new Vector3(Math.cos(beamHitA) * wallR(beamHitA, 36), H0 - 36 * K, Math.sin(beamHitA) * wallR(beamHitA, 36));
+  const beamO = new Vector3(Math.cos(beamHitA + Math.PI) * 4.5, H0 - 0.3, Math.sin(beamHitA + Math.PI) * 4.5);
+  const beamDir = beamHit.clone().sub(beamO);
+  const beamLen = beamDir.length();
+  beamDir.normalize();
+  uniforms.uBeamO.value.copy(beamO);
+  uniforms.uBeamD.value.copy(beamDir);
+  uniforms.uBeamLen.value = beamLen;
+  const beamGeo = new CylinderGeometry(2.2, 6.8, beamLen, 48, 1, true);
+  beamGeo.translate(0, -beamLen / 2, 0);
+  const beam = new Mesh(
+    beamGeo,
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      blending: AdditiveBlending,
+      toneMapped: false,
+      uniforms: { uTime: TU.uTime, uSunCol: TU.uSunCol, uBeam: uniforms.uBeam, uLen: { value: beamLen } },
+      vertexShader: /* glsl */ `
+        uniform float uLen;
+        varying vec3 vW;
+        varying vec3 vN;
+        varying float vT;
+        void main() {
+          vT = -position.y / uLen;
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          vW = w.xyz;
+          vN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uSunCol;
+        uniform float uBeam;
+        varying vec3 vW;
+        varying vec3 vN;
+        varying float vT;
+        ${GLSL_NOISE}
+        void main() {
+          vec3 V = normalize(cameraPosition - vW);
+          // un volume : dense au cœur, transparent sur les bords
+          float edge = pow(abs(dot(normalize(vN), V)), 1.4);
+          // la poussière dérive dans la lumière
+          float n = 0.55 + vnoise(vW.xz * 0.45 + vec2(0.0, uTime * 0.12)) * 0.6 + vnoise(vec2(vW.y * 0.3 - uTime * 0.2, vW.x * 0.4)) * 0.5;
+          float a = edge * smoothstep(0.0, 0.1, vT) * (1.0 - smoothstep(0.8, 1.0, vT)) * n * uBeam;
+          gl_FragColor = vec4(uSunCol * 0.55, a);
+        }`,
+    })
+  );
+  beam.position.copy(beamO);
+  beam.quaternion.setFromUnitVectors(new Vector3(0, -1, 0), beamDir);
+  beam.renderOrder = 6;
+  beam.frustumCulled = false;
+  group.add(beam);
+
+  /* ── Manifeste : des racines pendent du plafond de la salle ── */
+  const rootGeos = [];
+  const ROOTS = isMobile ? 16 : 38;
+  for (let i = 0; i < ROOTS; i++) {
+    const a = rnd() * Math.PI * 2;
+    const d0 = 17 + rnd() * 5;
+    const r0 = wallR(a, d0) * 0.98;
+    const len = 2.5 + rnd() * 5.5;
+    const start = new Vector3(Math.cos(a) * r0, H0 - d0 * K, Math.sin(a) * r0);
+    const pts = [start];
+    const inward = new Vector3(-Math.cos(a), 0, -Math.sin(a));
+    for (let k = 1; k <= 4; k++) {
+      const t = k / 4;
+      pts.push(
+        start
+          .clone()
+          .addScaledVector(inward, t * (0.6 + rnd() * 0.8))
+          .add(new Vector3((rnd() - 0.5) * 0.5 * t, -len * t, (rnd() - 0.5) * 0.5 * t))
+      );
+    }
+    const g = new TubeGeometry(new CatmullRomCurve3(pts), 14, 0.04 + rnd() * 0.09, 5, false);
+    // la racine s'affine vers le bas
+    const pa = g.attributes.position;
+    const center = new Vector3();
+    const v = new Vector3();
+    const path = new CatmullRomCurve3(pts);
+    for (let k = 0; k < pa.count; k++) {
+      const seg = Math.floor(k / 6) / 14;
+      path.getPoint(Math.min(1, seg), center);
+      v.fromBufferAttribute(pa, k).sub(center).multiplyScalar(1 - seg * 0.75).add(center);
+      pa.setXYZ(k, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+    rootGeos.push(g);
+  }
+  const roots = new Mesh(mergeGeometries(rootGeos), new MeshStandardMaterial({ color: '#2e1c12', roughness: 0.92 }));
+  roots.frustumCulled = false;
+  group.add(roots);
+
   /* ── Lumières : la lampe de la main, la chaleur du fond ── */
   const lamp = new PointLight('#ffb27a', 0, 30, 1.6);
   group.add(lamp);
@@ -458,7 +653,18 @@ export function makeStrata({ isMobile, uniforms: TU }) {
   const dPosAttr = new BufferAttribute(dPos, 3).setUsage(DynamicDrawUsage);
   dGeo.setAttribute('position', dPosAttr);
   dGeo.setAttribute('aSeed', new BufferAttribute(dSeed, 1));
-  const dustU = { uDpr: { value: 1 }, uLampPos: uniforms.uLampPos, uLamp: uniforms.uLamp, uTime: TU.uTime, uDay: uniforms.uDay, uTop: uniforms.uTop };
+  const dustU = {
+    uDpr: { value: 1 },
+    uLampPos: uniforms.uLampPos,
+    uLamp: uniforms.uLamp,
+    uTime: TU.uTime,
+    uDay: uniforms.uDay,
+    uTop: uniforms.uTop,
+    uBeamO: uniforms.uBeamO,
+    uBeamD: uniforms.uBeamD,
+    uBeamLen: uniforms.uBeamLen,
+    uBeam: uniforms.uBeam,
+  };
   const dust = new Points(
     dGeo,
     new ShaderMaterial({
@@ -475,14 +681,22 @@ export function makeStrata({ isMobile, uniforms: TU }) {
         uniform float uTime;
         uniform float uDay;
         uniform float uTop;
+        uniform vec3 uBeamO;
+        uniform vec3 uBeamD;
+        uniform float uBeamLen;
+        uniform float uBeam;
         varying float vA;
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vec3 bp = position - uBeamO;
+          float bt = clamp(dot(bp, uBeamD), 0.0, uBeamLen);
+          float br = mix(2.2, 6.8, bt / uBeamLen);
+          float inBeam = smoothstep(br, br * 0.4, length(bp - uBeamD * bt)) * uBeam;
           float dl = length(position - uLampPos);
           float depth = (uTop - position.y) / ${K.toFixed(3)};
           float tw = 0.6 + 0.4 * sin(uTime * (0.8 + aSeed) + aSeed * 30.0);
           // visibles dans la lumière : celle de la lampe, celle du jour en haut, la lueur du fond
-          vA = (uLamp * exp(-dl * dl / 30.0) * 0.9 + exp(-depth * 0.09) * uDay * 0.25 + smoothstep(90.0, 125.0, depth) * 0.3) * tw;
+          vA = (uLamp * exp(-dl * dl / 30.0) * 0.9 + exp(-depth * 0.09) * uDay * 0.25 + inBeam * 1.3 + smoothstep(90.0, 125.0, depth) * 0.3) * tw;
           gl_PointSize = (1.4 + aSeed * 2.2) * uDpr * clamp(10.0 / -mv.z, 0.4, 2.2);
           gl_Position = projectionMatrix * mv;
         }`,
@@ -525,6 +739,19 @@ export function makeStrata({ isMobile, uniforms: TU }) {
     if (!visible) return;
     dustU.uDpr.value = dpr;
     uniforms.uMethod.value = method;
+    uniforms.uBeam.value = 1;
+    // les pierres d'ambre s'allument quand la veine les atteint
+    let lit = null;
+    for (const b of beads) {
+      const target = method >= b.userData.at - 0.01 ? 1 : 0;
+      b.userData.on += (target - b.userData.on) * (1 - Math.exp(-dt * 4));
+      const on = b.userData.on;
+      b.material.emissiveIntensity = 0.15 + on * 3.2;
+      b.scale.setScalar(0.75 + on * 0.35 + on * Math.sin(performance.now() * 0.002 + b.userData.at * 9) * 0.04);
+      if (on > 0.5) lit = b;
+    }
+    beadLight.intensity = lit ? 30 : 0;
+    if (lit) beadLight.position.copy(lit.position).multiplyScalar(0.92);
     // la lampe suit la main (plus lourdement qu'à la surface : on est sous terre)
     let target = 0;
     if (lampOn && ray && hitWall(ray, lamp.position)) {
@@ -556,7 +783,7 @@ export function makeStrata({ isMobile, uniforms: TU }) {
       const rel = dPos[k + 1] - cy;
       if (rel < -16) dPos[k + 1] += 32;
       else if (rel > 16) dPos[k + 1] -= 32;
-      const R = shaftR(clamp((H0 - dPos[k + 1]) / K, 0, 130)) * 0.85;
+      const R = shaftR(clamp((H0 - dPos[k + 1]) / K, 0, 130)) * 0.9;
       const r = Math.hypot(dPos[k], dPos[k + 2]);
       if (r > R) {
         dPos[k] *= (R / r) * 0.5;

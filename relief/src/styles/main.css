@@ -2228,7 +2228,7 @@ html.is-opening .cursor { opacity: 0; }
   z-index: -1;
   inset: -18% -14% -20% -14%;
   pointer-events: none;
-  background: radial-gradient(ellipse 62% 60% at 34% 50%, rgba(8, 5, 4, 0.7), rgba(8, 5, 4, 0.36) 52%, transparent 80%);
+  background: radial-gradient(ellipse 72% 66% at 44% 52%, rgba(8, 5, 4, 0.72), rgba(8, 5, 4, 0.4) 55%, transparent 82%);
 }
 .has-stage .stop__title, .has-stage .stop__text, .has-stage .stop__alt { text-shadow: 0 1px 14px rgba(8, 5, 4, 0.9), 0 0 2px rgba(8, 5, 4, 0.8); }
 /* les quatre métiers : des lames de pierre posées sur la paroi (opaques : elles s'empilent) */
