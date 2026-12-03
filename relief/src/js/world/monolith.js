@@ -23,6 +23,8 @@ const BEVEL = 0.075 * S;
 const T = DEPTH + BEVEL * 2;
 const GAP = 0.07 * S;
 const COLORS = ['#5A1C07', '#9A3510', '#D9481A', '#FF5A1F', '#FFB08A', '#F4F1EC'];
+/** Le monolithe tourne un peu son flanc vers la caméra : on voit l'épaisseur des dalles et la lumière entre elles. */
+export const MONO_YAW = -0.46;
 /** Profondeur totale de la pile (avant-arrière). */
 export const STACK = 6 * T + 5 * GAP;
 /** Boîte englobante (pour l'ombre portée sur le sol). */
@@ -49,6 +51,7 @@ export function makeMonolith({ isMobile, sunView, sunCol }) {
   const group = new Group();
   // la pile tient debout : le bas de la grande dalle touche le sol
   group.position.set(0, H0 + HALF, 0);
+  group.rotation.y = MONO_YAW;
 
   const backlight = { value: 1 };
   const slabs = COLORS.map((hex, k) => {

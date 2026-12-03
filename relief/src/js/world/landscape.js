@@ -143,6 +143,7 @@ export async function makeLandscape({ isMobile }) {
       // le monolithe (boîte englobante) : son ombre portée
       uMonoMin: { value: new Vector3(-4.2, H0, -2.2) },
       uMonoMax: { value: new Vector3(4.2, H0 + 8.4, 2.2) },
+      uMonoYaw: { value: 0 },
     },
     vertexShader: /* glsl */ `
       attribute float aHeight;
@@ -220,6 +221,7 @@ export async function makeLandscape({ isMobile }) {
       uniform vec2 uSeeds[${SEEDS_N}];
       uniform vec3 uMonoMin;
       uniform vec3 uMonoMax;
+      uniform float uMonoYaw;
       varying vec3 vW;
       varying vec3 vRest;
       varying vec3 vN;
@@ -248,7 +250,12 @@ export async function makeLandscape({ isMobile }) {
       }
       // l'ombre du monolithe : le rayon vers le soleil traverse-t-il sa boîte ?
       float monoShadow(vec3 p) {
-        vec3 inv = 1.0 / uSunDir;
+        // dans le repère du monolithe (il est tourné autour de la verticale)
+        float cy = cos(uMonoYaw);
+        float sy = sin(uMonoYaw);
+        p = vec3(cy * p.x - sy * p.z, p.y, sy * p.x + cy * p.z);
+        vec3 sd = vec3(cy * uSunDir.x - sy * uSunDir.z, uSunDir.y, sy * uSunDir.x + cy * uSunDir.z);
+        vec3 inv = 1.0 / sd;
         vec3 t0 = (uMonoMin - p) * inv;
         vec3 t1 = (uMonoMax - p) * inv;
         vec3 tn = min(t0, t1);

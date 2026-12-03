@@ -56,7 +56,7 @@ import { makeLife } from './life.js';
 import { makeLight } from './light.js';
 import { makeBirds } from './birds.js';
 import { makeSkyDome } from './skydome.js';
-import { makeMonolith, BOX } from './monolith.js';
+import { makeMonolith, BOX, MONO_YAW } from './monolith.js';
 import { makeFracture } from './fracture.js';
 import { makeStrata } from './strata.js';
 import { makeVitrines } from './vitrines.js';
@@ -205,6 +205,7 @@ export async function createJourney({ renderer, isMobile, reducedMotion, manager
   scene.add(monolith.group);
   TU.uMonoMin.value.copy(BOX.min);
   TU.uMonoMax.value.copy(BOX.max);
+  TU.uMonoYaw.value = MONO_YAW;
 
   /* ── La fracture et le puits ── */
   const frac = await step('fracture', () => makeFracture({ land, isMobile, uniforms: TU }));
