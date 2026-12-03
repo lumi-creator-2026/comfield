@@ -1,0 +1,36 @@
+/* BRUME — design tokens. Mirrors src/lib/tokens.ts */
+:root {
+  --night: #0d1b1e;
+  --sea: #2e4a50;
+  --mist: #c9d2d1;
+  --sand: #e9e1d3;
+  --ember: #c8643b;
+
+  /* live surfaces — rewritten by the Rituel slider (heat) */
+  --bg: var(--night);
+  --surface: var(--sea);
+  --heat: 0;
+
+  --ink: var(--sand);
+  --ink-soft: rgba(233, 225, 211, 0.72); /* AA on --night: 10.9:1 */
+  --ink-faint: rgba(233, 225, 211, 0.5);
+  --line: rgba(201, 210, 209, 0.28);
+
+  --serif: 'Instrument Serif', 'Times New Roman', serif;
+  --sans: 'Inter Tight Variable', 'Inter Tight', system-ui, sans-serif;
+
+  --ease: cubic-bezier(0.65, 0, 0.35, 1);
+  --d-s: 0.6s;
+  --d-m: 1.2s;
+  --d-l: 1.8s;
+
+  --gutter: clamp(16px, 3.2vw, 48px);
+  --horizon: 58%;
+
+  --fs-mega: clamp(5.5rem, 18vw, 20rem);
+  --fs-display: clamp(4rem, 13vw, 14rem);
+  --fs-title: clamp(3.2rem, 9vw, 9rem);
+  --fs-lead: clamp(1.6rem, 3.6vw, 3.4rem);
+  --fs-body: clamp(0.95rem, 1.05vw, 1.08rem);
+  --fs-small: 0.75rem;
+}

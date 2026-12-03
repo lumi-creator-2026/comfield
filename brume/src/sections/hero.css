@@ -1,0 +1,57 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  height: 100svh;
+  min-height: 560px;
+  overflow: hidden;
+}
+.hero__kicker {
+  position: absolute; left: var(--gutter); top: calc(var(--horizon) - 34vh);
+  max-width: 34ch; margin: 0;
+}
+.hero__title {
+  position: absolute; left: 0; right: 0;
+  bottom: calc(100% - var(--horizon));
+  margin: 0; display: flex; justify-content: center;
+  font-size: var(--fs-mega);
+  line-height: 0.74;
+  letter-spacing: -0.035em;
+  color: var(--sand);
+  white-space: nowrap;
+  /* letters rise out of the sea: clipped at the horizon */
+  overflow: hidden;
+  padding-top: 0.12em;
+}
+.hero__char { display: inline-block; will-change: transform; }
+.hero__char > span { display: inline-block; will-change: transform, filter, opacity; }
+.hero__char.italic { margin: 0 -0.02em 0 0.01em; }
+.hero__meta {
+  position: absolute; left: var(--gutter); right: var(--gutter); top: calc(var(--horizon) + 4.5vh);
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: var(--fs-small); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-soft);
+}
+.hero__meta p { margin: 0; }
+.hero__rating .serif { font-size: 1.5rem; letter-spacing: 0; text-transform: none; color: var(--ink); margin-right: 4px; }
+.hero__scroll {
+  position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  font-size: var(--fs-small); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-soft);
+}
+.hero__scroll span { white-space: nowrap; }
+.hero__scroll i { display: block; width: 1px; height: 46px; background: var(--line); position: relative; overflow: hidden; }
+.hero__scroll i::after {
+  content: ''; position: absolute; left: 0; top: -50%; width: 1px; height: 50%; background: var(--sand);
+  animation: drip 2.4s var(--ease) infinite;
+}
+@keyframes drip { 0% { transform: translateY(0); } 100% { transform: translateY(300%); } }
+
+@media (max-width: 700px) {
+  .hero__kicker { top: 96px; max-width: 18ch; }
+  .hero__title { font-size: 29vw; }
+  .hero__meta { flex-direction: column; gap: 8px; top: auto; bottom: 150px; }
+}
+
+/* soft scrims keep the small type AA-legible over the sky and the sea */
+.hero::before, .hero::after { content: ''; position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none; }
+.hero::before { top: 0; height: 30%; background: linear-gradient(rgba(13, 27, 30, 0.55), transparent); }
+.hero::after { bottom: 0; height: 45%; background: linear-gradient(transparent, rgba(13, 27, 30, 0.6)); }
