@@ -103,7 +103,7 @@ const hash3 = (x, y, z) => {
   return s - Math.floor(s);
 };
 /** Bruit de valeur 3D (lissé) : continu tout autour du puits (aucune couture). */
-function vnoise3(x, y, z) {
+export function vnoise3(x, y, z) {
   const ix = Math.floor(x);
   const iy = Math.floor(y);
   const iz = Math.floor(z);

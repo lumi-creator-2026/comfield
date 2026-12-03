@@ -32,11 +32,57 @@ import {
   Vector3,
 } from 'three';
 import { H0, plugR } from './config.js';
-import { K, wallR } from './strata.js';
+import { K, wallR, vnoise3 } from './strata.js';
 import { CORE_D, CORE_R } from './core.js';
 import { state } from '../state.js';
 
 const { clamp, smoothstep } = MathUtils;
+
+const ROCK_NOISE = /* glsl */ `
+float rh3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float rn3(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(rh3(i), rh3(i + vec3(1, 0, 0)), f.x), mix(rh3(i + vec3(0, 1, 0)), rh3(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(rh3(i + vec3(0, 0, 1)), rh3(i + vec3(1, 0, 1)), f.x), mix(rh3(i + vec3(0, 1, 1)), rh3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+`;
+/** La matière d'une cassure de roche, attachée à l'éclat (elle tourne avec lui) : grain, lits, fissures, relief fin. */
+const rockDetail = (sh) => {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vLoc;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vLoc;\n' + ROCK_NOISE)
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      {
+        float n1 = rn3(vLoc * 3.1);
+        float n2 = rn3(vLoc * 11.0 + 4.0);
+        float lits = 0.5 + 0.5 * sin(vLoc.y * 9.0 + rn3(vLoc * 1.3) * 4.0);
+        diffuseColor.rgb *= (0.7 + 0.45 * n1 + 0.16 * (n2 - 0.5)) * (0.9 + 0.12 * lits);
+        float crk = 1.0 - smoothstep(0.0, 0.03, abs(rn3(vLoc * 1.6 + 9.0) - 0.5));
+        diffuseColor.rgb *= 1.0 - crk * 0.5;
+      }`
+    )
+    .replace(
+      '#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>
+      {
+        float hb = rn3(vLoc * 4.6) * 0.65 + rn3(vLoc * 14.0) * 0.35;
+        vec3 dpx = dFdx(-vViewPosition);
+        vec3 dpy = dFdy(-vViewPosition);
+        float dhx = dFdx(hb);
+        float dhy = dFdy(hb);
+        vec3 r1 = cross(dpy, normal);
+        vec3 r2 = cross(normal, dpx);
+        float det = dot(dpx, r1);
+        vec3 grd = sign(det) * (dhx * r1 + dhy * r2);
+        normal = normalize(abs(det) * normal - grd * 0.22);
+      }`
+    );
+};
+
 const sstep = (a, b, x) => smoothstep(x, a, b);
 
 function rng(seed) {
@@ -122,6 +168,8 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
   });
   // les flancs : terre humide et racines en haut, roche litée dessous ; la chaleur du fond les rougit
   const sideMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true });
+  sideMat.onBeforeCompile = rockDetail;
+  sideMat.customProgramCacheKey = () => 'relief-shard-rock';
 
   /* ── Les éclats ── */
   const shards = [];
@@ -195,33 +243,38 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
     const tmpC = new Color();
     const bottomY = [];
     for (let k = 0; k < n; k++) bottomY.push(-depth * (0.75 + 0.5 * rnd()));
+    const VV = 5;
+    const vert = (x, z, yt, yb, v) => {
+      // la cassure bombe ou se creuse vers le milieu du flanc (jamais au bord : il colle au dessus et au dessous)
+      const y = yt + (yb - yt) * v;
+      const d = (vnoise3(x * 1.3 + i * 7.1, y * 1.6, z * 1.3) - 0.5) * 0.75 * Math.sin(Math.PI * v);
+      const rx = x - cx;
+      const rz = z - cz;
+      const rl = Math.hypot(rx, rz) || 1;
+      return [rx + (rx / rl) * d, y, rz + (rz / rl) * d, v];
+    };
     for (let k = 0; k < n; k++) {
       const k2 = (k + 1) % n;
       const [x1, z1] = poly[k];
       const [x2, z2] = poly[k2];
       const y1 = land.ground(x1, z1) - cy;
       const y2 = land.ground(x2, z2) - cy;
-      const quad = [
-        [x1 - cx, y1, z1 - cz],
-        [x2 - cx, y2, z2 - cz],
-        [x2 - cx, bottomY[k2], z2 - cz],
-        [x1 - cx, bottomY[k], z1 - cz],
-      ];
-      // deux bandes : la terre (sous l'herbe), puis la roche
-      const mid = (v, t) => [v[0], v[1] + (bottomY[0] - v[1]) * t, v[2]];
-      const s1 = [quad[0], quad[1], mid(quad[1], 0.22), mid(quad[0], 0.22)];
-      const s2 = [s1[3], s1[2], quad[2], quad[3]];
-      for (const [face, c0, c1] of [
-        [s1, soil, soil],
-        [s2, rock, deep],
-      ]) {
-        const tri = [face[0], face[1], face[2], face[0], face[2], face[3]];
-        tri.forEach((v, j) => {
-          sides.push(...v);
-          const t = j === 2 || j === 4 || j === 5 ? 1 : 0;
-          tmpC.copy(c0).lerp(c1, t).multiplyScalar(0.85 + rnd() * 0.3);
+      for (let j = 0; j < VV; j++) {
+        const va = j / VV;
+        const vb = (j + 1) / VV;
+        const A = vert(x1, z1, y1, bottomY[k], va);
+        const B = vert(x2, z2, y2, bottomY[k2], va);
+        const C = vert(x2, z2, y2, bottomY[k2], vb);
+        const D = vert(x1, z1, y1, bottomY[k], vb);
+        for (const P of [A, B, C, A, C, D]) {
+          sides.push(P[0], P[1], P[2]);
+          // la terre sous l'herbe, puis la roche, plus sombre en profondeur
+          const t = P[3];
+          if (t < 0.2) tmpC.copy(soil);
+          else tmpC.copy(rock).lerp(deep, (t - 0.2) / 0.8);
+          tmpC.multiplyScalar(0.85 + rnd() * 0.3);
           sideCol.push(tmpC.r, tmpC.g, tmpC.b);
-        });
+        }
       }
     }
     // dessous (éventail)
@@ -247,6 +300,8 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
       toneMapped: false,
     });
     const mySide = sideMat.clone();
+    mySide.onBeforeCompile = rockDetail;
+    mySide.customProgramCacheKey = () => 'relief-shard-rock';
     mySide.emissive = new Color('#ff5a1f');
     mySide.emissiveIntensity = 0;
     const topMesh = new Mesh(top, myTop);
@@ -293,6 +348,9 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
   const N = DUST + GRAVEL;
   const pPos = new Float32Array(N * 3);
   const pData = new Float32Array(N * 4); // départ (x, z), seed, type
+  // l'heure à laquelle chaque grain s'est détaché (−1 : encore au sol) ; ensuite il vit en temps réel
+  const pRel = new Float32Array(N).fill(-1);
+  const pT0 = new Float32Array(N);
   const drnd = rng(5);
   for (let i = 0; i < N; i++) {
     const a = drnd() * Math.PI * 2;
@@ -302,10 +360,12 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
     pData[i * 4 + 1] = Math.sin(a) * r;
     pData[i * 4 + 2] = drnd();
     pData[i * 4 + 3] = dust ? 1 : 0;
+    pT0[i] = (r / 11) * 0.45 + pData[i * 4 + 2] * 0.12;
   }
   const pGeo = new BufferGeometry();
   pGeo.setAttribute('position', new BufferAttribute(pPos, 3));
   pGeo.setAttribute('aData', new BufferAttribute(pData, 4));
+  pGeo.setAttribute('aRel', new BufferAttribute(pRel, 1));
   const dustUniforms = {
     uB: { value: 0 },
     uTime: TU.uTime,
@@ -314,6 +374,7 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
     uHorizon: TU.uHorizon,
     uDpr: { value: 1 },
     uH0: { value: H0 },
+    uClock: { value: 0 },
   };
   const dust = new Points(
     pGeo,
@@ -325,6 +386,8 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
       uniforms: dustUniforms,
       vertexShader: /* glsl */ `
         attribute vec4 aData;
+        attribute float aRel;
+        uniform float uClock;
         uniform float uB;
         uniform float uTime;
         uniform float uDpr;
@@ -337,9 +400,9 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
           float seed = aData.z;
           float isDust = aData.w;
           vec2 o = aData.xy;
-          // chaque grain part à son heure (les bords cèdent après le centre)
-          float t0 = length(o) / 11.0 * 0.45 + seed * 0.12;
-          float t = clamp((uB - t0) / (isDust > 0.5 ? 0.9 : 0.6), 0.0, 1.0);
+          // chaque grain part à son heure (les bords cèdent après le centre), puis vit en temps réel
+          float age = aRel < 0.0 ? -1.0 : uClock - aRel;
+          float t = age < 0.0 ? 0.0 : clamp(age / (isDust > 0.5 ? 3.0 + seed * 1.6 : 2.8), 0.0, 1.0);
           vec3 p;
           if (isDust > 0.5) {
             // une bouffée monte, s'étale, dérive et retombe lentement
@@ -352,7 +415,8 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
             gl_PointSize = (120.0 + seed * 220.0) * (0.4 + t) * uDpr;
           } else {
             // les graviers tombent dans le vide
-            float fall = t * t * (14.0 + seed * 20.0);
+            // la pesanteur, pour de vrai
+            float fall = 0.5 * ${(9.81 * 1.25).toFixed(2)} * age * age * (0.85 + seed * 0.3);
             p = vec3(o.x, uH0 - 0.2 - fall, o.y);
             vA = step(0.001, t) * (1.0 - smoothstep(0.7, 1.0, t));
             gl_PointSize = (2.0 + seed * 5.0) * uDpr;
@@ -396,6 +460,68 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
    * b : progression de la rupture (0 → 1). Les éclats cèdent, basculent et
    * tombent ; la poussière monte ; le puits apparaît.
    */
+  /* ── La poussière de roche soulevée à chaque choc contre la paroi ── */
+  const PUFF = isMobile ? 16 : 32;
+  const puffPos = new Float32Array(PUFF * 3).fill(-9999);
+  const puffT0 = new Float32Array(PUFF).fill(-99);
+  const puffSeed = new Float32Array(PUFF).map(() => Math.random());
+  const puffGeo = new BufferGeometry();
+  puffGeo.setAttribute('position', new BufferAttribute(puffPos, 3));
+  puffGeo.setAttribute('aT0', new BufferAttribute(puffT0, 1));
+  puffGeo.setAttribute('aSeed', new BufferAttribute(puffSeed, 1));
+  const puffU = { uClock: { value: 0 }, uDpr: dustUniforms.uDpr, uH0: { value: H0 } };
+  const puffs = new Points(
+    puffGeo,
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: NormalBlending,
+      toneMapped: false,
+      uniforms: puffU,
+      vertexShader: /* glsl */ `
+        attribute float aT0;
+        attribute float aSeed;
+        uniform float uClock;
+        uniform float uDpr;
+        uniform float uH0;
+        varying float vA;
+        varying float vL;
+        void main() {
+          float age = uClock - aT0;
+          float life = 1.4 + aSeed * 0.8;
+          float t = clamp(age / life, 0.0, 1.0);
+          vec3 p = position + vec3(sin(aSeed * 40.0), 0.6 + aSeed, cos(aSeed * 30.0)) * (1.0 - (1.0 - t) * (1.0 - t)) * 1.6;
+          vA = step(0.0, age) * (1.0 - t) * (1.0 - t) * 0.42;
+          // la lumière du jour en haut du puits, la pénombre plus bas
+          vL = 0.25 + 0.75 * exp(-max(0.0, uH0 - p.y) / 16.0);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = (60.0 + 260.0 * t) * (0.7 + aSeed * 0.6) * uDpr * clamp(10.0 / -mv.z, 0.02, 3.0);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float vA;
+        varying float vL;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          if (d > 1.0) discard;
+          float a = (1.0 - smoothstep(0.15, 1.0, d)) * vA;
+          gl_FragColor = vec4(vec3(0.34, 0.25, 0.18) * vL, a);
+          #include <colorspace_fragment>
+        }`,
+    })
+  );
+  puffs.frustumCulled = false;
+  puffs.renderOrder = 5;
+  group.add(puffs);
+  let puffNext = 0;
+  const puff = (x, y, z) => {
+    const i = puffNext++ % PUFF;
+    puffPos.set([x, y, z], i * 3);
+    puffT0[i] = clock;
+    puffGeo.attributes.position.needsUpdate = true;
+    puffGeo.attributes.aT0.needsUpdate = true;
+  };
+
   /* ── La chute, pour de vrai ── */
   const G = 9.81 * K; // la pesanteur, en unités du monde
   const coreC = new Vector3(0, H0 - CORE_D * K, 0);
@@ -408,6 +534,8 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
   let clock = 0;
   let first = true;
   const hit = (s, speed, camera) => {
+    // un nuage de poussière s'élève de la paroi
+    if (speed > 4) puff(s.p.x - n.x * s.rad, s.p.y - n.y * s.rad, s.p.z - n.z * s.rad);
     // le choc résonne dans le puits (moins fort de loin) ; jamais plus d'un toutes les 60 ms
     if (speed < 2.5 || clock - lastHit < 0.06) return;
     lastHit = clock;
@@ -492,6 +620,22 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
     dust.visible = broken;
     heat.intensity = (crack * 18 + b * 40) * (isMobile ? 0.8 : 1);
     clock += dt;
+    puffU.uClock.value = clock;
+    dustUniforms.uClock.value = clock;
+    // les grains et la poussière : détachés au défilement, puis livrés à eux-mêmes
+    let changed = false;
+    for (let i = 0; i < N; i++) {
+      if (b >= pT0[i]) {
+        if (pRel[i] < 0) {
+          pRel[i] = first && bf > 1.5 ? clock - 100 : clock;
+          changed = true;
+        }
+      } else if (pRel[i] >= 0) {
+        pRel[i] = -1;
+        changed = true;
+      }
+    }
+    if (changed) pGeo.attributes.aRel.needsUpdate = true;
     // arrivé directement plus bas dans la page : ce qui est déjà tombé est déjà au fond
     const settle = first && bf > 1.5;
     first = false;
