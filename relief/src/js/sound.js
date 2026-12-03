@@ -9,6 +9,8 @@
  *    s'assourdit à mesure qu'on descend, et s'ouvre un peu quand on descend vite ;
  *  - une note grave et boisée à chaque nouvelle strate, plus basse en profondeur ;
  *  - au fond, un impact sourd : on a touché le fond.
+ *  - les éclats du sol qui tombent heurtent les parois : un claquement de
+ *    pierre et un coup sourd, avec l'écho du puits ;
  *  - près du noyau, son battement (en même temps que la lumière) ; un choix
  *    dans le formulaire le fait battre plus fort ;
  *  - l'envoi de la demande : un souffle qui monte, un impact, des crépitements
@@ -82,6 +84,7 @@ export function initSound() {
   let lastHeart = state.heartbeat || 0;
   let lastKick = state.coreBeat || 0;
   let lastBurst = state.coreBurst || 0;
+  let lastRock = state.rockHit || 0;
   let ownClock = 0;
 
   const build = () => {
@@ -172,6 +175,37 @@ export function initSound() {
     });
   };
 
+  // une pierre contre la paroi : un claquement sec (bruit très bref) et un coup sourd
+  const clack = (g) => {
+    if (!ctx || !on || g < 0.015) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = white;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 1.6;
+    f.frequency.value = 900 + Math.random() * 1600;
+    const gn = ctx.createGain();
+    gn.gain.setValueAtTime(0.3 * g, t);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.05 + Math.random() * 0.05);
+    src.connect(f).connect(gn).connect(master);
+    gn.connect(delay);
+    src.start(t, Math.random() * 0.8);
+    src.stop(t + 0.12);
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(90 + Math.random() * 50, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+    const go = ctx.createGain();
+    go.gain.setValueAtTime(0, t);
+    go.gain.linearRampToValueAtTime(0.24 * g, t + 0.006);
+    go.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+    osc.connect(go).connect(master);
+    go.connect(delay);
+    osc.start(t);
+    osc.stop(t + 0.3);
+  };
+
   // un bruit filtré, court : souffle (bande qui monte) ou crépitement (aigu, très bref)
   const noiseHit = (t, dur, type, f0, f1, gain, q = 0.9) => {
     const src = ctx.createBufferSource();
@@ -260,6 +294,7 @@ export function initSound() {
     // (ce qui s'est passé son coupé ne rejoue pas d'un coup)
     lastKick = state.coreBeat || 0;
     lastBurst = state.coreBurst || 0;
+    lastRock = state.rockHit || 0;
     tone(lastLevel);
   };
 
@@ -330,6 +365,10 @@ export function initSound() {
     if ((state.coreBeat || 0) !== lastKick) {
       lastKick = state.coreBeat;
       heart(Math.max(near, 0.6) * 1.2);
+    }
+    if ((state.rockHit || 0) !== lastRock) {
+      lastRock = state.rockHit;
+      clack(state.rockGain || 0);
     }
     if ((state.coreBurst || 0) !== lastBurst) {
       lastBurst = state.coreBurst;

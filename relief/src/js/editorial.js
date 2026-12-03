@@ -76,7 +76,7 @@ export function splitLines(el) {
   return { inners, unwrap };
 }
 
-const TITLES = '.section-title, .manifesto__title, .stratum__title, .stop__title, .offers__subtitle, .footer__signature, .footer__end';
+const TITLES = '.section-title, .manifesto__title, .stratum__title, .stop__title, .offers__subtitle, .footer__end';
 
 /** Tous les titres sortent de leur masque, ligne par ligne, à leur arrivée à l'écran. */
 export function initLineReveals() {

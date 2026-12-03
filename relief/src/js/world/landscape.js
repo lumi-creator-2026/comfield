@@ -198,6 +198,10 @@ export async function makeLandscape({ isMobile }) {
       uniform vec3 uSunDir;
       uniform vec3 uSkySun;
       uniform float uGlow;
+      #ifdef SHARD
+      uniform float uDark;
+      uniform float uShardGlow;
+      #endif
       uniform float uSunInt;
       uniform float uAmb;
       uniform float uExpo;
@@ -354,6 +358,10 @@ export async function makeLandscape({ isMobile }) {
           }
         }
 
+        #ifdef SHARD
+        // en tombant, l'éclat quitte le jour ; près du noyau, il rougeoit puis fond
+        col = col * uDark + vec3(1.0, 0.32, 0.07) * uShardGlow;
+        #endif
         // couleur de l'air dans cette direction (identique au ciel peint à l'horizon)
         vec3 air = uHorizon + skyGlow(rd, uSkySun, uSunCol, uGlow);
 
@@ -363,12 +371,20 @@ export async function makeLandscape({ isMobile }) {
         float ry = rd.y;
         float layer = abs(ry) > 0.01 ? (ey - exp(-b * cameraPosition.y)) / (b * -ry) : dist * ey;
         float mist = 1.0 - exp(-max(layer, 0.0) * 0.024 * mix(0.15, 1.8, vDrift) * uHaze);
+        #ifdef SHARD
+        mist *= uDark;
+        #endif
         col = mix(col, air, mist * 0.85);
 
         // perspective atmosphérique : les plans lointains se fondent dans le ciel
         float fog = 1.0 - exp(-pow(dist * uHaze / uFog, 2.2));
         // et les rayons du soleil dans la brume
+        #ifdef SHARD
+        fog *= uDark;
+        gl_FragColor = vec4(mix(col, air, fog) + shafts(vW, dist) * uDark, 1.0);
+        #else
         gl_FragColor = vec4(mix(col, air, fog) + shafts(vW, dist), 1.0);
+        #endif
         #include <colorspace_fragment>
         // tramage invisible : aucun dégradé en escalier
         gl_FragColor.rgb += (hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;

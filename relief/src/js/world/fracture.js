@@ -6,8 +6,10 @@
  *    exactement la matière du sol (même shader, position « au repos ») : au
  *    moment de la rupture, rien ne saute. Leurs flancs sont de la terre puis
  *    de la roche, en lits.
- *  - Tout est fonction de la progression du défilement (b, 0 → 1) : on peut
- *    remonter, les éclats remontent. Aucun état caché.
+ *  - La rupture suit le défilement (b) : chaque éclat cède à son tour. Une fois
+ *    détaché, il tombe pour de vrai, en temps réel (pesanteur, rebonds contre
+ *    les parois, rotation), jusqu'au fond du puits, où le noyau l'avale. Si l'on
+ *    remonte avant qu'il ait cédé, il reprend sa place : le sol se reforme.
  *  - Sous le bouchon : le puits, une paroi de strates qui descend vers une
  *    lueur orange (le noyau, tout au fond).
  *  - Poussière de roche soulevée par la chute (de grandes bouffées douces,
@@ -25,10 +27,14 @@ import {
   NormalBlending,
   Points,
   PointLight,
+  Quaternion,
   ShaderMaterial,
   Vector3,
 } from 'three';
 import { H0, plugR } from './config.js';
+import { K, wallR } from './strata.js';
+import { CORE_D, CORE_R } from './core.js';
+import { state } from '../state.js';
 
 const { clamp, smoothstep } = MathUtils;
 const sstep = (a, b, x) => smoothstep(x, a, b);
@@ -231,16 +237,40 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
 
     const g = new Group();
     g.position.set(cx, cy, cz);
-    const topMesh = new Mesh(top, topMat);
-    const sideMesh = new Mesh(sideGeo, sideMat);
+    // chaque éclat a ses matières : il s'assombrit en tombant, rougeoit près du noyau, fond dedans
+    const tu = { uDark: { value: 1 }, uShardGlow: { value: 0 } };
+    const myTop = new ShaderMaterial({
+      vertexShader: topMat.vertexShader,
+      fragmentShader: topMat.fragmentShader,
+      uniforms: { ...land.material.uniforms, ...tu },
+      defines: { SHARD: 1 },
+      toneMapped: false,
+    });
+    const mySide = sideMat.clone();
+    mySide.emissive = new Color('#ff5a1f');
+    mySide.emissiveIntensity = 0;
+    const topMesh = new Mesh(top, myTop);
+    const sideMesh = new Mesh(sideGeo, mySide);
     sideMesh.castShadow = !isMobile;
     sideMesh.receiveShadow = !isMobile;
     g.add(topMesh, sideMesh);
     g.visible = false;
     group.add(g);
     const r = Math.hypot(cx, cz);
+    let ext = 0;
+    for (const [x, z] of poly) ext = Math.max(ext, Math.hypot(x - cx, z - cz));
     shards.push({
       g,
+      tu,
+      side: mySide,
+      // le rayon de collision : la moitié du bloc (il bascule, il n'est pas rond)
+      rad: Math.max(0.6, Math.min(2.2, Math.max(ext, depth) * 0.55)),
+      mode: 'rest',
+      p: new Vector3(),
+      v: new Vector3(),
+      w: new Vector3(),
+      q: new Quaternion(),
+      melt: 0,
       rest: new Vector3(cx, cy, cz),
       r,
       // les éclats proches du monolithe cèdent d'abord ; un peu de hasard
@@ -366,28 +396,134 @@ export function makeFracture({ land, isMobile, uniforms: TU }) {
    * b : progression de la rupture (0 → 1). Les éclats cèdent, basculent et
    * tombent ; la poussière monte ; le puits apparaît.
    */
-  const update = ({ b, fall: bf = b, crack, time, dpr }) => {
+  /* ── La chute, pour de vrai ── */
+  const G = 9.81 * K; // la pesanteur, en unités du monde
+  const coreC = new Vector3(0, H0 - CORE_D * K, 0);
+  const floorY = H0 - 145 * K;
+  const n = new Vector3();
+  const dq = new Quaternion();
+  const tmp = new Vector3();
+  let lastHit = 0;
+  let lastKick = 0;
+  let clock = 0;
+  let first = true;
+  const hit = (s, speed, camera) => {
+    // le choc résonne dans le puits (moins fort de loin) ; jamais plus d'un toutes les 60 ms
+    if (speed < 2.5 || clock - lastHit < 0.06) return;
+    lastHit = clock;
+    const d = camera ? s.p.distanceTo(camera.position) : 30;
+    state.rockGain = Math.min(1, speed / 22) / (1 + d / 28);
+    state.rockHit = (state.rockHit || 0) + 1;
+  };
+  const step = (s, h, camera) => {
+    const { p, v, w } = s;
+    v.y -= G * h;
+    v.multiplyScalar(1 - 0.015 * h);
+    p.addScaledVector(v, h);
+    // contre la paroi (le puits, ses salles, puis la cuvette qui se referme)
+    if (p.y < H0 - 0.6) {
+      const dM = (H0 - p.y) / K;
+      const a = Math.atan2(p.z, p.x);
+      const rho = Math.hypot(p.x, p.z);
+      const R = wallR(a, dM);
+      const pen = rho + s.rad - R;
+      if (pen > 0) {
+        const dRdy = -(wallR(a, dM + 0.4) - R) / (0.4 * K);
+        n.set(-p.x / Math.max(rho, 1e-3), dRdy, -p.z / Math.max(rho, 1e-3)).normalize();
+        p.addScaledVector(n, pen * 0.9);
+        const vn = v.dot(n);
+        if (vn < 0) {
+          hit(s, -vn, camera);
+          v.addScaledVector(n, -1.32 * vn); // rebond (30 % de l'élan)
+          tmp.copy(n).multiplyScalar(v.dot(n));
+          v.sub(tmp).multiplyScalar(0.78).add(tmp); // frottement
+          w.x += (Math.random() - 0.5) * -vn * 0.35;
+          w.z += (Math.random() - 0.5) * -vn * 0.35;
+        }
+      }
+    }
+    // le noyau l'avale (ou le fond de la cuvette)
+    if (s.melt === 0 && (p.distanceTo(coreC) < CORE_R + s.rad * 0.6 || p.y < floorY)) {
+      s.melt = 0.001;
+      v.multiplyScalar(0.12);
+      if (clock - lastKick > 0.5) {
+        lastKick = clock;
+        state.coreBeat = (state.coreBeat || 0) + 1;
+      }
+    }
+    w.multiplyScalar(1 - 0.08 * h);
+    const wl = w.length();
+    if (wl > 1e-4) {
+      dq.setFromAxisAngle(tmp.copy(w).divideScalar(wl), wl * h);
+      s.q.premultiply(dq);
+    }
+    if (s.melt > 0) s.melt = Math.min(1, s.melt + h / 1.6);
+    if (s.melt >= 1) s.mode = 'gone';
+  };
+  const release = (s) => {
+    s.mode = 'fall';
+    s.melt = 0;
+    s.p.copy(s.rest);
+    const a = Math.random() * Math.PI * 2;
+    const k = 0.6 + Math.random() * 2.2;
+    // il part vers le vide, en basculant
+    s.v.set(s.out.x * 1.4 + Math.cos(a) * k, -0.4 - s.fall * 0.6, s.out.z * 1.4 + Math.sin(a) * k);
+    s.w.copy(s.axis).multiplyScalar(s.spin * 0.8);
+    s.q.identity();
+  };
+  // un éclat dans la lumière du jour en haut, dans la pénombre plus bas, rougi près du noyau
+  const shade = (s) => {
+    const depth = Math.max(0, H0 - s.p.y);
+    const dark = 0.3 + 0.7 * Math.exp(-depth / 14);
+    const near = Math.max(0, 1 - s.p.distanceTo(coreC) / 34);
+    const glow = near * near * 0.35 + Math.sin(Math.min(1, s.melt) * Math.PI) * 1.6 + s.melt * 0.6;
+    s.tu.uDark.value = dark;
+    s.tu.uShardGlow.value = glow;
+    s.side.color.setScalar(dark);
+    s.side.emissiveIntensity = glow * 0.6;
+    s.g.scale.setScalar(1 - Math.pow(s.melt, 1.5) * 0.92);
+  };
+
+  const update = ({ b, fall: bf = b, crack, time, dpr, dt = 0, camera }) => {
     dustUniforms.uB.value = b;
     dustUniforms.uDpr.value = dpr;
     const broken = b > 0.001;
     TU.uBreak.value = broken ? 1 : 0;
     dust.visible = broken;
     heat.intensity = (crack * 18 + b * 40) * (isMobile ? 0.8 : 1);
+    clock += dt;
+    // arrivé directement plus bas dans la page : ce qui est déjà tombé est déjà au fond
+    const settle = first && bf > 1.5;
+    first = false;
+    const h = Math.min(dt, 0.05) / 3;
     for (const s of shards) {
-      s.g.visible = broken;
-      if (!broken) continue;
-      const t = clamp((bf - s.delay) / 0.55, 0, 1);
-      // un frémissement avant de céder, puis la chute (accélérée), en basculant
-      const pre = clamp(bf / Math.max(s.delay, 0.01), 0, 1);
-      const shake = (1 - t) * pre * 0.04;
-      const fall = t * t * 46 * s.fall;
-      s.g.position.set(
-        s.rest.x + s.out.x * t * 1.6 + Math.sin(time * 40 + s.r) * shake,
-        s.rest.y - fall - t * 0.4 + Math.sin(time * 33 + s.r * 2) * shake,
-        s.rest.z + s.out.z * t * 1.6
-      );
-      s.g.setRotationFromAxisAngle(s.axis, t * s.spin);
-      s.g.visible = t < 0.999;
+      if (!broken || bf < s.delay) {
+        // au repos dans le sol : un frémissement avant de céder
+        s.mode = 'rest';
+        s.melt = 0;
+        s.g.visible = broken;
+        if (!broken) continue;
+        const pre = clamp(bf / Math.max(s.delay, 0.01), 0, 1);
+        const shake = pre * pre * 0.05;
+        s.g.position.set(s.rest.x + Math.sin(time * 40 + s.r) * shake, s.rest.y + Math.sin(time * 33 + s.r * 2) * shake, s.rest.z);
+        s.g.quaternion.identity();
+        s.g.scale.setScalar(1);
+        s.tu.uDark.value = 1;
+        s.tu.uShardGlow.value = 0;
+        s.side.color.setScalar(1);
+        s.side.emissiveIntensity = 0;
+        continue;
+      }
+      if (s.mode === 'rest') {
+        release(s);
+        if (settle) s.mode = 'gone';
+      }
+      if (s.mode === 'fall') for (let k = 0; k < 3; k++) step(s, h, camera);
+      s.g.visible = s.mode === 'fall';
+      if (s.mode !== 'fall') continue;
+      s.g.position.copy(s.p);
+      s.g.quaternion.copy(s.q);
+      shade(s);
     }
   };
 

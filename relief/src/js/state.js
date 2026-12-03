@@ -7,4 +7,6 @@ export const state = {
   coreBeat: 0, // un choix dans le formulaire : le noyau bat plus fort
   coreBurst: 0, // la demande est envoyée : le noyau répond
   heartbeat: 0, // chaque battement du noyau (pour le son)
+  rockHit: 0, // un éclat du sol heurte la paroi en tombant (pour le son)
+  rockGain: 0, // … et la force du choc, atténuée par la distance
 };
