@@ -11,6 +11,9 @@
  *  - au fond, un impact sourd : on a touché le fond.
  *  - les éclats du sol qui tombent heurtent les parois : un claquement de
  *    pierre et un coup sourd, avec l'écho du puits ;
+ *  - l'écho change avec la roche : court et clair dans le grès, plus ample
+ *    dans le schiste, long et sourd dans le basalte, près du cœur ;
+ *  - dans le schiste humide, une goutte tombe de temps en temps ;
  *  - près du noyau, son battement (en même temps que la lumière) ; un choix
  *    dans le formulaire le fait battre plus fort ;
  *  - l'envoi de la demande : un souffle qui monte, un impact, des crépitements
@@ -77,6 +80,8 @@ export function initSound() {
   let rumbleFilter;
   let sub;
   let delay;
+  let echoFb;
+  let echoDamp;
   let on = false;
   let lastLevel = -1;
   let atEnd = false;
@@ -141,6 +146,8 @@ export function initSound() {
     wet.gain.value = 0.4;
     delay.connect(damp).connect(fb).connect(delay);
     damp.connect(wet).connect(master);
+    echoFb = fb;
+    echoDamp = damp;
 
     // bruit blanc (souffle, crépitements)
     white = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -173,6 +180,25 @@ export function initSound() {
         osc.stop(t + at + 0.4);
       });
     });
+  };
+
+  // une goutte d'eau qui tombe dans une flaque, quelque part dans la salle (et son écho)
+  const drip = () => {
+    if (!ctx || !on) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    const f0 = 1500 + Math.random() * 900;
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 0.42, t + 0.07);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.035 + Math.random() * 0.03, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    osc.connect(g).connect(master);
+    g.connect(delay);
+    osc.start(t);
+    osc.stop(t + 0.15);
   };
 
   // une pierre contre la paroi : un claquement sec (bruit très bref) et un coup sourd
@@ -353,6 +379,17 @@ export function initSound() {
     const end = root.classList.contains('at-end');
     if (end && !atEnd) thud();
     atEnd = end;
+
+    // l'écho suit la roche : grès (court, clair), schiste (ample), basalte (long, sourd)
+    const dm = state.depth || 0;
+    const sand = 1 - Math.min(1, Math.max(0, (dm - 36) / 12));
+    const bas = Math.min(1, Math.max(0, (dm - 92) / 14));
+    const sch = Math.max(0, 1 - sand - bas);
+    delay.delayTime.setTargetAtTime(0.2 * sand + 0.36 * sch + 0.56 * bas, t, 1.2);
+    echoFb.gain.setTargetAtTime(0.24 * sand + 0.36 * sch + 0.5 * bas, t, 1.2);
+    echoDamp.frequency.setTargetAtTime(2600 * sand + 1500 * sch + 700 * bas, t, 1.2);
+    // les gouttes, dans le schiste humide (de 20 à 95 m), environ une toutes les quatre secondes
+    if (dm > 20 && dm < 95 && Math.random() < dt * 0.25) drip();
 
     // près du noyau, on l'entend battre (au rythme de sa lumière ; sans 3D, à son tempo)
     const near = Math.max(0, Math.min(1, (lv - 5.2) / 0.8));

@@ -709,6 +709,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
     sh.uniforms.uGrow = grow;
     sh.uniforms.uLampPos = uniforms.uLampPos;
     sh.uniforms.uLamp = uniforms.uLamp;
+    sh.uniforms.uPulse = uniforms.uPulse;
     sh.vertexShader = sh.vertexShader
       .replace('void main() {', 'uniform float uGrow;\nvarying vec3 vCW;\nvoid main() {')
       .replace(
@@ -722,7 +723,7 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
         }`
       )
       .replace('#include <project_vertex>', '#include <project_vertex>\n  vCW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 uLampPos;\nuniform float uLamp;\nvarying vec3 vCW;\nvoid main() {');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 uLampPos;\nuniform float uLamp;\nuniform float uPulse;\nvarying vec3 vCW;\nvoid main() {');
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
@@ -733,6 +734,11 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
         // la lampe embrase les cristaux qu'elle approche
         vec3 dl = vCW - uLampPos;
         totalEmissiveRadiance += vec3(1.0, 0.5, 0.18) * uLamp * exp(-dot(dl, dl) / 18.0) * (0.6 + fres * 1.8);
+        // la lumière du cœur monte d'en bas : les faces tournées vers le fond s'allument à chaque battement
+        vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+        float down = 1.0 - smoothstep(-0.8, 0.1, dot(normal, upV));
+        float deep = 1.0 - smoothstep(${(H0 - 120 * K).toFixed(2)}, ${(H0 - 100 * K).toFixed(2)}, vCW.y);
+        totalEmissiveRadiance += vec3(1.0, 0.36, 0.08) * down * (0.25 + 0.75 * deep) * (0.12 + 0.3 * uPulse) * (0.6 + fres);
       }`
     );
   };
