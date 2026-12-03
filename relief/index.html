@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="fr-BE">
+  <head>
+    <!--@include partials/head.html-->
+    <title>Relief — Création de sites internet sur mesure en Belgique · Des sites qui ont du relief.</title>
+    <meta name="description" content="Relief, studio web indépendant en Belgique : création de sites internet sur mesure, immersifs et pensés pour convertir. Site vitrine dès 590 € HTVA, e-commerce, expériences 3D. Des sites qui ont du relief.">
+    <meta name="keywords" content="création site internet Belgique, webdesigner Belgique, site vitrine sur mesure, site internet pas cher Belgique">
+    <link rel="canonical" href="__SITE_URL__/">
+
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="fr_BE">
+    <meta property="og:site_name" content="Relief">
+    <meta property="og:title" content="Relief — Des sites qui ont du relief.">
+    <meta property="og:description" content="Sites internet sur mesure, immersifs et pensés pour transformer vos visiteurs en clients. Studio web indépendant en Belgique.">
+    <meta property="og:url" content="__SITE_URL__/">
+    <meta property="og:image" content="__SITE_URL__/og-relief.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Logo Relief — Des sites qui ont du relief.">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["LocalBusiness", "ProfessionalService"],
+        "@id": "__SITE_URL__/#studio",
+        "name": "Relief",
+        "slogan": "Des sites qui ont du relief.",
+        "description": "Studio web indépendant en Belgique : création de sites internet sur mesure, immersifs et pensés pour convertir.",
+        "url": "__SITE_URL__/",
+        "logo": "__SITE_URL__/brand/icone-relief.png",
+        "image": "__SITE_URL__/og-relief.png",
+        "telephone": "+32491128788",
+        "email": "noa26.baldi@hotmail.com",
+        "priceRange": "590 € – 2 490 €+",
+        "currenciesAccepted": "EUR",
+        "address": { "@type": "PostalAddress", "addressCountry": "BE" },
+        "areaServed": { "@type": "Country", "name": "Belgique" },
+        "knowsAbout": ["Création de sites internet", "Webdesign", "Site vitrine", "E-commerce", "Expériences 3D", "Référencement"]
+      }
+    </script>
+
+    <link rel="stylesheet" href="/src/styles/main.css">
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body class="page-home">
+    <div class="backdrop" aria-hidden="true" data-backdrop></div>
+    <canvas class="world" aria-hidden="true" data-world></canvas>
+    <div class="descent-cover" aria-hidden="true" data-cover></div>
+    <!--@include partials/chrome.html-->
+
+    <div class="preloader" aria-hidden="true" data-preloader>
+      <p class="preloader__brand mono">Relief</p>
+      <div class="preloader__meta mono">
+        <span class="preloader__depth"><span class="preloader__label">Prof.</span> 0 m <span class="preloader__label">· Surface</span></span>
+        <span class="preloader__pct"><span data-pre-pct>0</span>&#8239;%</span>
+      </div>
+      <div class="preloader__bar"><i data-pre-bar></i></div>
+    </div>
+
+    <!--@include partials/nav.html-->
+
+    <!-- Instruments : profondimètre + jauge de descente (progression dans la page) -->
+    <div class="hud" data-hud>
+      <div class="hud__alt" aria-hidden="true">
+        <span class="hud__label mono">Prof.</span>
+        <span class="hud__value mono" data-hud-alt>0</span><span class="hud__unit mono">m</span>
+        <span class="hud__level mono" data-hud-level>Surface</span>
+      </div>
+      <nav class="hud__profile" aria-label="Couches de la page" data-hud-profile>
+        <a href="#contenu" style="--y:0%" data-hud-stop="0"><span>Surface · 0 m</span></a>
+        <a href="#manifeste" style="--y:16.66%" data-hud-stop="1"><span>Manifeste · −20 m</span></a>
+        <a href="#services" style="--y:33.33%" data-hud-stop="2"><span>Services · −40 m</span></a>
+        <a href="#methode" style="--y:50%" data-hud-stop="3"><span>Méthode · −60 m</span></a>
+        <a href="#realisations" style="--y:66.66%" data-hud-stop="4"><span>Réalisations · −80 m</span></a>
+        <a href="#offres" style="--y:83.33%" data-hud-stop="5"><span>Offres · −100 m</span></a>
+        <a href="#contact" style="--y:100%" data-hud-stop="6"><span>Contact · −120 m</span></a>
+        <i class="hud__ping" aria-hidden="true"></i>
+      </nav>
+    </div>
+
+    <main id="contenu">
+      <!-- ═══════════════ SURFACE (0 m) ═══════════════ -->
+      <!-- l'enveloppe d'épinglage existe dès le HTML : le hero n'est jamais déplacé dans la page -->
+      <div class="hero-pin" data-hero-pin>
+      <section class="hero" data-hero data-level="0" aria-labelledby="hero-title">
+        <div class="hero__inner container" data-hero-exit>
+          <p class="hero__eyebrow mono">Studio web indépendant — Belgique</p>
+          <h1 class="hero__title" id="hero-title" data-split>
+            <span class="hero__line">Votre site ne doit pas être vu.</span>
+            <span class="hero__line hero__line--accent">Il doit être vécu.</span>
+          </h1>
+          <div class="hero__foot">
+            <p class="hero__lead">Sites internet sur mesure, immersifs et pensés pour transformer vos visiteurs en clients. Du premier croquis à la mise en ligne, je m'occupe de tout.</p>
+            <div class="hero__actions" data-hero-fade>
+              <a href="#contact" class="btn btn--primary magnetic">Demander mon site <span class="btn__arrow" aria-hidden="true">→</span></a>
+              <a href="#offres" class="btn btn--ghost magnetic">Voir les offres</a>
+            </div>
+          </div>
+        </div>
+        <div class="hero__stage" data-stage>
+          <!-- Repli statique si la 3D est indisponible -->
+          <div class="hero__fallback" aria-hidden="true"><!--@include partials/icon.html--></div>
+        </div>
+        <div class="hero__cue container" aria-hidden="true" data-hero-exit><div class="hero__cue-in" data-hero-fade>
+          <span class="hero__cue-line"><i></i></span>
+          <span class="mono">Descendez</span></div>
+        </div>
+      </section>
+      </div>
+
+      <!-- ═══════════════ LIGNE DE CRÊTE (bandeau défilant) ═══════════════ -->
+      <section class="ridge" data-level="0" aria-label="Ce que je crée">
+        <ul class="sr-only">
+          <li>Sites vitrines</li><li>E-commerce</li><li>Landing pages</li><li>Expériences 3D</li><li>Refonte</li><li>Référencement</li>
+        </ul>
+        <svg class="ridge__svg" viewBox="0 0 2400 420" aria-hidden="true" data-ridge>
+          <defs>
+            <path id="ridge-path" d="M-60 196 C 220 120, 420 214, 700 150 S 1180 92, 1460 150 S 1980 214, 2460 128"/>
+          </defs>
+          <path class="ridge__line ridge__line--3" d="M-40 262 L90 226 L170 250 L260 180 L330 208 L420 132 L500 170 L560 148 L660 216 L740 190 L820 244 L900 198 L990 116 L1060 158 L1130 104 L1220 172 L1290 144 L1380 222 L1460 188 L1540 240 L1630 162 L1700 194 L1790 108 L1870 150 L1950 128 L2040 208 L2120 180 L2210 238 L2300 202 L2440 248" transform="translate(0 64)"/>
+          <path class="ridge__line ridge__line--2" d="M-40 262 L90 226 L170 250 L260 180 L330 208 L420 132 L500 170 L560 148 L660 216 L740 190 L820 244 L900 198 L990 116 L1060 158 L1130 104 L1220 172 L1290 144 L1380 222 L1460 188 L1540 240 L1630 162 L1700 194 L1790 108 L1870 150 L1950 128 L2040 208 L2120 180 L2210 238 L2300 202 L2440 248" transform="translate(0 32)"/>
+          <path class="ridge__line" d="M-40 262 L90 226 L170 250 L260 180 L330 208 L420 132 L500 170 L560 148 L660 216 L740 190 L820 244 L900 198 L990 116 L1060 158 L1130 104 L1220 172 L1290 144 L1380 222 L1460 188 L1540 240 L1630 162 L1700 194 L1790 108 L1870 150 L1950 128 L2040 208 L2120 180 L2210 238 L2300 202 L2440 248"/>
+          <text class="ridge__text" dy="-40"><textPath href="#ridge-path" startOffset="0" data-ridge-text>Sites vitrines ▲ E-commerce ▲ Landing pages ▲ Expériences 3D ▲ Refonte ▲ Référencement ▲ </textPath></text>
+        </svg>
+      </section>
+
+      <!-- ═══════════════ COUCHE 1 · MANIFESTE (−20 m) ═══════════════ -->
+      <section class="manifesto" id="manifeste" data-level="1" aria-labelledby="manifesto-title">
+        <div class="container">
+          <p class="level-mark" data-reveal><span>−20 m</span><i></i><span>Couche 1 · Manifeste</span></p>
+          <h2 class="manifesto__title" id="manifesto-title" data-scrub-words>Un site qui vous ressemble. Pas un modèle de plus.</h2>
+          <p class="manifesto__text" data-reveal>Chaque projet commence par une page blanche. Votre histoire, vos clients, votre style : tout est dessiné pour vous, avec le soin d'un graphiste et la précision d'un développeur.</p>
+        </div>
+      </section>
+
+      <!-- ═══════════════ COUCHE 2 · SERVICES (−40 m) ═══════════════ -->
+      <section class="services" id="services" data-level="2" aria-labelledby="services-title">
+        <div class="services__grid container">
+          <div class="services__intro">
+            <p class="level-mark" data-reveal><span>−40 m</span><i></i><span>Couche 2 · Services</span></p>
+            <h2 class="section-title" id="services-title" data-reveal>Ce que je construis pour vous.</h2>
+            <p class="services__note" data-reveal>Quatre métiers, empilés comme les couches du relief. Votre projet prend celles dont il a besoin.</p>
+          </div>
+          <ol class="strata">
+            <li class="stratum" style="--k:0">
+              <span class="stratum__tag mono">Couche 1 / 4</span>
+              <h3 class="stratum__title">Site vitrine</h3>
+              <p class="stratum__text">Une présence claire et mémorable, qui présente votre activité et donne envie de vous appeler.</p>
+            </li>
+            <li class="stratum" style="--k:1">
+              <span class="stratum__tag mono">Couche 2 / 4</span>
+              <h3 class="stratum__title">E-commerce</h3>
+              <p class="stratum__text">Une boutique rapide et rassurante, pensée pour que vos clients passent commande sans hésiter.</p>
+            </li>
+            <li class="stratum" style="--k:2">
+              <span class="stratum__tag mono">Couche 3 / 4</span>
+              <h3 class="stratum__title">Expérience 3D</h3>
+              <p class="stratum__text">Des scènes interactives et des animations qui marquent les esprits et font parler de vous.</p>
+            </li>
+            <li class="stratum" style="--k:3">
+              <span class="stratum__tag mono">Couche 4 / 4</span>
+              <h3 class="stratum__title">Refonte</h3>
+              <p class="stratum__text">Votre site actuel ne vous représente plus ? On le reconstruit, plus beau, plus rapide, plus efficace.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ═══════════════ COUCHE 3 · MÉTHODE (−60 m) ═══════════════ -->
+      <section class="method" id="methode" data-level="3" aria-labelledby="method-title" data-method>
+        <div class="method__pin">
+          <div class="container method__head">
+            <p class="level-mark"><span>−60 m</span><i></i><span>Couche 3 · Méthode</span></p>
+            <h2 class="section-title" id="method-title">De l'idée au lancement.</h2>
+          </div>
+          <div class="trail container" data-trail>
+            <svg class="trail__svg" viewBox="0 0 1200 520" preserveAspectRatio="none" aria-hidden="true">
+              <path id="trail-path" class="trail__base" d="M30 480 C 170 470, 200 380, 300 360 S 470 330, 520 260 S 640 170, 760 190 S 900 150, 960 70 S 1110 40, 1170 30"/>
+              <path class="trail__walk" d="M30 480 C 170 470, 200 380, 300 360 S 470 330, 520 260 S 640 170, 760 190 S 900 150, 960 70 S 1110 40, 1170 30" pathLength="1" data-trail-walk/>
+            </svg>
+            <span class="trail__hiker" aria-hidden="true" data-trail-hiker></span>
+            <ol class="trail__stops">
+              <li class="stop" data-step data-at="0.14">
+                <span class="stop__pin" aria-hidden="true"></span>
+                <span class="stop__alt mono">Étape 1</span>
+                <h3 class="stop__title">Découverte</h3>
+                <p class="stop__text">Un appel pour comprendre votre activité, vos clients et vos envies.</p>
+              </li>
+              <li class="stop" data-step data-at="0.42">
+                <span class="stop__pin" aria-hidden="true"></span>
+                <span class="stop__alt mono">Étape 2</span>
+                <h3 class="stop__title">Direction artistique</h3>
+                <p class="stop__text">Moodboard et maquettes : vous validez le style avant la moindre ligne de code.</p>
+              </li>
+              <li class="stop" data-step data-at="0.66">
+                <span class="stop__pin" aria-hidden="true"></span>
+                <span class="stop__alt mono">Étape 3</span>
+                <h3 class="stop__title">Création</h3>
+                <p class="stop__text">Développement, animations, tests sur mobile, tablette et ordinateur.</p>
+              </li>
+              <li class="stop" data-step data-at="0.97">
+                <span class="stop__pin" aria-hidden="true"></span>
+                <span class="stop__alt mono">Étape 4</span>
+                <h3 class="stop__title">Lancement</h3>
+                <p class="stop__text">Mise en ligne, référencement Google et suivi après le lancement.</p>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════ COUCHE 4 · RÉALISATIONS (−80 m) ═══════════════ -->
+      <section class="work" id="realisations" data-level="4" aria-labelledby="work-title" data-work>
+        <div class="work__pin">
+          <div class="work__head container">
+            <div>
+              <p class="level-mark" data-reveal><span>−80 m</span><i></i><span>Couche 4 · Réalisations</span></p>
+              <h2 class="section-title" id="work-title" data-reveal>Des sites qui se vivent.</h2>
+            </div>
+            <p class="work__aside" data-reveal>Des concepts imaginés et développés au studio. Survolez pour un aperçu, cliquez pour les essayer.</p>
+          </div>
+          <!--
+            Pour ajouter un projet : dupliquez une carte, mettez l'adresse du site dans href,
+            une image d'aperçu (WebP) dans data-poster et une courte vidéo muette (WebM/MP4, ~6 s) dans data-video.
+            Fichiers à placer dans public/projets/. Retirez le badge « Concept » pour un vrai client.
+          -->
+          <div class="work__viewport">
+            <div class="work__track" data-work-track>
+              <a class="project" href="/projets/scentparfums/" data-project data-video="/projets/scentparfums.webm" data-poster="/projets/scentparfums.webp">
+                <div class="project__media"><span class="project__badge">Concept</span><div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--></div></div>
+                <div class="project__meta"><span class="project__num mono">01</span><h3 class="project__title">Scentparfums</h3><p class="project__tags">E-commerce · Parfumerie de niche · 2026</p></div>
+              </a>
+              <a class="project" href="/projets/trente-trois-tours/" data-project data-video="/projets/trente-trois-tours.webm" data-poster="/projets/trente-trois-tours.webp">
+                <div class="project__media"><span class="project__badge">Concept</span><div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--></div></div>
+                <div class="project__meta"><span class="project__num mono">02</span><h3 class="project__title">Trente Trois Tours</h3><p class="project__tags">Site vitrine · Restaurant, La Louvière · 2026</p></div>
+              </a>
+              <a class="project" href="/projets/bifurk/" data-project data-video="/projets/bifurk.webm" data-poster="/projets/bifurk.webp">
+                <div class="project__media"><span class="project__badge">Concept</span><div class="project__placeholder" aria-hidden="true"><!--@include partials/icon.html--></div></div>
+                <div class="project__meta"><span class="project__num mono">03</span><h3 class="project__title">Bifurk</h3><p class="project__tags">Application mobile · Prototype interactif · 2026</p></div>
+              </a>
+              <a class="project project--cta" href="#contact">
+                <div class="project__media">
+                  <div class="project__cta"><span class="project__cta-title">Le prochain, c'est le vôtre.</span><span class="btn btn--dark btn--sm">Lancer mon projet <span class="btn__arrow" aria-hidden="true">→</span></span></div>
+                </div>
+                <div class="project__meta"><span class="project__num mono">04</span><h3 class="project__title">Votre projet</h3><p class="project__tags">Places de lancement disponibles</p></div>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════ COUCHE 5 · OFFRES (−100 m) ═══════════════ -->
+      <section class="offers" id="offres" data-level="5" aria-labelledby="offers-title">
+        <div class="container">
+          <div class="offers__head">
+            <div>
+              <p class="level-mark" data-reveal><span>−100 m</span><i></i><span>Couche 5 · Offres</span></p>
+              <h2 class="section-title" id="offers-title" data-reveal>Un prix clair. Un site qui rapporte.</h2>
+            </div>
+          </div>
+          <!-- Contenu généré depuis src/data/offres.js -->
+          <!--@offres-->
+        </div>
+      </section>
+
+      <!-- ═══════════════ COUCHE 6 · CONTACT (−120 m) ═══════════════ -->
+      <section class="contact" id="contact" data-level="6" aria-labelledby="contact-title">
+        <div class="container">
+        <div class="contact__head">
+          <p class="level-mark" data-reveal><span>−120 m</span><i></i><span>Couche 6 · Contact</span></p>
+          <h2 class="section-title" id="contact-title" data-reveal>Parlons de votre futur site.</h2>
+          <p class="contact__aside" data-reveal>Dernière couche avant le fond. Racontez-moi votre projet, ou appelez directement le <a href="tel:+32491128788">0491 12 87 88</a>.</p>
+        </div>
+
+        <div class="contact__grid">
+          <form class="form" data-form novalidate>
+            <div class="form__fields">
+              <!-- Champ piège anti-spam : invisible pour les humains, rempli par les robots -->
+              <div class="form__trap" aria-hidden="true">
+                <label>Ne remplissez pas ce champ <input type="text" name="site_web_entreprise" tabindex="-1" autocomplete="off"></label>
+              </div>
+
+              <div class="field">
+                <label for="f-nom">Nom et prénom <span class="field__req" aria-hidden="true">*</span></label>
+                <input id="f-nom" name="nom" type="text" autocomplete="name" required minlength="2" aria-describedby="e-nom">
+                <p class="field__error" id="e-nom" aria-live="polite"></p>
+              </div>
+
+              <div class="field field--half">
+                <label for="f-email">E-mail <span class="field__req" aria-hidden="true">*</span></label>
+                <input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required aria-describedby="e-email">
+                <p class="field__error" id="e-email" aria-live="polite"></p>
+              </div>
+
+              <div class="field field--half">
+                <label for="f-tel">Téléphone <span class="field__opt">facultatif</span></label>
+                <input id="f-tel" name="telephone" type="tel" autocomplete="tel" inputmode="tel" aria-describedby="e-tel">
+                <p class="field__error" id="e-tel" aria-live="polite"></p>
+              </div>
+
+              <div class="field field--half">
+                <label for="f-type">Type de projet <span class="field__req" aria-hidden="true">*</span></label>
+                <div class="select">
+                  <select id="f-type" name="type_projet" required aria-describedby="e-type">
+                    <option value="">Choisissez un type</option>
+                    <option>Site vitrine</option>
+                    <option>E-commerce</option>
+                    <option>Expérience 3D</option>
+                    <option>Refonte</option>
+                    <option>Je ne sais pas encore</option>
+                  </select>
+                </div>
+                <p class="field__error" id="e-type" aria-live="polite"></p>
+              </div>
+
+              <div class="field field--half">
+                <label for="f-formule">Formule <span class="field__req" aria-hidden="true">*</span></label>
+                <div class="select">
+                  <select id="f-formule" name="formule" required aria-describedby="e-formule">
+                  <!--@formules-->
+                  </select>
+                </div>
+                <p class="field__error" id="e-formule" aria-live="polite"></p>
+              </div>
+
+              <fieldset class="field field--options">
+                <legend>Options souhaitées</legend>
+                <div class="checks">
+                  <!--@options-->
+                </div>
+              </fieldset>
+
+              <div class="field">
+                <label for="f-delai">Délai souhaité</label>
+                <div class="select">
+                  <select id="f-delai" name="delai">
+                    <option value="">Pas de préférence</option>
+                    <option>Dès que possible</option>
+                    <option>Dans le mois</option>
+                    <option>Dans 2 à 3 mois</option>
+                    <option>Plus tard, je me renseigne</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="f-message">Votre projet en quelques mots <span class="field__req" aria-hidden="true">*</span></label>
+                <textarea id="f-message" name="message" rows="5" required minlength="20" aria-describedby="e-message" placeholder="Votre activité, vos objectifs, ce qui vous plaît…"></textarea>
+                <p class="field__error" id="e-message" aria-live="polite"></p>
+              </div>
+
+              <div class="field">
+                <label for="f-lien">Un site que vous aimez <span class="field__opt">facultatif</span></label>
+                <input id="f-lien" name="site_inspiration" type="url" inputmode="url" placeholder="https://…" aria-describedby="e-lien">
+                <p class="field__error" id="e-lien" aria-live="polite"></p>
+              </div>
+
+              <p class="form__legal">En envoyant ce formulaire, vous acceptez que vos données soient utilisées pour répondre à votre demande. <a href="/confidentialite.html">Politique de confidentialité</a>.</p>
+
+              <div class="form__submit">
+                <button type="submit" class="btn btn--primary btn--lg magnetic" data-submit>
+                  <span class="btn__text">Envoyer ma demande</span>
+                  <span class="btn__arrow" aria-hidden="true">→</span>
+                </button>
+                <p class="form__status" role="status" aria-live="polite" data-status></p>
+              </div>
+            </div>
+
+            <div class="form__success" data-success hidden tabindex="-1">
+              <div class="success__stack" aria-hidden="true">
+                <svg class="success__check" viewBox="0 0 80 80">
+                  <circle cx="40" cy="40" r="36" pathLength="1"/>
+                  <path d="M24 41l11 11 21-23" pathLength="1"/>
+                </svg>
+                <i style="--k:5"></i><i style="--k:4"></i><i style="--k:3"></i><i style="--k:2"></i><i style="--k:1"></i><i style="--k:0"></i>
+              </div>
+              <p class="success__title">Merci, c'est bien reçu.</p>
+              <p class="success__text">Je reviens vers vous très vite.</p>
+            </div>
+          </form>
+
+          <aside class="estimate" aria-label="Estimation de votre projet" data-estimate>
+            <div class="estimate__card">
+              <div class="estimate__head">
+                <p class="estimate__label mono">Votre estimation</p>
+                <div class="estimate__stack" aria-hidden="true" data-estimate-stack></div>
+              </div>
+              <p class="estimate__total" aria-live="polite" data-estimate-total>Choisissez une formule</p>
+              <ul class="estimate__lines" data-estimate-lines></ul>
+              <p class="estimate__note">Estimation indicative, devis définitif après notre appel. Prix hors TVA.</p>
+            </div>
+            <div class="estimate__direct">
+              <p>Ou directement</p>
+              <a href="tel:+32491128788" class="estimate__phone">0491 12 87 88</a>
+              <a href="mailto:noa26.baldi@hotmail.com">noa26.baldi@hotmail.com</a>
+            </div>
+          </aside>
+        </div>
+        </div>
+      </section>
+    </main>
+
+    <!--@include partials/footer.html-->
+  </body>
+</html>
