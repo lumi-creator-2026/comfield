@@ -2221,7 +2221,17 @@ html.is-opening .cursor { opacity: 0; }
 .has-world .offer__card { background: linear-gradient(160deg, rgba(31, 21, 15, 0.86), rgba(20, 14, 10, 0.8) 60%); }
 .has-world .offer--featured .offer__card { background: linear-gradient(160deg, rgba(42, 23, 13, 0.88), rgba(23, 14, 9, 0.82) 65%); }
 /* le bandeau défilant devient une faille : son trait orange court sur la roche */
-.has-world .ridge__text { paint-order: stroke; stroke: rgba(8, 5, 4, 0.55); stroke-width: 10px; }
+/* le bandeau défilant : un voile doux derrière lui, et des lettres cernées de sombre (lisible même devant le rai de jour) */
+.has-world .ridge { position: relative; isolation: isolate; }
+.has-world .ridge::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -10%;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 56% at 50% 58%, rgba(8, 5, 4, 0.62), rgba(8, 5, 4, 0.34) 55%, transparent 82%);
+}
+.has-world .ridge__text { paint-order: stroke; stroke: rgba(8, 5, 4, 0.82); stroke-width: 14px; stroke-linejoin: round; }
 
 /* ---------- Réalisations : des vitrines dans la roche (le monde 3D les dessine) ---------- */
 /* la section s'épingle ; la caméra longe la paroi ; une légende par projet, en bas à gauche */
