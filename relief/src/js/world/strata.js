@@ -121,6 +121,8 @@ export function vnoise3(x, y, z) {
     fz
   );
 }
+// les orgues de basalte, près du cœur : autant de colonnes tout autour du puits
+const BASALT_COLS = 64;
 // les bancs de roche, de la surface au fond : épaisseur (m) et dureté
 const BEDS = (() => {
   const out = [];
@@ -172,12 +174,20 @@ export function rockRelief(a, dM) {
     // banc tendre : l'érosion l'a creusé en gorge
     r = (0.5 - hard) * 1.2 * Math.sin(f * Math.PI) * (0.4 + 0.6 * vary);
   }
+  // près du cœur, du basalte : plus de bancs, des orgues (colonnes verticales, chacune son avancée)
+  const basalt = sm01(98, 108, dM);
+  r *= 1 - 0.8 * basalt;
+  if (basalt > 0) {
+    const u = (a / (Math.PI * 2) + 0.5) * BASALT_COLS;
+    const col = Math.floor(u + 0.35 * Math.sin(u * 2.3 + 1.7));
+    r += (hash3(col, 3.7, 1.1) - 0.5) * 0.7 * basalt;
+  }
   // des blocs
   const bn = vnoise3(cx * 0.32, dM * 0.42, cz * 0.32);
-  r += (Math.abs(bn * 2 - 1) - 0.5) * 0.6;
+  r += (Math.abs(bn * 2 - 1) - 0.5) * 0.6 * (1 - 0.5 * basalt);
   // des diaclases : de fines fissures verticales
   const jn = vnoise3(cx * 0.22, dM * 0.05, cz * 0.22);
-  r += Math.max(0, 1 - Math.abs(jn - 0.5) / 0.05) * 0.45;
+  r += Math.max(0, 1 - Math.abs(jn - 0.5) / 0.05) * 0.45 * (1 - basalt);
   return r * mask;
 }
 
@@ -332,6 +342,35 @@ void main() {
   float bedGrey = hash12(vec2(floor(lay * 0.5), 9.1));
   col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.66 + 0.24 * bedGrey);
 
+  // trois roches selon la profondeur : du grès en haut, du schiste au milieu, du basalte en orgues près du cœur
+  float wSand = smoothstep(10.0, 16.0, dM) * (1.0 - smoothstep(38.0, 44.0, dM));
+  float wSchist = smoothstep(42.0, 50.0, dM) * (1.0 - smoothstep(80.0, 88.0, dM));
+  float wBas = smoothstep(98.0, 108.0, dM);
+  // grès : du sable déposé en lits fins, obliques d'un banc à l'autre
+  float xb = sin((vW.y + q.x * 0.14 * sin(floor(lay) * 1.7 + 0.4)) * 7.0);
+  col *= 1.0 + xb * 0.07 * wSand * (1.0 - smoothstep(0.05, 0.12, fp));
+  // schiste : des feuillets serrés et ondulés
+  float fol = sin((vW.y + wav * 0.6 + vnoise(q * 0.4) * 1.2) * 16.0);
+  col *= 1.0 + fol * 0.1 * wSchist * (1.0 - smoothstep(0.03, 0.08, fp));
+  // basalte : des colonnes sombres, chacune sa teinte, fendues en travers
+  float cu0 = (ang / 6.2831853 + 0.5) * ${BASALT_COLS.toFixed(1)};
+  // (des largeurs inégales, comme de vraies orgues)
+  float cu = cu0 + 0.35 * sin(cu0 * 2.3 + 1.7);
+  float cid = floor(cu);
+  float chv = hash12(vec2(cid, 3.7));
+  float cedge = min(fract(cu), 1.0 - fract(cu)) * 6.2831853 * rr / ${BASALT_COLS.toFixed(1)} / (1.0 + 0.8 * cos(cu0 * 2.3 + 1.7));
+  // les joints se lisent de près ; de loin, ce sont les faces des colonnes qui font l'orgue (pas une grille)
+  float joint = (1.0 - smoothstep(0.0, 0.05 + fp * 1.5, cedge)) * (1.0 - smoothstep(0.05, 0.16, fp));
+  float cL = 3.0 + 3.0 * hash12(vec2(cid, 9.1));
+  float hy = fract(vW.y / cL + hash12(vec2(cid, 5.3)));
+  float xcr = (1.0 - smoothstep(0.0, 0.04 + fp, min(hy, 1.0 - hy) * cL)) * (1.0 - smoothstep(0.05, 0.16, fp));
+  vec3 basaltCol = vec3(0.085, 0.066, 0.058) * (0.75 + 0.5 * chv) * (0.8 + 0.4 * g);
+  col = mix(col, basaltCol, wBas * 0.75);
+  col *= 1.0 - (joint * 0.6 + xcr * 0.45) * wBas;
+  // de l'eau suinte en coulées le long des parois : la pierre mouillée est plus sombre, et brille
+  float wetS = smoothstep(0.62, 0.86, vnoise(vec2(ang * rr * 1.7, vW.y * 0.035 + 11.0))) * smoothstep(18.0, 26.0, dM) * (1.0 - smoothstep(90.0, 98.0, dM));
+  col *= 1.0 - 0.24 * wetS;
+
   // services : quatre lits épais aux couleurs du relief, polis comme de la résine
   float band = 0.0;
   float bandEdge = 0.0;
@@ -356,6 +395,7 @@ void main() {
   float rid = 1.0 - abs(fbmAA(q * 1.6 + 9.0, fp * 1.6, 3) * 2.0 - 1.0);
   float hgt = g * 0.6 + big * 0.8 - frac * 0.25 - pit * 0.15 + band * 0.2 + rid * 0.5 * nearB;
   vec3 N = bumpNormal(normalize(vN), vW, hgt, 0.9 * (1.0 - smoothstep(0.02, 0.08, fp)) + 0.25);
+  N = normalize(N + vec3(-sin(ang), 0.0, cos(ang)) * (chv - 0.5) * 0.8 * wBas);
   vec3 V = normalize(cameraPosition - vW);
 
   // lumière : le jour qui tombe de l'ouverture, la lueur du noyau qui monte, la lampe de la main
@@ -392,10 +432,12 @@ void main() {
   vec3 c = col * light + bandSelf;
   // un reflet mat, sur les faces tournées vers la lumière de la salle
   vec3 Hk = normalize(normalize(vec3(0.3, 0.8, 0.2)) + V);
-  c += keyCol * pow(max(dot(N, Hk), 0.0), 18.0) * 0.06 * (0.5 + g);
+  c += keyCol * pow(max(dot(N, Hk), 0.0), 18.0) * (0.06 + 0.1 * wSchist) * (0.5 + g);
   // la lampe : un reflet humide sur la pierre polie
   vec3 H = normalize(L + V);
   c += vec3(1.0, 0.7, 0.5) * lampFall * pow(max(dot(N, H), 0.0), 24.0) * (0.025 + band * 0.35);
+  // les coulées d'eau : un reflet vif de la lumière de la salle et de la lampe
+  c += (keyCol * pow(max(dot(N, Hk), 0.0), 60.0) * 0.7 + vec3(1.0, 0.78, 0.6) * lampFall * pow(max(dot(N, H), 0.0), 70.0) * 0.6) * wetS;
 
   // veines de résine : fines, orange ; plus vives près de la lampe et du noyau
   float vv = vW.y * 0.17 + wav * 0.06 + vnoise(q * 0.2) * 0.08;
@@ -447,6 +489,8 @@ void main() {
     c += mix(SACC[k], vec3(1.0, 0.55, 0.25), 0.3) * line * (0.42 + react * 1.6 + 0.12 * sin(uTime * 0.9 + ang * 2.0));
   }
 
+  // près du cœur, la lave luit dans les joints des orgues
+  c += vec3(1.0, 0.24, 0.04) * (joint + xcr * 0.5) * wBas * heat * 0.14 * smoothstep(126.0, 136.0, dM) * smoothstep(0.45, 0.7, vnoise(vec2(cid * 1.3, vW.y * 0.15)));
   // contact : la roche se fend, la chaleur passe
   if (heat > 0.0) {
     // quelques failles, seulement dans la cuvette autour du cœur : un fil chaud et sa lueur douce
