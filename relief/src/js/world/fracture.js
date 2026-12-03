@@ -32,56 +32,11 @@ import {
   Vector3,
 } from 'three';
 import { H0, plugR } from './config.js';
-import { K, wallR, vnoise3 } from './strata.js';
+import { K, wallR, vnoise3, rockDetail } from './strata.js';
 import { CORE_D, CORE_R } from './core.js';
 import { state } from '../state.js';
 
 const { clamp, smoothstep } = MathUtils;
-
-const ROCK_NOISE = /* glsl */ `
-float rh3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float rn3(vec3 x) {
-  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(rh3(i), rh3(i + vec3(1, 0, 0)), f.x), mix(rh3(i + vec3(0, 1, 0)), rh3(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(rh3(i + vec3(0, 0, 1)), rh3(i + vec3(1, 0, 1)), f.x), mix(rh3(i + vec3(0, 1, 1)), rh3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-`;
-/** La matière d'une cassure de roche, attachée à l'éclat (elle tourne avec lui) : grain, lits, fissures, relief fin. */
-const rockDetail = (sh) => {
-  sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vLoc;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position;');
-  sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vLoc;\n' + ROCK_NOISE)
-    .replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
-      {
-        float n1 = rn3(vLoc * 3.1);
-        float n2 = rn3(vLoc * 11.0 + 4.0);
-        float lits = 0.5 + 0.5 * sin(vLoc.y * 9.0 + rn3(vLoc * 1.3) * 4.0);
-        diffuseColor.rgb *= (0.7 + 0.45 * n1 + 0.16 * (n2 - 0.5)) * (0.9 + 0.12 * lits);
-        float crk = 1.0 - smoothstep(0.0, 0.03, abs(rn3(vLoc * 1.6 + 9.0) - 0.5));
-        diffuseColor.rgb *= 1.0 - crk * 0.5;
-      }`
-    )
-    .replace(
-      '#include <normal_fragment_maps>',
-      `#include <normal_fragment_maps>
-      {
-        float hb = rn3(vLoc * 4.6) * 0.65 + rn3(vLoc * 14.0) * 0.35;
-        vec3 dpx = dFdx(-vViewPosition);
-        vec3 dpy = dFdy(-vViewPosition);
-        float dhx = dFdx(hb);
-        float dhy = dFdy(hb);
-        vec3 r1 = cross(dpy, normal);
-        vec3 r2 = cross(normal, dpx);
-        float det = dot(dpx, r1);
-        vec3 grd = sign(det) * (dhx * r1 + dhy * r2);
-        normal = normalize(abs(det) * normal - grd * 0.22);
-      }`
-    );
-};
 
 const sstep = (a, b, x) => smoothstep(x, a, b);
 

@@ -511,6 +511,51 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+const ROCK_NOISE = /* glsl */ `
+float rh3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float rn3(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(rh3(i), rh3(i + vec3(1, 0, 0)), f.x), mix(rh3(i + vec3(0, 1, 0)), rh3(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(rh3(i + vec3(0, 0, 1)), rh3(i + vec3(1, 0, 1)), f.x), mix(rh3(i + vec3(0, 1, 1)), rh3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+`;
+/** La matière d'une cassure de roche, attachée à l'éclat (elle tourne avec lui) : grain, lits, fissures, relief fin. */
+export const rockDetail = (sh) => {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vLoc;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vLoc;\n' + ROCK_NOISE)
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      {
+        float n1 = rn3(vLoc * 3.1);
+        float n2 = rn3(vLoc * 11.0 + 4.0);
+        float lits = 0.5 + 0.5 * sin(vLoc.y * 9.0 + rn3(vLoc * 1.3) * 4.0);
+        diffuseColor.rgb *= (0.7 + 0.45 * n1 + 0.16 * (n2 - 0.5)) * (0.9 + 0.12 * lits);
+        float crk = 1.0 - smoothstep(0.0, 0.03, abs(rn3(vLoc * 1.6 + 9.0) - 0.5));
+        diffuseColor.rgb *= 1.0 - crk * 0.5;
+      }`
+    )
+    .replace(
+      '#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>
+      {
+        float hb = rn3(vLoc * 4.6) * 0.65 + rn3(vLoc * 14.0) * 0.35;
+        vec3 dpx = dFdx(-vViewPosition);
+        vec3 dpy = dFdy(-vViewPosition);
+        float dhx = dFdx(hb);
+        float dhy = dFdy(hb);
+        vec3 r1 = cross(dpy, normal);
+        vec3 r2 = cross(normal, dpx);
+        float det = dot(dpx, r1);
+        vec3 grd = sign(det) * (dhx * r1 + dhy * r2);
+        normal = normalize(abs(det) * normal - grd * 0.22);
+      }`
+    );
+};
+
 export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   const group = new Group();
   group.visible = false;
@@ -742,6 +787,72 @@ export function makeStrata({ isMobile, uniforms: TU, renderer }) {
   crystals.instanceMatrix.needsUpdate = true;
   crystals.computeBoundingSphere();
   group.add(crystals);
+
+  /* ── Des éboulis : des pierres tombées, posées sur les replats de la paroi ── */
+  {
+    const NS = isMobile ? 130 : 340;
+    const sGeo = new IcosahedronGeometry(1, 0);
+    const sp = sGeo.attributes.position;
+    for (let i = 0; i < sp.count; i++) sp.setY(i, sp.getY(i) * 0.62);
+    sGeo.computeVertexNormals();
+    // la roche de la salle, éclairée par sa lumière (et par la lampe) ; jamais de brume de surface
+    const sMat = new MeshStandardMaterial({ roughness: 0.95, metalness: 0, flatShading: true, fog: false });
+    sMat.onBeforeCompile = (sh) => {
+      rockDetail(sh);
+      sh.fragmentShader = sh.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        {
+          vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          totalEmissiveRadiance += diffuseColor.rgb * (0.15 + 0.5 * max(dot(normal, upV), 0.0));
+        }`
+      );
+    };
+    sMat.customProgramCacheKey = () => 'relief-scree';
+    const scree = new InstancedMesh(sGeo, sMat, NS);
+    const o2 = new Object3D();
+    const c2 = new Color();
+    const k2 = new Color();
+    const stratumAt = (d) => BOUNDS.filter((b) => d > b).length;
+    let placed2 = 0;
+    for (let tries = 0; placed2 < NS && tries < NS * 80; tries++) {
+      const dM = 6 + rnd() * 112;
+      // là où la paroi est taillée (corniches, niches), rien ne traîne ; ni dans la cuvette du cœur
+      if ((dM > 41 && dM < 59) || (dM > 83 && dM < 97)) continue;
+      const a = rnd() * Math.PI * 2;
+      // seulement sur un replat : plus bas, la paroi avance
+      if (wallR(a, dM) - wallR(a, dM + 0.5) < 0.22) continue;
+      const heap = 1 + Math.floor(rnd() * 4);
+      for (let k = 0; k < heap && placed2 < NS; k++) {
+        const aa = a + (rnd() - 0.5) * 0.06;
+        const dd = dM + 0.4 + rnd() * 0.3;
+        const R = wallR(aa, dd);
+        const sz = 0.16 + rnd() * rnd() * 0.7;
+        o2.position.set(Math.cos(aa) * (R - sz * 0.6), H0 - dd * K + sz * 0.35, Math.sin(aa) * (R - sz * 0.6));
+        o2.rotation.set(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28);
+        o2.scale.set(sz * (0.8 + rnd() * 0.5), sz * (0.7 + rnd() * 0.5), sz * (0.8 + rnd() * 0.5));
+        o2.updateMatrix();
+        scree.setMatrixAt(placed2, o2.matrix);
+        const st = STRATA[stratumAt(dd)];
+        c2.copy(lin(st.b)).multiplyScalar(0.85 + rnd() * 0.4);
+        k2.copy(lin(st.key)).multiplyScalar(st.keyAmt * 0.9);
+        k2.r += 0.08;
+        k2.g += 0.08;
+        k2.b += 0.08;
+        c2.multiply(k2);
+        // (moins saturées : la même pierre que la paroi)
+        const lum = c2.r * 0.3 + c2.g * 0.59 + c2.b * 0.11;
+        c2.lerp(k2.setRGB(lum, lum, lum), 0.32);
+        scree.setColorAt(placed2, c2);
+        placed2++;
+      }
+    }
+    scree.count = placed2;
+    scree.instanceMatrix.needsUpdate = true;
+    if (scree.instanceColor) scree.instanceColor.needsUpdate = true;
+    scree.computeBoundingSphere();
+    group.add(scree);
+  }
 
   /* ── Méthode : quatre pierres d'ambre, une par étape, posées sur la veine ── */
   const beads = [];
