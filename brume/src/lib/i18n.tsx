@@ -5,7 +5,7 @@ export const LANGS: Lang[] = ['fr', 'nl', 'en']
 
 const fr = {
   meta: { place: 'Bredene, côte belge' },
-  nav: { book: 'Réserver', soundOn: 'Couper le son', soundOff: 'Activer le son', sound: 'Son', menuLang: 'Langue' },
+  nav: { skip: 'Aller au contenu', book: 'Réserver', soundOn: 'Couper le son', soundOff: 'Activer le son', sound: 'Son', menuLang: 'Langue' },
   loader: { place: 'Bredene — Mer du Nord' },
   hero: {
     kicker: 'Tiny house · Jacuzzi & sauna privés',
@@ -13,6 +13,7 @@ const fr = {
     sub: 'Bredene, côte belge',
     scroll: 'Descendre vers la vapeur',
   },
+  manifestoLabel: 'Manifeste',
   manifesto: ['Sept cents mètres de dunes.', 'Deux heures de vapeur.', 'Rien que pour vous deux.'],
   passage: {
     label: 'Le passage',
@@ -36,6 +37,7 @@ const fr = {
     cold: 'Froid',
     hot: 'Chaud',
     hint: 'Glissez vers la chaleur',
+    states: ['brume', 'vapeur'],
     sliderLabel: 'Température de la page, de froid à chaud',
   },
   house: {
@@ -116,7 +118,7 @@ type Dict = typeof fr
 
 const nl: Dict = {
   meta: { place: 'Bredene, Belgische kust' },
-  nav: { book: 'Boeken', soundOn: 'Geluid uit', soundOff: 'Geluid aan', sound: 'Geluid', menuLang: 'Taal' },
+  nav: { skip: 'Naar de inhoud', book: 'Boeken', soundOn: 'Geluid uit', soundOff: 'Geluid aan', sound: 'Geluid', menuLang: 'Taal' },
   loader: { place: 'Bredene — Noordzee' },
   hero: {
     kicker: 'Tiny house · Privé jacuzzi & sauna',
@@ -124,6 +126,7 @@ const nl: Dict = {
     sub: 'Bredene, Belgische kust',
     scroll: 'Naar de stoom',
   },
+  manifestoLabel: 'Manifest',
   manifesto: ['Zevenhonderd meter duinen.', 'Twee uur stoom.', 'Alleen voor jullie twee.'],
   passage: {
     label: 'De doortocht',
@@ -147,6 +150,7 @@ const nl: Dict = {
     cold: 'Koud',
     hot: 'Warm',
     hint: 'Schuif naar de warmte',
+    states: ['nevel', 'stoom'],
     sliderLabel: 'Temperatuur van de pagina, van koud naar warm',
   },
   house: {
@@ -225,7 +229,7 @@ const nl: Dict = {
 
 const en: Dict = {
   meta: { place: 'Bredene, Belgian coast' },
-  nav: { book: 'Book', soundOn: 'Mute sound', soundOff: 'Play sound', sound: 'Sound', menuLang: 'Language' },
+  nav: { skip: 'Skip to content', book: 'Book', soundOn: 'Mute sound', soundOff: 'Play sound', sound: 'Sound', menuLang: 'Language' },
   loader: { place: 'Bredene — North Sea' },
   hero: {
     kicker: 'Tiny house · Private hot tub & sauna',
@@ -233,6 +237,7 @@ const en: Dict = {
     sub: 'Bredene, Belgian coast',
     scroll: 'Down to the steam',
   },
+  manifestoLabel: 'Manifesto',
   manifesto: ['Seven hundred metres of dunes.', 'Two hours of steam.', 'Just for the two of you.'],
   passage: {
     label: 'The passage',
@@ -256,6 +261,7 @@ const en: Dict = {
     cold: 'Cold',
     hot: 'Hot',
     hint: 'Slide towards the heat',
+    states: ['mist', 'steam'],
     sliderLabel: 'Page temperature, from cold to hot',
   },
   house: {

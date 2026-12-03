@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#E9E1D3"/><stop offset="1" stop-color="#7d7468"/></linearGradient>
+    <radialGradient id="l" cx="0.72" cy="0.3" r="0.7"><stop offset="0" stop-color="#E9E1D3" stop-opacity="0.28"/><stop offset="1" stop-color="#E9E1D3" stop-opacity="0"/></radialGradient>
+    <filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.09 0"/></filter>
+  </defs>
+  <rect width="1200" height="1200" fill="url(#g)"/>
+  <rect width="1200" height="1200" fill="url(#l)"/>
+  <rect width="1200" height="1200" filter="url(#n)"/>
+  <line x1="0" y1="744" x2="1200" y2="744" stroke="#0D1B1E" stroke-opacity="0.35" stroke-width="2"/>
+  <text x="600" y="716" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="102" fill="#0D1B1E" fill-opacity="0.9">La cuisine</text>
+  <text x="600" y="800" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="28" letter-spacing="7" fill="#0D1B1E" fill-opacity="0.7">PHOTO À VENIR · /photos/cuisine.jpg</text>
+</svg>

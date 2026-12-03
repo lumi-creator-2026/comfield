@@ -57,8 +57,8 @@ void main(){
   vec2 p = vUv * 6.0;
   float c = fbm3(p + vec2(uTime * 0.4, -uTime * 0.3));
   float caust = pow(smoothstep(0.35, 0.75, c), 2.0);
-  vec3 cool = vec3(0.10, 0.55, 0.60);
-  vec3 hot  = vec3(1.20, 0.50, 0.22);
+  vec3 cool = vec3(0.30, 0.52, 0.52);
+  vec3 hot  = vec3(1.25, 0.46, 0.20);
   vec3 col = mix(cool, hot, uHeat) * (0.9 + caust * 1.6);
   float r = length(vUv - 0.5) * 2.0;
   col *= 1.0 - r * 0.35;
@@ -83,8 +83,9 @@ export function House() {
       sauna: new MeshStandardMaterial({ map: cedar, roughness: 0.8, color: '#d8c4b0' }),
       window: new MeshStandardMaterial({ color: '#000', emissive: new Color('#ffb36b'), emissiveIntensity: 3.2 }),
       windowDim: new MeshStandardMaterial({ color: '#000', emissive: new Color('#ff9a52'), emissiveIntensity: 1.4 }),
-      plant: new MeshStandardMaterial({ color: '#2a3528', roughness: 1 }),
-      plantLight: new MeshStandardMaterial({ color: '#4c5638', roughness: 1 }),
+      plants: ['#33452f', '#46573a', '#5b6643', '#3a4d42'].map(
+        (c) => new MeshStandardMaterial({ color: c, roughness: 0.95 }),
+      ),
       water: new ShaderMaterial({
         uniforms: { uTime: atmos.uTime, uHeat: { value: 0 } },
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
@@ -93,21 +94,29 @@ export function House() {
     }
   }, [])
 
-  useFrame(() => {
+  useFrame((_, dt) => {
     const u = m.water.uniforms.uHeat
-    u.value += (world.heat - u.value) * 0.05
+    u.value += (world.heat - u.value) * (1 - Math.exp(-dt * 3))
     m.window.emissiveIntensity = 3.2 + world.heat * 1.5
   })
 
   const plants = useMemo(() => {
-    const out: { p: [number, number, number]; s: number; light: boolean }[] = []
+    const out: { p: [number, number, number]; s: [number, number, number]; m: number }[] = []
     let k = 3
     const r = () => ((k = (k * 9301 + 49297) % 233280) / 233280)
-    // a sheltering arc of shrubs behind and around the bath
-    for (let i = 0; i < 34; i++) {
-      const a = -0.4 + (i / 34) * Math.PI * 1.55
+    // a sheltering arc of shrubs behind and around the bath — each one a cluster of facets
+    for (let i = 0; i < 30; i++) {
+      const a = -0.4 + (i / 30) * Math.PI * 1.55
       const rad = 7.5 + r() * 2.2
-      out.push({ p: [-1 + Math.cos(a + Math.PI) * rad, 0, Math.sin(a + Math.PI) * rad * 0.8 + 1], s: 0.7 + r() * 1.1, light: r() > 0.6 })
+      const cx = -1 + Math.cos(a + Math.PI) * rad
+      const cz = Math.sin(a + Math.PI) * rad * 0.8 + 1
+      const base = 0.6 + r() * 0.9
+      const tall = r() > 0.75
+      for (let j = 0; j < 3; j++) {
+        const sx = base * (0.6 + r() * 0.5)
+        const sy = sx * (tall ? 1.8 + r() : 0.9 + r() * 0.4)
+        out.push({ p: [cx + (r() - 0.5) * base * 1.6, sy * 0.85, cz + (r() - 0.5) * base * 1.2], s: [sx, sy, sx * (0.8 + r() * 0.4)], m: Math.floor(r() * 4) })
+      }
     }
     return out
   }, [])
@@ -187,8 +196,8 @@ export function House() {
 
       {/* sheltering plants */}
       {plants.map((pl, i) => (
-        <mesh key={i} material={pl.light ? m.plantLight : m.plant} position={[pl.p[0], pl.s * 0.55, pl.p[2]]} scale={[pl.s, pl.s * 1.1, pl.s]}>
-          <icosahedronGeometry args={[1, 1]} />
+        <mesh key={i} material={m.plants[pl.m]} position={pl.p} scale={pl.s} rotation-y={i}>
+          <icosahedronGeometry args={[1, 2]} />
         </mesh>
       ))}
 

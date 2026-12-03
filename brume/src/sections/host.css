@@ -1,0 +1,30 @@
+/* inverted, paper-like chapter — Kinfolk rhythm */
+.ho {
+  position: relative; background: var(--sand); color: var(--night);
+  padding: 20vh var(--gutter) 20vh;
+  display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 24px; align-items: end;
+  --ink-soft: rgba(13, 27, 30, 0.72); --line: rgba(13, 27, 30, 0.2);
+}
+.ho ::selection { background: var(--night); color: var(--sand); }
+.ho__portrait { grid-column: 1 / 6; aspect-ratio: 4 / 5; overflow: hidden; background: var(--mist); }
+.ho__portrait img { width: 100%; height: 100%; object-fit: cover; }
+.ho__body { grid-column: 7 / -1; }
+.ho__body .eyebrow { margin: 0 0 18px; color: var(--ink-soft); }
+.ho__name { margin: 0; font-size: var(--fs-mega); line-height: 0.8; letter-spacing: -0.05em; font-weight: 400; }
+.ho__intro { font-size: var(--fs-lead); line-height: 1.12; margin: 30px 0 7vh; max-width: 18ch; }
+.ho__facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
+.ho__facts li { padding: 20px 16px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.ho__facts li + li { padding-left: 16px; border-left: 1px solid var(--line); }
+.ho__k { font-size: clamp(2.2rem, 3.6vw, 3.8rem); line-height: 1; letter-spacing: -0.02em; }
+.ho__facts li:first-child .ho__k { color: #9c4422; } /* ember, darkened for AA on sand (5:1) */
+.ho__v { font-size: 0.9rem; color: var(--ink-soft); }
+.ho__langs { margin: 6vh 0 0; font-size: var(--fs-small); letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-soft); }
+
+@media (max-width: 900px) {
+  .ho { display: block; padding: 16vh var(--gutter) 14vh; }
+  .ho__portrait { width: 78%; margin-bottom: 8vh; }
+  .ho__name { font-size: 30vw; }
+  .ho__intro { font-size: 1.5rem; }
+  .ho__facts { grid-template-columns: 1fr; }
+  .ho__facts li, .ho__facts li + li { padding: 16px 0; border-left: 0; border-bottom: 1px solid var(--line); flex-direction: row; align-items: baseline; justify-content: space-between; }
+}

@@ -54,10 +54,10 @@ export function Veil() {
   )
   const cold = useMemo(() => new Color(palette.night), [])
   const hot = useMemo(() => new Color(palette.nightHot), [])
-  useFrame(() => {
+  useFrame((_, dt) => {
     const u = mat.uniforms
-    u.uVeil.value += (world.veil - u.uVeil.value) * 0.12
-    u.uDissolve.value += (world.dissolve - u.uDissolve.value) * 0.15
+    u.uVeil.value += (world.veil - u.uVeil.value) * (1 - Math.exp(-dt * 6))
+    u.uDissolve.value += (world.dissolve - u.uDissolve.value) * (1 - Math.exp(-dt * 8))
     u.uAspect.value = size.width / size.height
     u.uColor.value.copy(cold).lerp(hot, world.heat)
   })

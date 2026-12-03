@@ -34,7 +34,9 @@ void main(){
   gl_Position = projectionMatrix * mv;
   float size = mix(0.5, 3.4, life) * (0.75 + aRand.y * 0.5) * uSize;
   gl_PointSize = min(size * uPx / -mv.z, 512.0);
-  vAlpha = smoothstep(0.0, 0.1, life) * (1.0 - smoothstep(0.35, 1.0, life));
+  // fade particles that come too close to the lens (no grey blobs)
+  float near = smoothstep(3.0, 11.0, -mv.z);
+  vAlpha = smoothstep(0.0, 0.1, life) * (1.0 - smoothstep(0.35, 1.0, life)) * near;
   vSeed = aRand.w;
   vWorld = pos;
 }`
@@ -56,7 +58,8 @@ void main(){
   if (a < 0.003) discard;
   vec3 cool = srgb(vec3(0.80, 0.84, 0.83));
   vec3 warm = srgb(vec3(1.0, 0.74, 0.56));
-  vec3 col = mix(cool, warm, 0.3 + uHeat * 0.6) * (0.55 + 0.25 * uHeat);
+  // lit from below by the warm bath, brighter at the base of the plume
+  vec3 col = mix(cool, warm, 0.35 + uHeat * 0.6) * (0.75 + 0.35 * uHeat);
   col = applyFog(col, vWorld, cameraPosition);
   gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
@@ -102,10 +105,10 @@ export function Steam({ origin, count, radius = 0.8, rise = 9, size = 1, opacity
       }),
     [origin, radius, rise, size, opacity, additive],
   )
-  useFrame(() => {
+  useFrame((_, dt) => {
     const cam = camera as PerspectiveCamera
     mat.uniforms.uPx.value = (vp.height * gl.getPixelRatio()) / (2 * Math.tan((cam.fov * Math.PI) / 360))
-    mat.uniforms.uHeat.value += (world.heat - mat.uniforms.uHeat.value) * 0.05
+    mat.uniforms.uHeat.value += (world.heat - mat.uniforms.uHeat.value) * (1 - Math.exp(-dt * 3))
   })
   return <points geometry={geo} material={mat} frustumCulled={false} renderOrder={5} />
 }

@@ -78,3 +78,50 @@ main { position: relative; z-index: 1; }
   *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
   .grain { animation: none; }
 }
+
+/* mist transition between sections */
+.mist-seam {
+  position: absolute; left: 0; right: 0; bottom: calc(100% - 2px); height: 46vh; pointer-events: none;
+  transform-origin: bottom;
+  -webkit-mask-image: linear-gradient(to top, #000 45%, transparent);
+  mask-image: linear-gradient(to top, #000 45%, transparent);
+}
+.mist-seam i { position: absolute; left: 0; right: 0; bottom: 0; display: block; }
+.mist-seam__solid { height: 26%; }
+.mist-seam__noise {
+  top: 0;
+  -webkit-mask-image: var(--noise); mask-image: var(--noise);
+  -webkit-mask-size: 640px 520px; mask-size: 640px 520px;
+  -webkit-mask-position: var(--mx, 0) 100%; mask-position: var(--mx, 0) 100%;
+}
+.mist-seam__noise.is-b {
+  top: 25%; opacity: 0.9;
+  -webkit-mask-size: 380px 300px; mask-size: 380px 300px;
+  -webkit-mask-position: calc(var(--my, 0) * -1.5) 100%; mask-position: calc(var(--my, 0) * -1.5) 100%;
+}
+
+.ripple-canvas { position: fixed; left: 0; top: 0; z-index: 2; pointer-events: none; opacity: 0; will-change: transform; }
+
+/* custom cursor (pointer devices only) */
+html.has-cursor, html.has-cursor * { cursor: none !important; }
+.cursor { position: fixed; left: 0; top: 0; z-index: 150; pointer-events: none; transition: opacity var(--d-s) var(--ease); }
+.cursor.is-hidden { opacity: 0; }
+.cursor__ring {
+  position: absolute; left: 0; top: 0; width: 12px; height: 12px; transform: translate(-50%, -50%);
+  border-radius: 50%; border: 1px solid var(--sand); background: transparent;
+  transition: width var(--d-s) var(--ease), height var(--d-s) var(--ease), background-color var(--d-s) var(--ease), border-color var(--d-s) var(--ease), transform var(--d-s) var(--ease);
+  mix-blend-mode: difference;
+}
+.cursor[data-state='link'] .cursor__ring { width: 40px; height: 40px; }
+.cursor[data-state='view'] .cursor__ring,
+.cursor[data-state='drag'] .cursor__ring,
+.cursor[data-state='book'] .cursor__ring { width: 92px; height: 92px; background: var(--sand); border-color: var(--sand); mix-blend-mode: normal; }
+.cursor[data-state='book'] .cursor__ring { background: var(--night); border-color: var(--night); }
+.cursor.is-down .cursor__ring { transform: translate(-50%, -50%) scale(0.85); }
+.cursor__label {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); white-space: nowrap;
+  font-size: 0.68rem; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 500; color: var(--night);
+  opacity: 0; transition: opacity var(--d-s) var(--ease);
+}
+.cursor[data-state='view'] .cursor__label, .cursor[data-state='drag'] .cursor__label, .cursor[data-state='book'] .cursor__label { opacity: 1; }
+.cursor[data-state='book'] .cursor__label { color: var(--sand); }

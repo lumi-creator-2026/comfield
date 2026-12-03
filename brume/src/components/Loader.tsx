@@ -6,8 +6,8 @@ import { useLang } from '../lib/i18n'
 import { dur } from '../lib/tokens'
 
 const TARGET = '51°14′N — 2°58′E'
-const MIN = 1.7
-const MAX = 3.0
+const MIN = 1.2
+const MAX = 1.8
 
 /** Drives the inline #loader from index.html: horizon traces, coordinates roll, curtain opens. */
 export function Loader({ onDone }: { onDone: () => void }) {
@@ -58,10 +58,11 @@ export function Loader({ onDone }: { onDone: () => void }) {
 
     function open() {
       const tl = gsap.timeline({ onComplete: finish })
-      tl.to([coords, place, pct], { autoAlpha: 0, y: -8, duration: dur.s, stagger: 0.05 })
-        .to(root!.querySelector('.top'), { yPercent: -100, duration: dur.l }, '-=0.2')
-        .to(root!.querySelector('.bottom'), { yPercent: 100, duration: dur.l }, '<')
-        .to(rule, { autoAlpha: 0, duration: dur.m }, '<+0.4')
+      // total intro stays under 3 s: ≤1.8 s load + 1.2 s curtain
+      tl.to([coords, place, pct], { autoAlpha: 0, y: -8, duration: dur.s * 0.6, stagger: 0.04 })
+        .to(root!.querySelector('.top'), { yPercent: -100, duration: dur.m }, '-=0.25')
+        .to(root!.querySelector('.bottom'), { yPercent: 100, duration: dur.m }, '<')
+        .to(rule, { autoAlpha: 0, duration: dur.s }, '<+0.3')
       // let the hero start rising while the curtain opens
       tl.call(() => window.dispatchEvent(new Event('brume:enter')), [], '<-0.2')
     }

@@ -30,6 +30,7 @@
   background: linear-gradient(90deg, transparent, var(--line) 6%, var(--line) 94%, transparent);
   will-change: transform;
 }
+.horizon__fill { position: absolute; inset: 0; background: var(--sand); opacity: 0.55; transform-origin: left; transform: scaleX(0); }
 .horizon__label, .horizon__coords {
   position: absolute; top: 10px; font-size: 0.68rem; letter-spacing: 0.2em; text-transform: uppercase;
   color: var(--ink-faint); white-space: nowrap;
@@ -49,3 +50,9 @@
 /* the HUD waits for the curtain */
 .hud, .horizon__label, .horizon__coords { transition: opacity var(--d-m) var(--ease) 0.4s; }
 body.is-loading .hud, body.is-loading .horizon__label, body.is-loading .horizon__coords { opacity: 0; transition: none; }
+html.hud-quiet .horizon__label, html.hud-quiet .horizon__coords { opacity: 0; transition-delay: 0s; }
+.horizon.is-low { mix-blend-mode: difference; }
+.horizon.is-low .horizon__label, .horizon.is-low .horizon__coords { top: auto; bottom: 10px; }
+@media (max-width: 700px) {
+  .horizon.is-low .horizon__label { display: none; }
+}

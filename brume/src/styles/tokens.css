@@ -13,7 +13,7 @@
 
   --ink: var(--sand);
   --ink-soft: rgba(233, 225, 211, 0.72); /* AA on --night: 10.9:1 */
-  --ink-faint: rgba(233, 225, 211, 0.5);
+  --ink-faint: rgba(233, 225, 211, 0.6); /* AA on --night: 5.2:1 */
   --line: rgba(201, 210, 209, 0.28);
 
   --serif: 'Instrument Serif', 'Times New Roman', serif;

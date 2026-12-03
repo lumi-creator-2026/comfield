@@ -23,8 +23,9 @@ export function World() {
     else atmos.uTime.value = 14
     // light warms along the passage, then follows the Rituel slider
     const warm = Math.max(world.passage * 0.35, world.heat)
-    atmos.uWarm.value += (warm - atmos.uWarm.value) * 0.05
-    atmos.uMist.value += (1 - world.heat * 0.45 - atmos.uMist.value) * 0.05
+    const k = prefersReducedMotion ? 1 : 1 - Math.exp(-dt * 3)
+    atmos.uWarm.value += (warm - atmos.uWarm.value) * k
+    atmos.uMist.value += (1 - world.heat * 0.45 - atmos.uMist.value) * k
     if (!world.sceneReady && state.clock.elapsedTime > 0.2) world.sceneReady = true
   })
 

@@ -12,15 +12,22 @@ export function Hud() {
   const { t, lang, setLang } = useLang()
   const [sound, setSound] = useState(false)
   const line = useRef<HTMLDivElement>(null)
+  const fill = useRef<HTMLSpanElement>(null)
   const [section, setSection] = useState({ n: '01', label: 'Brume' })
 
   // the horizon follows the projected 3D horizon while the scene is on screen
   useEffect(() => {
     let y = world.horizon
     const tick = () => {
-      const target = world.canvasActive && world.dissolve < 0.5 ? world.horizon : 0.58
-      y += (Math.min(0.92, Math.max(0.08, target)) - y) * 0.12
-      if (line.current) line.current.style.transform = `translate3d(0, ${(y * window.innerHeight).toFixed(1)}px, 0)`
+      // over the 3D scene the line IS the sea horizon; on editorial pages it settles low and tracks progress
+      const target = world.canvasActive && world.dissolve < 0.5 ? world.horizon : 0.955
+      y += (Math.min(0.955, Math.max(0.08, target)) - y) * 0.1
+      if (line.current) {
+        line.current.style.transform = `translate3d(0, ${(y * window.innerHeight).toFixed(1)}px, 0)`
+        line.current.classList.toggle('is-low', y > 0.9)
+      }
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      if (fill.current) fill.current.style.transform = `scaleX(${max > 0 ? window.scrollY / max : 0})`
     }
     gsap.ticker.add(tick)
     return () => gsap.ticker.remove(tick)
@@ -79,6 +86,7 @@ export function Hud() {
         </nav>
       </header>
       <div className="horizon" ref={line} aria-hidden="true">
+        <span className="horizon__fill" ref={fill} />
         <span className="horizon__label">
           <b>{section.n}</b> {section.label}
         </span>

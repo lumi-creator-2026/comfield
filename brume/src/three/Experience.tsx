@@ -30,6 +30,7 @@ export default function Experience() {
   const maxDpr = hi ? 2 : 1.5
   const [dpr, setDpr] = useState(Math.min(window.devicePixelRatio, maxDpr))
   const [active, setActive] = useState(true)
+  const [shown, setShown] = useState(false)
   useEffect(() => subscribe(() => setActive(world.canvasActive)), [])
 
   return (
@@ -41,7 +42,9 @@ export default function Experience() {
       frameloop={prefersReducedMotion ? 'demand' : active ? 'always' : 'never'}
       onCreated={({ gl }) => {
         gl.toneMapping = NoToneMapping
+        requestAnimationFrame(() => setShown(true))
       }}
+      style={{ opacity: shown ? 1 : 0, transition: 'opacity 1.2s cubic-bezier(0.65, 0, 0.35, 1)' }}
       aria-hidden="true"
     >
       <PerformanceMonitor

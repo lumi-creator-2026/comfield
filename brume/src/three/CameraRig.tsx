@@ -22,7 +22,7 @@ export function CameraRig() {
   const curves = useMemo(() => {
     const tub = gardenToWorld(SPOTS.tub[0], 0, SPOTS.tub[2])
     const house = gardenToWorld(1.6, 1.6, -4.6)
-    const front = gardenToWorld(SPOTS.tub[0] - 0.6, 0, SPOTS.tub[2] + 8.5)
+    const front = gardenToWorld(SPOTS.tub[0] + 0.4, 0, SPOTS.tub[2] + 11.5)
     const pos = new CatmullRomCurve3(
       [
         new Vector3(7, 3.0, 42),
@@ -30,7 +30,7 @@ export function CameraRig() {
         new Vector3(16, 4.2, -12),
         new Vector3(34, 5.2, -68),
         new Vector3(front.x - 4, 4.2, front.z + 10),
-        new Vector3(front.x, 3.5, front.z),
+        new Vector3(front.x, 4.3, front.z),
       ],
       false,
       'centripetal',

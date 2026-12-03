@@ -1,0 +1,39 @@
+.ar {
+  position: relative; background: var(--surface); padding: 20vh var(--gutter) 18vh;
+  display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 24px; align-items: center;
+  transition: background-color var(--d-s) var(--ease);
+}
+.ar__text { grid-column: 1 / 6; }
+.ar__text .eyebrow { margin: 0 0 24px; }
+.ar__title { margin: 0; font-size: var(--fs-title); line-height: 0.86; letter-spacing: -0.04em; font-weight: 400; }
+.ar__intro { font-size: var(--fs-lead); line-height: 1.12; color: var(--mist); margin: 28px 0 7vh; max-width: 14ch; }
+.ar__list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+.ar__list li { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.ar__l { font-size: var(--fs-small); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-soft); }
+.ar__d { font-size: clamp(2rem, 3.4vw, 3.4rem); line-height: 1; letter-spacing: -0.02em; }
+
+.ar__map { grid-column: 7 / -1; margin: 0; color: var(--mist); }
+.ar__map svg { width: 100%; height: auto; overflow: visible; }
+.ar__ring { fill: none; stroke: var(--mist); stroke-opacity: 0.22; stroke-width: 1; }
+.ar__outer { fill: none; stroke: var(--mist); stroke-opacity: 0.35; }
+.ar__coast { fill: none; stroke: var(--sand); stroke-width: 2; stroke-linecap: round; }
+.ar__beach { fill: none; stroke: var(--sand); stroke-opacity: 0.16; stroke-width: 16; stroke-linecap: round; transform: translate(6px, 5px); }
+.ar__route { fill: none; stroke: var(--sand); stroke-opacity: 0.5; stroke-width: 1; }
+.ar__pt circle { fill: var(--sand); }
+.ar__pt text, .ar__homel { fill: var(--sand); font-family: var(--sans); font-size: 22px; letter-spacing: 0.12em; text-transform: uppercase; }
+.ar__ptd { fill: var(--mist); font-family: var(--serif); font-size: 30px; letter-spacing: 0; text-transform: none; }
+.ar__home circle { fill: var(--ember); }
+.ar__halo { fill: none !important; stroke: var(--ember); stroke-width: 1.5; animation: pulse 2.6s var(--ease) infinite; transform-origin: 500px 500px; }
+@keyframes pulse { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(2.2); opacity: 0; } }
+.ar__homel { fill: var(--ember) !important; }
+.ar__sealabel { fill: var(--mist); fill-opacity: 0.7; font-family: var(--serif); font-style: italic; font-size: 40px; }
+.ar__scale { fill: var(--mist); fill-opacity: 0.5; font-family: var(--sans); font-size: 16px; letter-spacing: 0.2em; text-transform: uppercase; }
+
+@media (max-width: 900px) {
+  .ar { display: block; padding: 16vh var(--gutter) 12vh; }
+  .ar__title { font-size: 20vw; }
+  .ar__intro { font-size: 1.5rem; }
+  .ar__map { margin-top: 8vh; }
+  .ar__pt text, .ar__homel { font-size: 30px; }
+  .ar__ptd { font-size: 38px; }
+}
