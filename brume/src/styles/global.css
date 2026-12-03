@@ -1,7 +1,11 @@
 @import './tokens.css';
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); -webkit-tap-highlight-color: transparent; }
+/* iOS: no rubber-band flash, no long-press callouts on UI, crisp taps */
+body { overscroll-behavior-y: none; }
+a, button, [data-cursor] { -webkit-touch-callout: none; touch-action: manipulation; }
+img { -webkit-user-drag: none; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-stopped { overflow: hidden; }

@@ -11,6 +11,14 @@
     <link rel="alternate" hreflang="nl" href="%VITE_SITE_URL%/?lang=nl" />
     <link rel="alternate" hreflang="en" href="%VITE_SITE_URL%/?lang=en" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- iOS -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Brume" />
+    <meta name="format-detection" content="telephone=no" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="BRUME" />
@@ -74,7 +82,7 @@
       #loader .coords { position: absolute; left: 50%; top: calc(58% - 34px); transform: translateX(-50%); white-space: nowrap;
         font-variant-numeric: tabular-nums; }
       #loader .place { position: absolute; left: 50%; top: calc(58% + 20px); transform: translateX(-50%); white-space: nowrap; opacity: .55; }
-      #loader .pct { position: absolute; right: 16px; top: calc(58% + 20px); font-variant-numeric: tabular-nums; opacity: .55; }
+      #loader .pct { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); top: calc(58% + 20px); font-variant-numeric: tabular-nums; opacity: .55; }
       noscript p { color: #e9e1d3; font-family: system-ui; padding: 24px; position: relative; z-index: 300; }
     </style>
   </head>

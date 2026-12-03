@@ -19,7 +19,7 @@
 .ps__count { font-size: clamp(3rem, 8vw, 8rem); line-height: 0.9; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 .ps__count small { font-size: 0.4em; color: var(--ink-soft); letter-spacing: 0; }
 
-.ps__track { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 6vh; height: 30px; }
+.ps__track { position: absolute; left: calc(var(--gutter) + var(--safe-l)); right: calc(var(--gutter) + var(--safe-r)); bottom: calc(6vh + var(--safe-b)); height: 30px; }
 .ps__bar { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--line); }
 .ps__bar i { position: absolute; inset: 0; background: linear-gradient(90deg, var(--mist), var(--ember)); transform-origin: left; transform: scaleX(0); }
 .ps__tick { position: absolute; top: -3px; transform: translateX(-50%); }
@@ -36,7 +36,7 @@
   .ps__chapters { width: auto; right: var(--gutter); bottom: 17vh; }
   .ps__title { font-size: 19vw; }
   .ps__line { font-size: 1.5rem; }
-  .ps__distance { top: 86px; }
+  .ps__distance { top: calc(80px + var(--safe-t)); }
   .ps__count { font-size: 17vw; }
   .ps__tick em { display: none; }
 }

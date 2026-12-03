@@ -1,4 +1,4 @@
-.ft { position: relative; background: var(--bg); padding: 16vh var(--gutter) 28px; border-top: 1px solid var(--line); overflow: hidden; }
+.ft { position: relative; background: var(--bg); padding: 16vh calc(var(--gutter) + var(--safe-r)) calc(28px + var(--safe-b)) calc(var(--gutter) + var(--safe-l)); border-top: 1px solid var(--line); overflow: hidden; }
 .ft__live { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
 .ft__live .eyebrow { margin: 0 0 10px; }
 .ft__big { margin: 0; font-size: clamp(2.4rem, 4.6vw, 5rem); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }

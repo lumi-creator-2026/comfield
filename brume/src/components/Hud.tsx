@@ -33,6 +33,26 @@ export function Hud() {
     return () => gsap.ticker.remove(tick)
   }, [])
 
+  // iOS-style: the header slides away while reading down, returns as soon as you scroll up
+  const header = useRef<HTMLElement>(null)
+  useEffect(() => {
+    let last = window.scrollY
+    let hidden = false
+    const tick = () => {
+      const y = window.scrollY
+      const d = y - last
+      if (Math.abs(d) < 6) return
+      const hide = d > 0 && y > 140
+      if (hide !== hidden) {
+        hidden = hide
+        header.current?.classList.toggle('is-away', hide)
+      }
+      last = y
+    }
+    gsap.ticker.add(tick)
+    return () => gsap.ticker.remove(tick)
+  }, [])
+
   // section index label
   useEffect(() => {
     const io = new IntersectionObserver(
@@ -53,7 +73,7 @@ export function Hud() {
 
   return (
     <>
-      <header className="hud" role="banner">
+      <header className="hud" role="banner" ref={header}>
         <a className="hud__brand serif" href="#top" onClick={(e) => { e.preventDefault(); scrollTo(0) }} aria-label="BRUME — haut de page">
           Brume
         </a>

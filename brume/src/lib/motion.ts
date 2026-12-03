@@ -8,6 +8,8 @@ import { prefersReducedMotion } from './device'
 gsap.registerPlugin(ScrollTrigger, CustomEase)
 CustomEase.create('brume', 'M0,0 C0.65,0 0.35,1 1,1')
 gsap.defaults({ ease: 'brume', duration: dur.m })
+// iOS Safari resizes the viewport when its toolbars collapse: don't recompute every trigger for that
+ScrollTrigger.config({ ignoreMobileResize: true })
 
 export let lenis: Lenis | null = null
 

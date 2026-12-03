@@ -1,11 +1,23 @@
 .hud {
   position: fixed; top: 0; left: 0; right: 0; z-index: 60;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 20px var(--gutter);
+  padding: calc(20px + var(--safe-t)) calc(var(--gutter) + var(--safe-r)) 20px calc(var(--gutter) + var(--safe-l));
   pointer-events: none;
   mix-blend-mode: normal;
 }
 .hud > * { pointer-events: auto; }
+.hud.is-away { transform: translateY(-110%); }
+.hud:focus-within { transform: none; }
+/* a soft veil so text never collides with the header (and the iOS status bar in home-screen mode) */
+.hud::before {
+  content: ''; position: absolute; inset: 0 0 -28px; z-index: -1; pointer-events: none;
+  background: linear-gradient(
+    color-mix(in srgb, var(--bg) 92%, transparent) 0,
+    color-mix(in srgb, var(--bg) 70%, transparent) calc(var(--safe-t) + 40%),
+    transparent
+  );
+  opacity: 0.9;
+}
 .hud__brand { font-size: 1.7rem; letter-spacing: -0.01em; text-decoration: none; line-height: 1; }
 .hud__right { display: flex; align-items: center; gap: clamp(14px, 2vw, 28px); }
 .hud__langs { display: flex; gap: 12px; list-style: none; margin: 0; padding: 0; font-size: var(--fs-small); letter-spacing: 0.16em; }
@@ -35,12 +47,14 @@
   position: absolute; top: 10px; font-size: 0.68rem; letter-spacing: 0.2em; text-transform: uppercase;
   color: var(--ink-faint); white-space: nowrap;
 }
-.horizon__label { left: var(--gutter); }
+.horizon__label { left: calc(var(--gutter) + var(--safe-l)); }
 .horizon__label b { font-weight: 400; color: var(--ink); margin-right: 8px; }
-.horizon__coords { right: var(--gutter); font-variant-numeric: tabular-nums; }
+.horizon__coords { right: calc(var(--gutter) + var(--safe-r)); font-variant-numeric: tabular-nums; }
 
 @media (max-width: 700px) {
-  .hud { padding: 14px 16px; }
+  .hud { padding: calc(12px + var(--safe-t)) calc(16px + var(--safe-r)) 12px calc(16px + var(--safe-l)); }
+  .hud__langs button { padding: 10px 2px; }
+  .hud__sound { width: 40px; height: 40px; }
   .hud__brand { font-size: 1.45rem; }
   .hud__langs { gap: 9px; }
   .hud__book { height: 36px; padding: 0 14px; font-size: 0.75rem; }
@@ -48,7 +62,8 @@
 }
 
 /* the HUD waits for the curtain */
-.hud, .horizon__label, .horizon__coords { transition: opacity var(--d-m) var(--ease) 0.4s; }
+.hud { transition: transform var(--d-m) var(--ease), opacity var(--d-m) var(--ease) 0.4s; }
+.horizon__label, .horizon__coords { transition: opacity var(--d-m) var(--ease) 0.4s; }
 body.is-loading .hud, body.is-loading .horizon__label, body.is-loading .horizon__coords { opacity: 0; transition: none; }
 html.hud-quiet .horizon__label, html.hud-quiet .horizon__coords { opacity: 0; transition-delay: 0s; }
 .horizon.is-low { mix-blend-mode: difference; }

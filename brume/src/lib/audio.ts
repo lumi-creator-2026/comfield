@@ -40,7 +40,11 @@ class Ambience {
   }
 
   private build() {
-    const ctx = new AudioContext()
+    // iOS 16.4+: 'ambient' follows the ring/silent switch and mixes with the user's music
+    const nav = navigator as Navigator & { audioSession?: { type: string } }
+    if (nav.audioSession) nav.audioSession.type = 'ambient'
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    const ctx = new Ctx()
     this.ctx = ctx
     this.master = ctx.createGain()
     this.master.gain.value = 0

@@ -33,7 +33,7 @@
 .hero__meta p { margin: 0; }
 .hero__rating .serif { font-size: 1.5rem; letter-spacing: 0; text-transform: none; color: var(--ink); margin-right: 4px; }
 .hero__scroll {
-  position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: calc(28px + var(--safe-b)); transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   font-size: var(--fs-small); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-soft);
 }
@@ -46,7 +46,7 @@
 @keyframes drip { 0% { transform: translateY(0); } 100% { transform: translateY(300%); } }
 
 @media (max-width: 700px) {
-  .hero__kicker { top: 96px; max-width: 18ch; }
+  .hero__kicker { top: calc(92px + var(--safe-t)); max-width: 18ch; }
   .hero__title { font-size: 29vw; }
   .hero__meta { flex-direction: column; gap: 8px; top: auto; bottom: 150px; }
 }

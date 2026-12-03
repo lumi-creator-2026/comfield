@@ -74,6 +74,58 @@ export function Ritual() {
     setHeat(v)
   }
 
+  // Pointer drag on the whole rail: works with a finger on iOS, keeps the input for keyboard/VoiceOver
+  const rail = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = rail.current
+    if (!el) return
+    let startX = 0, startY = 0, active = false, decided = false
+    const valueAt = (x: number) => {
+      const r = el.getBoundingClientRect()
+      const thumb = 64
+      return Math.min(1, Math.max(0, (x - r.left - thumb / 2) / (r.width - thumb)))
+    }
+    const down = (e: PointerEvent) => {
+      startX = e.clientX
+      startY = e.clientY
+      active = true
+      decided = e.pointerType === 'mouse'
+      if (decided) {
+        el.setPointerCapture(e.pointerId)
+        el.classList.add('is-dragging')
+        onInput(valueAt(e.clientX))
+      }
+    }
+    const move = (e: PointerEvent) => {
+      if (!active) return
+      if (!decided) {
+        const dx = Math.abs(e.clientX - startX), dy = Math.abs(e.clientY - startY)
+        if (dx < 6 && dy < 6) return
+        if (dy > dx) return void (active = false) // vertical: let the page scroll
+        decided = true
+        el.setPointerCapture(e.pointerId)
+        el.classList.add('is-dragging')
+      }
+      onInput(valueAt(e.clientX))
+    }
+    const up = (e: PointerEvent) => {
+      if (active && !decided && e.pointerType !== 'mouse') onInput(valueAt(e.clientX)) // a tap jumps there
+      active = false
+      el.classList.remove('is-dragging')
+    }
+    el.addEventListener('pointerdown', down)
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+    return () => {
+      el.removeEventListener('pointerdown', down)
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return (
     <section className="rt" id="rituel" ref={root} data-index="04" data-label={t.ritual.label}>
       <div className="rt__inner">
@@ -105,7 +157,7 @@ export function Ritual() {
             </span>
             <span>{t.ritual.hot}</span>
           </div>
-          <div className="rt__rail">
+          <div className="rt__rail" ref={rail}>
             <div className="rt__fill" />
             <div className="rt__thumb">
               <i />
